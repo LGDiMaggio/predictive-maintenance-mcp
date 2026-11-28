@@ -65,4 +65,4 @@ The server accesses the local filesystem for:
 - **No external APIs**: The server itself makes no network calls — all analysis runs locally
 - **Sample data**: Included dataset is from public research sources (MathWorks)
 - **Raw data stays local**: Your proprietary vibration signals, manuals, and models remain on your filesystem
-- **Analysis results flow to LLM**: Computed metrics (frequencies, RMS, kurtosis, diagnoses) are returned to the LLM provider as tool outputs — this is inherent to MCP-based workflows. For full air-gapped privacy, use a local LLM client
+- **Analysis results flow to LLM**: Computed metrics (frequencies, RMS, kurtosis, diagnoses) are returned to the LLM provider as tool outputs, which is inherent to MCP-based workflows. With a local LLM client, these results also stay on your machine. Offline operation has not been verified end to end

@@ -70,7 +70,7 @@ python validate_server.py
 predictive-maintenance-mcp
 python -m predictive_maintenance_mcp
 
-# SSE transport for remote/enterprise clients (Copilot Studio, networked)
+# SSE transport for remote or networked clients
 predictive-maintenance-mcp --transport sse --host 0.0.0.0 --port 8080
 
 # Docker (SSE mode by default)
@@ -317,7 +317,7 @@ pip install predictive-maintenance-mcp[ocr]
 # DOCX diagnostic report generation
 pip install predictive-maintenance-mcp[docx]
 
-# SSE transport for remote/enterprise deployment (Copilot Studio, networked clients)
+# SSE transport for remote/enterprise deployment (networked clients)
 pip install predictive-maintenance-mcp[sse]
 
 # Everything (all optional features)

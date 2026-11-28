@@ -41,7 +41,7 @@
     "@type": "SoftwareApplication",
     "name": "Predictive Maintenance MCP Server",
     "alternateName": ["Predictive Maintenance AI Agent", "Condition Monitoring AI Copilot", "Machine Maintenance Copilot"],
-    "description": "Open-source AI agent and MCP server for predictive maintenance and condition monitoring. Analyze vibration data, detect bearing faults, assess severity via ISO 20816, and generate diagnostic reports, all through natural-language conversation with Claude, ChatGPT, or Ollama. Privacy-first local processing.",
+    "description": "Open-source AI agent and MCP server for predictive maintenance and condition monitoring. Analyze vibration data, detect bearing faults, assess severity via ISO 20816, and generate diagnostic reports, all through natural-language conversation in an MCP client such as Claude Desktop. Privacy-first local processing.",
     "applicationCategory": "EngineeringApplication",
     "applicationSubCategory": "Predictive Maintenance, Condition Monitoring, Industrial AI, Vibration Analysis",
     "operatingSystem": "Windows, macOS, Linux",
@@ -69,7 +69,7 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "featureList": ["Vibration signal analysis (FFT, envelope, statistics)", "Bearing fault detection (inner/outer/ball/cage)", "ISO 20816-3 severity assessment", "ML anomaly detection", "Interactive HTML report generation", "Equipment manual search (RAG)", "Remaining useful life estimation", "Claude Code plugin with 9 skills", "Docker & HTTPS deployment", "Ollama support for air-gapped environments"],
+    "featureList": ["Vibration signal analysis (FFT, envelope, statistics)", "Bearing fault detection (inner/outer/ball/cage)", "ISO 20816-3 severity assessment", "ML anomaly detection", "Interactive HTML report generation", "Equipment manual search (RAG)", "Remaining useful life estimation", "Claude Code plugin with 9 skills", "Docker & HTTPS deployment", "Setup guide for local models through Ollama"],
     "keywords": ["predictive maintenance AI agent", "condition monitoring AI agent", "predictive maintenance MCP server", "machine maintenance copilot", "vibration analysis AI tool", "bearing fault detection AI", "predictive maintenance claude plugin", "claude skills predictive maintenance", "AI vibration diagnostics", "open source predictive maintenance", "machine health monitoring AI", "industrial AI agent", "ISO 20816 AI analysis", "maintenance decision support AI", "remaining useful life estimation"]
   }
   </script>
@@ -93,7 +93,7 @@
         "name": "Does my vibration data leave my machine?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Raw vibration files are processed locally. Only computed summaries (severity scores, fault classifications) are sent to the AI for interpretation. Use Ollama for a fully air-gapped setup."
+          "text": "No. Raw vibration files are processed locally. Only computed summaries (severity scores, fault classifications) are sent to the AI for interpretation. With a local model through Ollama, the summaries also stay on your computer. This route has not been verified end to end."
         }
       },
       {
@@ -101,7 +101,7 @@
         "name": "Which AI models are supported for predictive maintenance?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Any MCP-compatible client: Claude Desktop, VS Code with Copilot, ChatGPT (via MCP bridge), Microsoft Copilot Studio, or local models with Ollama."
+          "text": "Setup is documented for Claude Desktop, and a plugin is provided for Claude Code. The server speaks the standard Model Context Protocol over stdio, SSE or streamable HTTP and does not depend on a particular LLM. Other MCP clients, and local models run through Ollama, have not been verified with this server."
         }
       },
       {
@@ -117,7 +117,7 @@
         "name": "What kinds of machine faults can this AI agent detect?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Outer race, inner race, and rolling element bearing defects; gear mesh issues; general unbalance and misalignment. The system uses frequency analysis, envelope detection, and trained anomaly models."
+          "text": "Bearing defects of the outer race, inner race and rolling elements. The server compares peaks in the envelope spectrum with the bearing's characteristic fault frequencies and reports the evidence it finds. It does not establish gear faults, unbalance or misalignment."
         }
       },
       {
@@ -607,14 +607,14 @@
   <div class="container">
     <div class="section-head">
       <span class="eyebrow">GET STARTED</span>
-      <h2>From install to first diagnosis in 5 minutes</h2>
+      <h2>From install to first diagnosis</h2>
     </div>
     <div class="steps-grid">
       <div class="card step-card">
         <span class="step-num">1</span>
         <span class="step-title">Install</span>
         <code class="cmd">pip install predictive-maintenance-mcp</code>
-        <span class="step-note">Then connect to Claude Desktop, VS Code, or any MCP client. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md" target="_blank" rel="noopener">Full setup guide →</a></span>
+        <span class="step-note">Then connect it to Claude Desktop, or to Claude Code with the plugin below. Other MCP clients have not been verified. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md" target="_blank" rel="noopener">Full setup guide →</a></span>
       </div>
       <div class="card step-card">
         <span class="step-num">2</span>
@@ -661,7 +661,7 @@
       <div class="card cap-card">
         <span class="cap-tag" style="color:#3b5bdb;">DIAGNOSE</span>
         <span class="cap-title">Find the fault</span>
-        <span class="cap-desc">Decompose signals into frequency components, detect impact patterns from early bearing or gear wear, and match measured peaks against expected fault signatures.</span>
+        <span class="cap-desc">Decompose signals into frequency components, detect impact patterns from early bearing wear, and match measured peaks against expected fault signatures.</span>
         <div class="chips">
           <span class="chip">FFT + peak detection</span>
           <span class="chip">Envelope analysis</span>
@@ -691,12 +691,12 @@
       <div class="card cap-card">
         <span class="cap-tag" style="color:#7c3aed;">EXTEND</span>
         <span class="cap-title">Build on it</span>
-        <span class="cap-desc">Plugin architecture for custom signal processors and report formats. Ingest CSV, WAV, MAT, NPY, and Parquet. Works with any MCP-compatible client, including air-gapped Ollama.</span>
+        <span class="cap-desc">Plugin architecture for custom signal processors and report formats. Ingest CSV, WAV, MAT, NPY, and Parquet.</span>
         <div class="chips">
           <span class="chip">MCP tools and prompts</span>
           <span class="chip">Custom processors</span>
           <span class="chip">Multi-format ingestion</span>
-          <span class="chip">Ollama air-gapped</span>
+          <span class="chip">Standard MCP transports</span>
         </div>
       </div>
     </div>
@@ -714,7 +714,7 @@
       <div class="arch-flow">
         <div class="arch-node neutral"><div class="t">You</div><div class="s">natural language</div></div>
         <span class="arch-arrow">→</span>
-        <div class="arch-node teal"><div class="t">AI client</div><div class="s">Claude · GPT · Ollama</div></div>
+        <div class="arch-node teal"><div class="t">AI client</div><div class="s">Claude Desktop · Claude Code</div></div>
         <span class="arch-arrow">→</span>
         <div class="arch-node teal-strong"><div class="t">PM-MCP server</div><div class="s">MCP tools and prompts</div></div>
         <span class="arch-arrow">→</span>
@@ -728,8 +728,8 @@
           <span class="s">Raw waveforms are processed entirely locally. Only computed results flow to the LLM.</span>
         </div>
         <div class="arch-fact">
-          <span class="t">Works with any AI</span>
-          <span class="s">Claude, ChatGPT, Copilot Studio, or Ollama for fully air-gapped deployments.</span>
+          <span class="t">Standard MCP</span>
+          <span class="s">Runs over stdio, SSE or streamable HTTP. Setup is documented for Claude Desktop, with a plugin for Claude Code. Other clients have not been verified.</span>
         </div>
         <div class="arch-fact">
           <span class="t">Six-stage pipeline</span>
@@ -816,11 +816,11 @@
       </details>
       <details>
         <summary>Does my data leave my machine?<span class="plus">+</span></summary>
-        <p>No. Raw vibration files are processed locally. Only computed summaries (severity scores, fault classifications) are sent to the AI for interpretation. Use Ollama for a fully air-gapped setup.</p>
+        <p>No. Raw vibration files are processed locally. Only computed summaries (severity scores, fault classifications) are sent to the AI for interpretation. With a local model through Ollama, the summaries also stay on your computer. This route has not been verified end to end.</p>
       </details>
       <details>
         <summary>Which AI models are supported?<span class="plus">+</span></summary>
-        <p>Any MCP-compatible client: Claude Desktop, VS Code with Copilot, ChatGPT (via MCP bridge), Microsoft Copilot Studio, or local models with Ollama.</p>
+        <p>Setup is documented for Claude Desktop, and a plugin is provided for Claude Code. The server speaks the standard Model Context Protocol over stdio, SSE or streamable HTTP and does not depend on a particular LLM. Other MCP clients, and local models run through Ollama, have not been verified with this server.</p>
       </details>
       <details>
         <summary>Do I need signal-processing knowledge?<span class="plus">+</span></summary>
@@ -828,7 +828,7 @@
       </details>
       <details>
         <summary>What kinds of faults can it detect?<span class="plus">+</span></summary>
-        <p>Outer race, inner race, and rolling element bearing defects; gear mesh issues; general unbalance and misalignment, via frequency analysis, envelope detection, and trained anomaly models.</p>
+        <p>Bearing defects of the outer race, inner race and rolling elements. The server compares peaks in the envelope spectrum with the bearing's characteristic fault frequencies and reports the evidence it finds. It does not establish gear faults, unbalance or misalignment.</p>
       </details>
       <details>
         <summary>Is this a replacement for professional vibration analysis?<span class="plus">+</span></summary>

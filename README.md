@@ -109,7 +109,7 @@ The file name carries the fault label, but the server never reads names. Ask whi
 
 **Use your own data.** Put a single-column CSV without a header row where the server can read it (a folder of yours under `data/signals/`, or an absolute path), add a `<name>_metadata.json` next to it with `sampling_rate` and `signal_unit` (for example `"g"`), and ask for the analysis stating the shaft speed. Details and traps: [Use Your Own Data](docs/QUICKSTART_ENGINEER.md#use-your-own-data). An export with a header, a units row, a preamble or several channels goes through the signal import instead, which reads the file as it is and asks you for every value it cannot verify (on the main branch, not yet in a published release): [Signal Import Guide](docs/IMPORT_GUIDE.md).
 
-> **Other clients**: Claude Code, VS Code, Cursor and any other MCP client: [INSTALL.md, Manual Setup](INSTALL.md#manual-setup-windows--macos--linux).
+> **Other clients**: the [manual setup in INSTALL.md](INSTALL.md#manual-setup-windows--macos--linux) shows the server entry that Claude Desktop uses. For Claude Code, see the [plugin](#claude-code-plugin). VS Code, Cursor and other MCP clients have not been verified with this server.
 
 ---
 
@@ -202,7 +202,7 @@ A single diagnosis answers "what does this signal show". The asset health ledger
           YOU (natural language)
                │
                v
-     LLM (Claude, GPT, Ollama...)
+        LLM in your MCP client
      understands intent, selects tools
                │
                v  ── Model Context Protocol ──
@@ -224,7 +224,7 @@ The codebase follows a **modular architecture** organized around the ISO 13374 S
 
 **Key design choices:**
 - **Privacy-first** — raw vibration data never leaves your machine; only computed results flow to the LLM
-- **LLM-agnostic** — works with Claude, ChatGPT, Microsoft Copilot Studio, or any MCP-compatible client. Use [Ollama](docs/OLLAMA_GUIDE.md) for fully air-gapped deployments
+- **Standard MCP**: the server speaks the Model Context Protocol over stdio, SSE or streamable HTTP and does not depend on a particular LLM. Setup is documented for Claude Desktop, with a plugin for Claude Code. Other MCP clients, and local models run through [Ollama](docs/OLLAMA_GUIDE.md), have not been verified with this server
 - **Modular** — use only the tools you need, extend with your own
 
 ---
@@ -239,7 +239,7 @@ The codebase follows a **modular architecture** organized around the ISO 13374 S
 | [Adapter Guide](docs/ADAPTER_GUIDE.md) | Bring vendor/DAQ raw data in via explicit declarations |
 | [Plugin README](plugin/README.md) | Claude Code plugin installation and usage |
 | [HTTPS Deployment](docs/DEPLOYMENT.md) | Docker + HTTPS for enterprise environments |
-| [Ollama Guide](docs/OLLAMA_GUIDE.md) | Use with local LLMs (fully air-gapped) |
+| [Ollama Guide](docs/OLLAMA_GUIDE.md) | Use with local LLMs |
 | [Architecture](docs/architecture.md) | ISO 13374 block mapping and module design |
 | [Benchmark Methodology](docs/benchmark-methodology.md) | How the CWRU diagnostic benchmark is measured |
 | [Examples](EXAMPLES.md) | Complete diagnostic workflows |

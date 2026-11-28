@@ -772,6 +772,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   report-generation skill, which runs the signal comparison without the
   assessment, character and outlier labels the agent added. It will be
   removed in a later plugin release.
+- The README and the project page describe client support as documented
+  setup for Claude Desktop and the Claude Code plugin, with other MCP clients
+  not verified. The project page states that the server does not establish
+  gear faults, unbalance or misalignment. The Ollama guide connects Open WebUI
+  over streamable HTTP and recommends no specific model.
+- The deployment guide's Copilot Studio steps use the streamable HTTP
+  transport.
+- The README, the project page, `SECURITY.md` and the Ollama guide describe
+  a local model through Ollama as local execution, without an offline claim.
 
 ### Fixed
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
