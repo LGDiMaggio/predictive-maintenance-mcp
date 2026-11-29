@@ -236,7 +236,7 @@ def diagnose_bearing(
        • single_spectrum_evidence → "the envelope evidence of this single
          spectrum is consistent with [type]", with its levels and its stated
          assumption; it is not a confirmed fault and asks for confirmation
-         (a comparable earlier measurement or an inspection of that element)
+         (a comparable earlier measurement, an independently established reference or other independent evidence; without such a measurement or reference, the current one is recorded as an initial reference that may already contain the observed line and cannot corroborate itself)
        • qualified → quote overall_assessment verbatim: it names every
          reading the claim cannot exclude; single out none
        • withheld → name no fault type; quote overall_assessment verbatim:
@@ -266,8 +266,8 @@ def diagnose_bearing(
     ═══════════════════════════════════════════════════════════════════════════════
 
     Based on diagnosis + ISO zone (ONLY use these recommendations - DO NOT invent others):
-    • Single-spectrum indication (any zone) → Confirm it: compare with a comparable earlier measurement or inspect the element the claim names; never request bearing replacement from envelope evidence
-    • Qualified or withheld claim (any zone) → No action on a single element. Relay the next_step of check_bearing_faults only as STEP 5 A allows; if diagnose_vibration ran on this signal, quote the "Bearing" entries of its recommendations verbatim (the claim's actions: a comparable earlier, repeated or longer measurement first, or inspection of every candidate alike; none when it renders none)
+    • Single-spectrum indication (any zone) → Confirm it by comparison with a comparable earlier measurement or an independently established reference, or with other independent evidence that can tell the possible sources apart, such as the machine's known periodic sources at that frequency, a comparable measurement on a similar machine or another measurement technique; without such a measurement or reference, record the current one, with its indicators, operating conditions and uncertainty, as an initial reference that may already contain the observed line and cannot corroborate itself; a repeated measurement can show repeatability, measurement quality or change over time, but it does not by itself establish a fault; never request bearing replacement or an inspection of a bearing element from envelope evidence
+    • Qualified or withheld claim (any zone) → No action on a single element. Relay the next_step of check_bearing_faults only as STEP 5 A allows; if diagnose_vibration ran on this signal, quote the "Bearing" entries of its recommendations verbatim (the claim's actions: a comparison with a comparable earlier measurement or an independently established reference that treats every candidate alike, with an initial reference recorded when neither exists, or a repeated or longer measurement where a line could not be tested or the evidence is inconclusive; none when it renders none)
     • Zone C/D → Also the zone action, whatever the bearing claim
     • Withheld claim + Zone C/D → The zone action; bearing and non-bearing sources (such as alignment, balance, looseness or foundation) both remain possible
     • Withheld claim + Zone A/B → The next_step of check_bearing_faults only as STEP 5 A allows, else continue routine monitoring; this is not evidence that the bearing is free of defects

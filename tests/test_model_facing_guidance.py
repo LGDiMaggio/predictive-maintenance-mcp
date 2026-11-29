@@ -378,7 +378,7 @@ CONFIRM_FORMS = (
     "If user confirms or provides values",
     "confirm the ACTUAL measurement unit with the user",
     "<confirmed-unit>",
-    "Confirm it: compare with a comparable earlier measurement",
+    "Confirm it by comparison with a comparable earlier measurement",
     "Confirm with the user; pass machine_power_kw",
     "Confirm the unit with the user",
     "confirm this to the user if they ask",

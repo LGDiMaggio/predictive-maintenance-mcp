@@ -593,10 +593,11 @@ def _synthesize_diagnosis(
     - Shaft-order line: a strongest spectral line at 1x or 2x shaft speed is
       stated as a measurement with the readings it cannot distinguish, with
       no action.
-    - Bearing claim: the claim's sentence and actions (confirmation,
-      inspection of every candidate alike, a repeat or acquisition step; never
-      a replacement). A bearing check that was not computed (``bearing_check``)
-      states why and recommends its remedy, as a refused ISO block does.
+    - Bearing claim: the claim's sentence and actions (confirmation, a
+      comparison that treats every candidate alike, a reference, a repeat or
+      acquisition step; never a replacement). A bearing check that was not
+      computed (``bearing_check``) states why and recommends its remedy, as a
+      refused ISO block does.
     - Anomaly model: its verdict line, and an action for "Faulty" or
       "Suspicious".
     - The aggregate sentence that reports the grade says it counts findings,

@@ -19,6 +19,10 @@
     {
       "version": "1.5.0",
       "digest": "87015f8ed7131df420ab7241a090c64e935b465914b98f4a66a81ceaf575aace"
+    },
+    {
+      "version": "1.5.1",
+      "digest": "0b7519193e724b4d54ec4a24b009c880e7ffed1503edc2e8c367084cb7c9e9cb"
     }
   ]
 }

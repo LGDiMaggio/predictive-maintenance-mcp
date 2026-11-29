@@ -30,6 +30,7 @@ from _bearing_scenarios import (
     defect,
     white,
 )
+from test_bearing_specificity import FIRST_MEASUREMENT
 from test_diagnosis_shaft_order_line import assert_no_fault_attribution
 from predictive_maintenance_mcp.mcp_tools.diagnostics_tools import check_bearing_faults
 from predictive_maintenance_mcp.mcp_tools.report_tools import register
@@ -1921,8 +1922,10 @@ class TestGenerateDiagnosticReport:
             "outer-race defect"
         )
         assert result["verdict"].endswith(
-            "Bearing 6205: confirm the single-spectrum indication with a comparable "
-            "measurement or an inspection of the outer race."
+            "Bearing 6205: confirm the single-spectrum indication by comparison with a "
+            "comparable earlier measurement or an independently established reference "
+            "of the same point, or with other independent evidence. "
+            + FIRST_MEASUREMENT
         )
         caption = next(
             s for s in result["statements"] if s.startswith("Envelope spectrum")

@@ -17,6 +17,7 @@ import pytest
 from pydantic import ValidationError
 
 from _bearing_scenarios import DEFECT_SEED, FREQUENCIES_6205, RPM_6205, defect
+from test_bearing_specificity import FIRST_MEASUREMENT
 from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_all_bearing_faults,
     check_frequency_set,
@@ -423,8 +424,10 @@ class TestLabelsOutsideTheVocabulary:
         )
         assert "defect" not in statement and "race" not in statement
         assert actions == [
-            "Bearing 6205: confirm the single-spectrum indication of the GMF line "
-            "with a comparable measurement."
+            "Bearing 6205: confirm the single-spectrum indication of the GMF line by "
+            "comparison with a comparable earlier measurement or an independently "
+            "established reference of the same point, or with other independent "
+            "evidence. " + FIRST_MEASUREMENT
         ]
 
     def test_no_inner_race_sideband(self):
@@ -452,8 +455,9 @@ class TestLabelsOutsideTheVocabulary:
 
         assert "the GMF line at 350.00 Hz (20.0 dB) for a periodic line" in statement
         assert claim_actions(_summary(hypotheses, evidence, claim)) == [
-            "Bearing 6205: compare with a comparable earlier measurement before "
-            "acting on the BPFO and GMF lines."
+            "Bearing 6205: compare with a comparable earlier measurement or an "
+            "independently established reference of the same point before acting on "
+            "the BPFO and GMF lines. " + FIRST_MEASUREMENT
         ]
 
     @pytest.mark.parametrize("shaft_hz", [SHAFT_HZ, None], ids=["rpm", "no_rpm"])
@@ -764,8 +768,9 @@ class TestWithoutAShaftSpeed:
         "earlier measurement."
     )
     SEVERAL_TYPES_ACTION = (
-        "Bearing 6205: compare with a comparable earlier measurement, and inspect "
-        "the outer race and the inner race with equal priority."
+        "Bearing 6205: compare with a comparable earlier measurement or an "
+        "independently established reference of the same point, treating the "
+        "outer race and the inner race as equal candidates. " + FIRST_MEASUREMENT
     )
 
     @pytest.mark.parametrize("shaft_hz", [None, SHAFT_HZ], ids=["no_rpm", "rpm"])
@@ -854,8 +859,9 @@ class TestWithoutAShaftSpeed:
         assert claim["conditions"] == ["several_types"]
         assert "shaft" not in statement and "defect" not in statement
         assert claim_actions(_summary(hypotheses, evidence, claim)) == [
-            "Bearing 6205: compare with a comparable earlier measurement before "
-            "acting on the GMF and VPF lines."
+            "Bearing 6205: compare with a comparable earlier measurement or an "
+            "independently established reference of the same point before acting on "
+            "the GMF and VPF lines. " + FIRST_MEASUREMENT
         ]
 
     @pytest.mark.parametrize(
@@ -932,15 +938,19 @@ class TestEvidencePointsAndActions:
             (
                 "evidence",
                 [
-                    "Bearing 6205: confirm the single-spectrum indication with a "
-                    "comparable measurement or an inspection of the outer race."
+                    "Bearing 6205: confirm the single-spectrum indication by comparison "
+                    "with a comparable earlier measurement or an independently "
+                    "established reference of the same point, or with other "
+                    "independent evidence. " + FIRST_MEASUREMENT
                 ],
             ),
             (
                 "several_types",
                 [
-                    "Bearing 6205: compare with a comparable earlier measurement, and "
-                    "inspect the outer race and the inner race with equal priority."
+                    "Bearing 6205: compare with a comparable earlier measurement or an "
+                    "independently established reference of the same point, treating "
+                    "the outer race and the inner race as equal candidates. "
+                    + FIRST_MEASUREMENT
                 ],
             ),
             (
@@ -954,8 +964,10 @@ class TestEvidencePointsAndActions:
             (
                 "inner_race_sideband",
                 [
-                    "Bearing 6205: compare with a comparable earlier measurement, or "
-                    "inspect the outer and inner races with equal priority."
+                    "Bearing 6205: compare with a comparable earlier measurement or an "
+                    "independently established reference of the same point, treating "
+                    "the outer and inner races as equal candidates. "
+                    + FIRST_MEASUREMENT
                 ],
             ),
             (

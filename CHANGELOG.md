@@ -179,8 +179,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whether the line lies at a shaft order or is shared with another checked
   frequency. For the whole check they return an outcome (`no_indication`,
   `inconclusive`, `indicated`, `several_types`) with its reason, a next step
-  (for several types, a comparison with an earlier measurement first, then
-  an inspection of the candidates with equal priority), the supported
+  (for several types, a comparison with a comparable earlier measurement or an
+  independently established reference that treats the candidates alike, or,
+  without either, an initial reference for future comparisons), the supported
   candidates and the statistical policy behind them: a nominal
   1 % family-wise false-alarm budget per check, allocated by Bonferroni under
   stated assumptions, and what it does not cover. An outcome is evidence from one envelope spectrum, not a
@@ -584,7 +585,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   result is not a confirmed fault. The bearing text, actions and combined
   `evidence_strength` of `diagnose_vibration` follow the claim: a bearing
   finding counts once, the weight of two for high evidence is gone, and the
-  bearing actions are confirmation, inspection, repeat or acquisition steps.
+  bearing actions are confirmation, comparison, reference, repeat or
+  acquisition steps.
   `generate_diagnostic_report` (verdict, bearing section and its badges,
   evidence, disagreements, actions, baseline deltas), its annotated
   envelope figure (one search window around each tested line, 2 x BSF for
@@ -781,6 +783,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transport.
 - The README, the project page, `SECURITY.md` and the Ollama guide describe
   a local model through Ollama as local execution, without an offline claim.
+- Bearing recommendations after single-spectrum envelope evidence, including
+  results that list several possible fault types, no longer suggest inspecting
+  a bearing element, and they do not present a repeated measurement as
+  confirmation. They ask for a comparison with a comparable earlier measurement
+  or an independently established reference of the same point, or for other
+  independent evidence. Without such a measurement or reference, they ask to
+  record the current measurement, with its indicators, operating conditions and
+  uncertainty, as an initial reference for future comparisons, and say that it
+  may already contain the observed line and cannot corroborate itself. The
+  bearing check's next step follows the same wording. So does the plugin's
+  bearing-diagnosis skill. Plugin version 1.5.1.
 
 ### Fixed
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the

@@ -76,6 +76,7 @@ from .bearing_evidence import (
     _ROLLING_ELEMENT,
     Hypothesis,
     _CONTROLLED_UNION_NAME,
+    _FIRST_MEASUREMENT,
     _capital,
     _combined_clause,
     _combined_only,
@@ -274,20 +275,25 @@ CLAIM_SENTENCES: dict[str, str] = {
     "action_prefix": "Bearing {bearing_id}: ",
     "action_prefix_unnamed": "Bearing check: ",
     "action_evidence": (
-        "{prefix}confirm the single-spectrum indication with a comparable "
-        "measurement or an inspection of the {element}."
+        "{prefix}confirm the single-spectrum indication by comparison with a "
+        "comparable earlier measurement or an independently established reference "
+        "of the same point, or with other independent evidence. " + _FIRST_MEASUREMENT
     ),
     "action_evidence_label": (
-        "{prefix}confirm the single-spectrum indication of the {label} line with a "
-        "comparable measurement."
+        "{prefix}confirm the single-spectrum indication of the {label} line by "
+        "comparison with a comparable earlier measurement or an independently "
+        "established reference of the same point, or with other independent "
+        "evidence. " + _FIRST_MEASUREMENT
     ),
     "action_several_types": (
-        "{prefix}compare with a comparable earlier measurement, and inspect "
-        "{elements} with equal priority."
+        "{prefix}compare with a comparable earlier measurement or an independently "
+        "established reference of the same point, treating {elements} as equal "
+        "candidates. " + _FIRST_MEASUREMENT
     ),
     "action_several_types_label": (
-        "{prefix}compare with a comparable earlier measurement before acting on "
-        "the {labels} lines."
+        "{prefix}compare with a comparable earlier measurement or an independently "
+        "established reference of the same point before acting on the {labels} "
+        "lines. " + _FIRST_MEASUREMENT
     ),
     "action_cage_comb_too_short": (
         "{prefix}repeat the measurement with a capture long enough to test the "
@@ -298,8 +304,9 @@ CLAIM_SENTENCES: dict[str, str] = {
         "compare with a comparable earlier measurement."
     ),
     "action_inner_race_sideband": (
-        "{prefix}compare with a comparable earlier measurement, or inspect the "
-        "outer and inner races with equal priority."
+        "{prefix}compare with a comparable earlier measurement or an independently "
+        "established reference of the same point, treating the outer and inner "
+        "races as equal candidates. " + _FIRST_MEASUREMENT
     ),
     "action_shaft_tests_not_run": (
         "{prefix}declare or pass the shaft speed and repeat the check, or compare "
@@ -392,8 +399,10 @@ CLAIM_SENTENCES: dict[str, str] = {
     ),
     # the advisory's bearing recommendations (the actions are claim_actions)
     "action_description_evidence": (
-        "Single-spectrum envelope evidence is not a confirmed fault; this step "
-        "confirms or excludes it."
+        "Single-spectrum envelope evidence is not a confirmed fault; a comparison "
+        "shows whether the line is new or has changed at the same point, which can "
+        "support or weaken the indication but does not on its own confirm or exclude "
+        "a fault."
     ),
     "action_description_qualified": (
         "The envelope evidence does not single out one fault type; this step "
@@ -907,10 +916,12 @@ def claim_actions(summary: Mapping[str, Any]) -> list[str]:
     """The bearing actions of ``diagnose_vibration``, from a check summary.
 
     Confirmation steps at single-spectrum evidence; at qualified, a
-    comparison first and then inspection of every candidate alike, or an
-    acquisition step, a speed declaration or a comparison; a repeat or
-    acquisition step for an inconclusive or untestable record; none for no
-    indication and for a generated signal without noise. Never a replacement.
+    comparison that treats every candidate alike, or an acquisition step, a
+    speed declaration or a comparison; the confirmation and comparison steps
+    end with one fixed sentence for the case without an earlier measurement
+    or reference; a repeat or acquisition step for an inconclusive or
+    untestable record; none for no indication and for a generated signal
+    without noise. Never an inspection of a bearing element or a replacement.
 
     Args:
         summary: A check summary (``check_all_bearing_faults`` or
@@ -933,7 +944,7 @@ def claim_actions(summary: Mapping[str, Any]) -> list[str]:
         (candidate,) = candidates
         names = _NAMES.get(candidate["fault_type_canonical"] or "")
         if names:
-            return [_S["action_evidence"].format(prefix=prefix, element=names.element)]
+            return [_S["action_evidence"].format(prefix=prefix)]
         return [
             _S["action_evidence_label"].format(
                 prefix=prefix, label=candidate["fault_type"]
