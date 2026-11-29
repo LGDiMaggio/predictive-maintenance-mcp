@@ -1,6 +1,6 @@
-# Deployment Guide — Copilot Studio & Enterprise HTTPS
+# Deployment Guide: Enterprise HTTPS
 
-Deploy the Predictive Maintenance MCP Server as an **HTTPS endpoint** for **Microsoft Copilot Studio**, remote Claude Desktop instances, or any MCP client that requires a network-accessible server.
+Deploy the Predictive Maintenance MCP Server as an **HTTPS endpoint** for remote Claude Desktop instances or any MCP client that requires a network-accessible server. For Microsoft Copilot Studio, which supports the streamable HTTP transport but no longer SSE, see [Connecting Microsoft Copilot Studio](#connecting-microsoft-copilot-studio-step-by-step).
 
 > **No Docker?** No problem. Options A and B below work with just Python + a reverse proxy — no containers required.
 
@@ -46,8 +46,8 @@ Deploy the Predictive Maintenance MCP Server as an **HTTPS endpoint** for **Micr
 | Transport | Protocol | Use case |
 |-----------|----------|----------|
 | `stdio` (default) | Standard I/O | Local: Claude Desktop, VS Code |
-| `sse` | HTTP + Server-Sent Events | **Remote: Copilot Studio, networked clients** |
-| `streamable-http` | HTTP (MCP 2025-03-26 spec) | Remote: newer MCP clients |
+| `sse` | HTTP + Server-Sent Events | **Remote: networked clients** |
+| `streamable-http` | HTTP (MCP 2025-03-26 spec) | Remote: newer MCP clients, including Microsoft Copilot Studio |
 
 ---
 
@@ -311,24 +311,33 @@ Add **Azure Application Gateway** or **Azure Front Door** for TLS termination.
 
 ## Connecting Microsoft Copilot Studio (Step-by-Step)
 
+These steps follow Microsoft's documentation for adding an existing MCP server to a Copilot Studio agent ([Microsoft Learn](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent)). They have not been verified end to end with this server. Copilot Studio supports the streamable HTTP transport and no longer supports SSE, so the `sse` settings in the options above do not apply to it.
+
 ### Prerequisites
 
-- The MCP server is running and reachable over HTTPS (see options above)
-- You have access to [Microsoft Copilot Studio](https://copilotstudio.microsoft.com/)
+- The MCP server runs with the streamable HTTP transport behind an HTTPS reverse proxy (see the options above). For Option A or B, start it with:
+
+  ```bash
+  predictive-maintenance-mcp --transport streamable-http --host 127.0.0.1 --port 8000
+  ```
+
+  For the Docker or Azure options, set `MCP_TRANSPORT=streamable-http` instead of `sse`.
+- The endpoint is `https://mcp.yourdomain.com/mcp`.
+- You have access to [Microsoft Copilot Studio](https://copilotstudio.microsoft.com/), and generative orchestration is turned on for the agent: Microsoft lists it as required for MCP.
 
 ### Step 1: Verify your server is reachable
 
-From a browser or Copilot Studio's network, confirm you can reach the endpoint:
+From a machine outside your network, open the endpoint in a browser or with `curl`:
 
 ```
-https://mcp.yourdomain.com/sse
+https://mcp.yourdomain.com/mcp
 ```
 
-You should see an SSE event stream or a connection that stays open.
+The server answers a plain request with a short JSON error, such as `Bad Request: Missing session ID` (HTTP 400) or `Not Acceptable: Client must accept text/event-stream` (HTTP 406). Either reply comes from the server and shows that the reverse proxy reaches it. A proxy error such as 502, or `421 Invalid Host header`, means it does not (see [Troubleshooting](#troubleshooting)). Behind a reverse proxy that requires authentication, a request without credentials is expected to get `401 Unauthorized` from the proxy instead (see [Troubleshooting](#401-unauthorized)).
 
-### Step 2: Add the MCP connector in Copilot Studio
+### Step 2: Add the MCP server in Copilot Studio
 
-In Copilot Studio, navigate to the **connectors** or **MCP server** configuration section.
+On the agent's **Tools** page, select **Add a tool**, then **New tool**, and under **Create new** select **Model Context Protocol**.
 
 Fill in the required fields:
 
@@ -336,7 +345,7 @@ Fill in the required fields:
 |-------|-------|
 | **Server name** | `Predictive Maintenance` |
 | **Server description** | `Industrial machinery diagnostics: vibration analysis, bearing fault detection, ISO 20816 assessment, and predictive maintenance workflows` |
-| **Server URL** | `https://mcp.yourdomain.com/sse` |
+| **Server URL** | `https://mcp.yourdomain.com/mcp` |
 | **Authentication** | See the [Authentication section](#authentication) below |
 
 ### Step 3: Choose authentication
@@ -353,7 +362,7 @@ See the detailed [Authentication section](#authentication) below for configurati
 
 ### Step 4: Test the connection
 
-After saving the configuration, Copilot Studio should discover the server's tools automatically. Try a prompt like:
+Select **Create**, create a connection when Copilot Studio asks for one, and select **Add to agent**. Microsoft's documentation describes the server then appearing as a tool on the agent's **Tools** tab, with the server's tools listed in its settings. Try a prompt like:
 
 > "List all available vibration signals"
 
@@ -585,8 +594,8 @@ CLI arguments take precedence over environment variables.
 
 ### "Connection refused" from Copilot Studio
 
-1. **Is the server running?** Check with `curl http://127.0.0.1:8000/sse` from the server itself
-2. **Is the reverse proxy forwarding?** Check with `curl https://mcp.yourdomain.com/sse` from an external machine
+1. **Is the server running?** Check with `curl http://127.0.0.1:8000/mcp` from the server itself: a JSON error such as `Missing session ID` means it is running
+2. **Is the reverse proxy forwarding?** Check with `curl https://mcp.yourdomain.com/mcp` from an external machine
 3. **Firewall**: Ensure ports 443 (HTTPS) and 80 (HTTP, for Let's Encrypt) are open
 4. **DNS**: Verify `mcp.yourdomain.com` resolves to your server's IP
 
@@ -598,8 +607,8 @@ CLI arguments take precedence over environment variables.
 
 ### Copilot Studio does not discover tools
 
-- Verify the URL ends in `/sse` (not just the domain)
-- Check that the server started with `--transport sse` (not `stdio`)
+- Verify the URL ends in `/mcp` (not just the domain)
+- Check that the server started with `--transport streamable-http` (not `sse` or `stdio`)
 - Check the Copilot Studio logs for error details
 
 ### "421 Invalid Host header"
@@ -609,6 +618,7 @@ CLI arguments take precedence over environment variables.
 
 ### "401 Unauthorized"
 
+- With the API-key or OAuth proxy examples, a request without credentials, such as the reachability check in the Copilot Studio steps, is expected to get this answer from the proxy before it reaches the server. To see the server's own reply, send the request with the credentials the proxy expects
 - Verify the API key or OAuth token is correct
 - Check that the `Authorization` header format matches what the reverse proxy expects (`Bearer <token>`)
 - For OAuth: Verify the scope matches what was configured in Azure AD
