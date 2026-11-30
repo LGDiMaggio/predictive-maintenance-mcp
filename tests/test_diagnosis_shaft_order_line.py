@@ -279,12 +279,12 @@ class TestMeasuredLine:
 
 @pytest.fixture(scope="module")
 def bearing_variants():
-    """Bearing summaries for each claim level the synthesis distinguishes.
+    """Bearing summaries for each claim the synthesis distinguishes.
 
     The 3 kHz carrier AM-modulated at BPFO of a 6205 at 1800 rpm: 1 s gives a
-    qualified claim (cage line untestable), 10 s single-spectrum evidence,
-    and the 10 s record declared a generated signal without noise a withheld
-    claim.
+    qualified claim (cage line untestable), 10 s a claim that only the one
+    record qualifies (single_record), and the 10 s record declared a generated
+    signal without noise a withheld claim.
     """
     from test_diagnosis_pipeline import _bpfo_carrier
 
@@ -301,11 +301,12 @@ def bearing_variants():
     variants = {
         "none": None,
         "qualified": check(1.0),
-        "single_spectrum_evidence": check(10.0),
+        "single_record": check(10.0),
         "withheld": check(10.0, "known_inapplicable"),
     }
-    for level in ("qualified", "single_spectrum_evidence", "withheld"):
-        assert variants[level]["claim"]["level"] == level
+    assert variants["qualified"]["claim"]["conditions"] == ["cage_comb_not_excluded"]
+    assert variants["single_record"]["claim"]["conditions"] == ["single_record"]
+    assert variants["withheld"]["claim"]["level"] == "withheld"
     return variants
 
 
@@ -336,7 +337,7 @@ class TestEvidenceDoesNotDependOnTheLine:
         list(
             itertools.product(
                 [None, "A", "B", "C", "D"],
-                ["none", "qualified", "single_spectrum_evidence", "withheld"],
+                ["none", "qualified", "single_record", "withheld"],
                 list(ANOMALIES),
             )
         ),

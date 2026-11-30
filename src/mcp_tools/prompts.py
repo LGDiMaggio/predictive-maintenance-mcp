@@ -233,18 +233,17 @@ def diagnose_bearing(
 
     A) Report the server's bearing claim from check_bearing_faults, not your own
        reading of the peaks: claim.level and overall_assessment, verbatim.
-       • single_spectrum_evidence → "the envelope evidence of this single
-         spectrum is consistent with [type]", with its levels and its stated
-         assumption; it is not a confirmed fault and asks for confirmation
-         (a comparable earlier measurement, an independently established reference or other independent evidence; without such a measurement or reference, the current one is recorded as an initial reference that may already contain the observed line and cannot corroborate itself)
+       • single_spectrum_evidence → returned only by servers before claim
+         policy 3: quote overall_assessment verbatim and single out none; from
+         claim policy 3 a single-record indication is qualified with
+         single_record
        • qualified → quote overall_assessment verbatim: it names every
          reading the claim cannot exclude; single out none
        • withheld → name no fault type; quote overall_assessment verbatim:
          it says why no fault type is assessed
        most_likely_fault is set only at single_spectrum_evidence.
        outcome_reason and next_step describe the evidence outcome before the
-       claim: when claim.level is not single_spectrum_evidence, do not relay
-       them to name a fault type or a single element.
+       claim: do not relay them to name a fault type or a single element.
 
     B) Name the outcome as returned: no_indication, inconclusive, indicated
        or several_types. claim.level, not outcome, decides whether a fault

@@ -396,6 +396,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- **Bearing results from one record no longer single out a fault type.** When
+  the evidence of one record supports one fault type, `check_bearing_faults`
+  and the bearing block of `diagnose_vibration` say that the envelope evidence
+  is consistent with that fault type and also with other periodic sources at
+  the same frequency, which one spectrum cannot tell apart, and name no single
+  fault type. `claim.level` is `qualified` with the new condition
+  `single_record`, `most_likely_fault` and `most_likely_fault_canonical` are
+  null for every check, and `claim.policy_version` is 3 (4 under
+  `controlled_union_v1`); servers before this change still return
+  `single_spectrum_evidence`. The outcome stays `indicated`, the fault type
+  stays in `candidates` and in the per-check fields as line evidence, and the
+  evidence strength, the ISO 20816-3 results and the recommended steps do not
+  change. The indicated `outcome_reason`, the envelope report's line labels
+  and the per-line badge describe the counted lines without naming a fault
+  type. This also withholds single type names that would have been correct,
+  not only unsupported ones. Before 1.0 this is a behavior change of published
+  fields. The plugin's bearing-diagnosis skill and diagnostic-pipeline agent
+  follow. Plugin version 1.5.2.
 - **`estimate_rul` refuses a series whose first measurement is already at
   or above `failure_threshold`.** The tool assumes an indicator that rises
   toward its threshold, so no time to the threshold can be estimated for

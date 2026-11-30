@@ -429,14 +429,30 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def test_the_prompt_and_the_skill_share_the_approved_parenthesis():
+#: The step 5 A relay rule for single_spectrum_evidence, which replaced the
+#: bullet that held the parenthesis above.
+SINGLE_SPECTRUM_RELAY = (
+    "returned only by servers before claim policy 3: quote overall_assessment "
+    "verbatim and single out none; from claim policy 3 a single-record indication "
+    "is qualified with single_record"
+)
+
+
+def test_the_prompt_and_the_skill_share_the_approved_single_spectrum_relay():
+    """The prompt and the skill carry one wording: the relay rule for
+    single_spectrum_evidence, never the parenthesis of the bullet it replaced,
+    and never an inspection of an element."""
     prompt = diagnose_bearing(signal_id="steps")
     skill = (
         REPO_ROOT / "plugin" / "skills" / "bearing-diagnosis" / "SKILL.md"
     ).read_text(encoding="utf-8")
 
-    assert prompt.count(PARENTHESIS) == 1
-    assert skill.count(PARENTHESIS) == 1
+    assert _flat(prompt).count(SINGLE_SPECTRUM_RELAY) == 1
+    assert (
+        _flat(skill.replace("`", "")).casefold().count(SINGLE_SPECTRUM_RELAY.casefold())
+        == 1
+    )
+    assert PARENTHESIS not in _flat(prompt) and PARENTHESIS not in _flat(skill)
     assert "inspection of that element" not in prompt + skill
 
 

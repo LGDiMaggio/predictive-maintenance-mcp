@@ -267,6 +267,17 @@ Fixture history:
   null); feature_name becomes string or null and stays required; the
   fit_r_squared description and the model description are rewritten.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Single-record claim (2026-11-30): regenerated intentionally: ADDITIVE,
+  no property added or removed and no type changed. The BearingClaim
+  conditions enum gains one value, single_record (one record never singles
+  out a fault type: an indicated type that nothing else qualifies is
+  qualified with it), on check_bearing_faults and diagnose_vibration.
+  Descriptions changed on both: the claim's level, conditions and
+  limitations, the per-check state, and the summary's overall_assessment,
+  most_likely_fault, outcome, outcome_reason, next_step and candidates.
+  single_spectrum_evidence stays in the level enum, described as not
+  produced from claim policy 3.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

@@ -4,14 +4,14 @@
   "description": "The advisory on the outer-race defect with an experimental controlled_union_v1 bearing result",
   "observed": {
     "verdict": {
-      "statement": "The envelope evidence of this single spectrum is consistent with an outer-race defect: the outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule. Bearing 6205: confirm the single-spectrum indication by comparison with a comparable earlier measurement or an independently established reference of the same point, or with other independent evidence. Without such a measurement or reference, record this measurement, with its indicators, operating conditions and uncertainty, as an initial reference for future comparisons; it may already contain the observed line, and it cannot corroborate itself.",
-      "fault_canonical": "outer_race",
-      "fault_acronym": "BPFO"
+      "statement": "The envelope evidence of this single spectrum is consistent with an outer-race defect, but also with another periodic source at this frequency, such as an electrical supply line, another machine component, a shaft harmonic if the declared speed is not the actual one, residue of the band-pass filter on a record with little broadband noise, or the difference frequency of two strong tones inside the analysed band. One spectrum cannot tell them apart, so no single fault type is named from it: the outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor, and the further lines the check counts lie in the same spectrum and are not independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule. Bearing 6205: confirm the single-spectrum indication by comparison with a comparable earlier measurement or an independently established reference of the same point, or with other independent evidence. Without such a measurement or reference, record this measurement, with its indicators, operating conditions and uncertainty, as an initial reference for future comparisons; it may already contain the observed line, and it cannot corroborate itself.",
+      "fault_canonical": null,
+      "fault_acronym": ""
     },
     "bearing_match": {
       "status": "assessed",
       "statement": "Envelope line test for bearing 6205 at 29.9 Hz shaft speed. The outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor, and further lines of its kinematics also stand above the floor in the same spectrum. The inner-race line (BPFI) does not stand above the local noise floor in this record and band. The rolling-element line (2 x BSF) does not stand above the local noise floor in this record and band. The cage line (FTF) does not stand above the local noise floor in this record and band. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule.",
-      "claim_level": "single_spectrum_evidence"
+      "claim_level": "qualified"
     },
     "recommendations": [
       {
@@ -26,8 +26,8 @@
       {
         "action": "Bearing 6205: confirm the single-spectrum indication by comparison with a comparable earlier measurement or an independently established reference of the same point, or with other independent evidence. Without such a measurement or reference, record this measurement, with its indicators, operating conditions and uncertainty, as an initial reference for future comparisons; it may already contain the observed line, and it cannot corroborate itself.",
         "urgency": "medium",
-        "description": "Single-spectrum envelope evidence is not a confirmed fault; a comparison shows whether the line is new or has changed at the same point, which can support or weaken the indication but does not on its own confirm or exclude a fault.",
-        "motivation": "The envelope evidence of this single spectrum is consistent with an outer-race defect: the outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule.",
+        "description": "The envelope evidence does not single out one fault type; this step addresses the readings it cannot exclude.",
+        "motivation": "The envelope evidence of this single spectrum is consistent with an outer-race defect, but also with another periodic source at this frequency, such as an electrical supply line, another machine component, a shaft harmonic if the declared speed is not the actual one, residue of the band-pass filter on a record with little broadband noise, or the difference frequency of two strong tones inside the analysed band. One spectrum cannot tell them apart, so no single fault type is named from it: the outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor, and the further lines the check counts lie in the same spectrum and are not independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule.",
         "evidence": [
           "Envelope line test for bearing 6205 at 29.9 Hz shaft speed. The outer-race line (BPFO) at 107.40 Hz stands 15.8 dB above the local noise floor, and further lines of its kinematics also stand above the floor in the same spectrum. The inner-race line (BPFI) does not stand above the local noise floor in this record and band. The rolling-element line (2 x BSF) does not stand above the local noise floor in this record and band. The cage line (FTF) does not stand above the local noise floor in this record and band. This check used the experimental controlled_union_v1 corroboration rule, selected for this call. That rule was evaluated on synthetic signals only, so that evaluation establishes nothing about real machines, and its result is not comparable with a result of the released rule."
         ]
@@ -46,9 +46,11 @@
       "Dominant frequency in the raw spectrum: 29.9 Hz."
     ],
     "claim": {
-      "level": "single_spectrum_evidence",
-      "conditions": [],
-      "policy_version": 2
+      "level": "qualified",
+      "conditions": [
+        "single_record"
+      ],
+      "policy_version": 4
     }
   }
 }

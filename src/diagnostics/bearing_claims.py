@@ -3,16 +3,20 @@
 The evidence layer (:mod:`.bearing_evidence`) decides, on one envelope
 spectrum, which tested lines stand above the local noise floor, which further
 lines corroborate them and which outcome the check reaches. This module
-decides what the server may claim from that result, at one of three levels:
+decides what the server may claim from that result, at one of two levels:
 
 - ``withheld``: no fault type is named, and the statement says why the record
   supports none;
 - ``qualified``: the evidence and every competing explanation the result
-  cannot exclude are named, and no single type is singled out;
-- ``single_spectrum_evidence``: the envelope evidence of this single spectrum
-  is consistent with one type, under the stated assumption that the record's
-  background is random measurement noise; its actions are confirmation steps,
-  never a maintenance action on the bearing.
+  cannot exclude are named, and no single type is singled out.
+
+One record never singles out a fault type. An indicated type that no other
+condition qualifies is qualified with ``single_record``: the statement names
+the line, the type it is consistent with and the other periodic sources one
+spectrum cannot tell apart, and its actions are confirmation steps, never a
+maintenance action on the bearing. The level ``single_spectrum_evidence``
+stays in the vocabulary, for results of earlier claim policies, and is not
+produced.
 
 A fourth level, ``supported_claim``, is reserved for evidence independent of
 one spectrum (such as a reference-relative rise on comparable measurements of
@@ -45,8 +49,8 @@ outer-race indication beside an inner-race line above the floor also names
 that untested ambiguity. A label outside the bearing vocabulary never gets
 the condition. Missing information never makes a claim stronger.
 
-Every statement that rests on a significance-tested line (single-spectrum
-evidence and every qualified claim) closes with the line test's assumption
+Every statement that rests on a significance-tested line (every qualified
+claim) closes with the line test's assumption
 of a random-noise background, which one acquisition does not verify, and
 with the fact that the result is not a confirmed fault.
 
@@ -97,14 +101,15 @@ UNKNOWN = "unknown"
 ACQUISITION_ELIGIBILITIES = (KNOWN_INAPPLICABLE, UNKNOWN)
 
 CLAIM_BASIS = "significance_tested"
-CLAIM_POLICY_VERSION = 1
+CLAIM_POLICY_VERSION = 3
 #: The rules of a claim from the experimental corroboration rule: its
 #: sideband-only limitation also reads the lines of the combined test.
-CLAIM_POLICY_VERSION_CONTROLLED_UNION = 2
+CLAIM_POLICY_VERSION_CONTROLLED_UNION = 4
 
 # Conditions: why a claim is qualified or withheld.
 GENERATED_WITHOUT_NOISE = "generated_without_noise"
 SEVERAL_TYPES = "several_types"
+SINGLE_RECORD = "single_record"
 CAGE_COMB_NOT_EXCLUDED = "cage_comb_not_excluded"
 INNER_RACE_SIDEBAND_NOT_EXCLUDED = "inner_race_sideband_not_excluded"
 SHAFT_TESTS_NOT_RUN = "shaft_tests_not_run"
@@ -115,6 +120,7 @@ NO_INDICATION = "no_indication"
 CLAIM_CONDITIONS = (
     GENERATED_WITHOUT_NOISE,
     SEVERAL_TYPES,
+    SINGLE_RECORD,
     CAGE_COMB_NOT_EXCLUDED,
     INNER_RACE_SIDEBAND_NOT_EXCLUDED,
     SHAFT_TESTS_NOT_RUN,
@@ -124,7 +130,6 @@ CLAIM_CONDITIONS = (
     NO_INDICATION,
 )
 
-# Limitations stated with single-spectrum evidence, without a level change.
 SIDEBAND_ONLY_CORROBORATION = "sideband_only_corroboration"
 CAGE_NOT_DECLARED = "cage_not_declared"
 CLAIM_LIMITATIONS = (SIDEBAND_ONLY_CORROBORATION, CAGE_NOT_DECLARED)
@@ -134,6 +139,7 @@ CLAIM_LIMITATIONS = (SIDEBAND_ONLY_CORROBORATION, CAGE_NOT_DECLARED)
 _FINDING_CONDITIONS = frozenset(
     {
         SEVERAL_TYPES,
+        SINGLE_RECORD,
         CAGE_COMB_NOT_EXCLUDED,
         INNER_RACE_SIDEBAND_NOT_EXCLUDED,
         SHAFT_TESTS_NOT_RUN,
@@ -149,16 +155,50 @@ _TOO_SHORT = frozenset({"search_window_too_narrow", "noise_floor_not_estimable"}
 
 #: Every sentence and action this module writes (one closed list).
 CLAIM_SENTENCES: dict[str, str] = {
-    # single_spectrum_evidence
-    "evidence": (
-        "The envelope evidence of this single spectrum is consistent with "
-        "{defect}: the {line} at {peak_hz:.2f} Hz stands {level_db:.1f} dB above "
-        "the local noise floor."
+    # qualified with single_record: one indicated type, nothing else qualifies it
+    "single_record": (
+        "The envelope evidence of this single spectrum is consistent with {defect}, but "
+        "also with another periodic source at this frequency, such as an electrical "
+        "supply line, another machine component, a shaft harmonic if the declared speed "
+        "is not the actual one, residue of the band-pass filter on a record with little "
+        "broadband noise, or the difference frequency of two strong tones inside the "
+        "analysed band. One spectrum cannot tell them apart, so no single fault type is "
+        "named from it: the {line} at {peak_hz:.2f} Hz stands {level_db:.1f} dB above "
+        "the local noise floor, and the further lines the check counts lie in the same "
+        "spectrum and are not independent evidence."
     ),
-    "evidence_label": (
-        "The envelope evidence of this single spectrum is consistent with a "
-        "periodic line at the declared {label} frequency: the {label} line at "
-        "{peak_hz:.2f} Hz stands {level_db:.1f} dB above the local noise floor."
+    "single_record_label": (
+        "The envelope evidence of this single spectrum is consistent with a periodic "
+        "line at the declared {label} frequency, which one spectrum cannot attribute to "
+        "a source, so no source is named from it: the {label} line at {peak_hz:.2f} Hz "
+        "stands {level_db:.1f} dB above the local noise floor, and the further lines "
+        "the check counts lie in the same spectrum and are not independent evidence."
+    ),
+    # the same when the experimental rule's combined test alone supports the line
+    "single_record_combined": (
+        "The envelope evidence of this single spectrum is consistent with "
+        "{defect}, but also with another periodic source at this "
+        "frequency, such as an electrical supply line, another machine "
+        "component, a shaft harmonic if the declared speed is not the "
+        "actual one, residue of the band-pass filter on a record with "
+        "little broadband noise, or the difference frequency of two strong "
+        "tones inside the analysed band. One spectrum cannot tell them "
+        "apart, so no single fault type is named from it: the {line} at "
+        "{peak_hz:.2f} Hz stands {level_db:.1f} dB above the local noise "
+        "floor; no further line is counted on its own, the only further "
+        "support is the combined test of the experimental "
+        "controlled_union_v1 corroboration rule in the same spectrum, and "
+        "lines of one spectrum are not independent evidence."
+    ),
+    "single_record_label_combined": (
+        "The envelope evidence of this single spectrum is consistent with "
+        "a periodic line at the declared {label} frequency, which one "
+        "spectrum cannot attribute to a source, so no source is named from "
+        "it: the {label} line at {peak_hz:.2f} Hz stands {level_db:.1f} dB "
+        "above the local noise floor; no further line is counted on its "
+        "own, the only further support is the combined test of the "
+        "experimental controlled_union_v1 corroboration rule in the same "
+        "spectrum, and lines of one spectrum are not independent evidence."
     ),
     # closes every statement that rests on a significance-tested line
     "assumption": (
@@ -348,7 +388,8 @@ CLAIM_SENTENCES: dict[str, str] = {
     ),
     "block_not_testable": "The {line} could not be tested in this record.",
     # badges of the per-line table (integrated report, envelope report)
-    "badge_supported": "above the floor, corroborated",
+    "badge_supported": "above the floor, further lines counted",
+    "badge_supported_combined": "above the floor, combined test only",
     "badge_not_counted": "above the floor, not counted",
     "badge_absent": "not above the floor",
     "badge_not_testable": "not testable",
@@ -382,15 +423,64 @@ CLAIM_SENTENCES: dict[str, str] = {
     ),
     "member_subharmonic": "the 1 x BSF line at {peak_hz:.2f} Hz ({level_db:.1f} dB)",
     # the advisory's disagreements (ISO zone A or B)
-    "disagreement_evidence": (
+    "disagreement_single_record": (
         "Indicators differ. Zone {zone} describes overall vibration energy as "
-        "acceptable, while the envelope evidence of this single spectrum is "
-        "consistent with {defect}. Both can hold: a localised defect can stand out "
-        "in the envelope spectrum while adding little broadband energy. The "
-        "envelope evidence warrants confirmation despite the acceptable zone; it "
-        "is not a confirmed fault."
+        "acceptable, while the envelope spectrum of this single record shows the {line} "
+        "above the local noise floor, with further lines the check counts. Both can "
+        "hold: a localised defect can stand out in the envelope spectrum while adding "
+        "little broadband energy, and so can another periodic source at this frequency, "
+        "such as an electrical supply line, another machine component, a shaft harmonic "
+        "if the declared speed is not the actual one, residue of the band-pass filter "
+        "on a record with little broadband noise, or the difference frequency of two "
+        "strong tones inside the analysed band. The line warrants a comparison with a "
+        "comparable earlier measurement or an independently established reference, or "
+        "other independent evidence, despite the acceptable zone; it is not a confirmed "
+        "fault."
     ),
-    "periodic_line": "a periodic line at the declared {label} frequency",
+    "disagreement_single_record_label": (
+        "Indicators differ. Zone {zone} describes overall vibration energy as "
+        "acceptable, while the envelope spectrum of this single record shows the "
+        "{label} line above the local noise floor, with further lines the check counts. "
+        "Both can hold: a periodic line can stand out in the envelope spectrum while "
+        "adding little broadband energy, and one spectrum cannot attribute a periodic "
+        "line at the declared {label} frequency to a source. The line warrants a "
+        "comparison with a comparable earlier measurement or an independently "
+        "established reference, or other independent evidence, despite the acceptable "
+        "zone; it is not a confirmed fault."
+    ),
+    # the same when the experimental rule's combined test alone supports the line
+    "disagreement_single_record_combined": (
+        "Indicators differ. Zone {zone} describes overall vibration energy "
+        "as acceptable, while the envelope spectrum of this single record "
+        "shows the {line} above the local noise floor, with no further "
+        "line counted on its own and the combined test of the experimental "
+        "controlled_union_v1 corroboration rule as its only further "
+        "support. Both can hold: a localised defect can stand out in the "
+        "envelope spectrum while adding little broadband energy, and so "
+        "can another periodic source at this frequency, such as an "
+        "electrical supply line, another machine component, a shaft "
+        "harmonic if the declared speed is not the actual one, residue of "
+        "the band-pass filter on a record with little broadband noise, or "
+        "the difference frequency of two strong tones inside the analysed "
+        "band. The line warrants a comparison with a comparable earlier "
+        "measurement or an independently established reference, or other "
+        "independent evidence, despite the acceptable zone; it is not a "
+        "confirmed fault."
+    ),
+    "disagreement_single_record_label_combined": (
+        "Indicators differ. Zone {zone} describes overall vibration energy "
+        "as acceptable, while the envelope spectrum of this single record "
+        "shows the {label} line above the local noise floor, with no "
+        "further line counted on its own and the combined test of the "
+        "experimental controlled_union_v1 corroboration rule as its only "
+        "further support. Both can hold: a periodic line can stand out in "
+        "the envelope spectrum while adding little broadband energy, and "
+        "one spectrum cannot attribute a periodic line at the declared "
+        "{label} frequency to a source. The line warrants a comparison "
+        "with a comparable earlier measurement or an independently "
+        "established reference, or other independent evidence, despite the "
+        "acceptable zone; it is not a confirmed fault."
+    ),
     "disagreement_anomaly": (
         "Indicators differ. Zone {zone} describes overall vibration energy as "
         "acceptable, while the anomaly model ({health}, {ratio_pct:.0f}% of "
@@ -460,13 +550,28 @@ CLAIM_SENTENCES: dict[str, str] = {
     # generate_envelope_report: one label per candidate line
     "envelope_label": (
         "{name} line at {peak_hz:.2f} Hz, {level_db:.1f} dB above the local noise "
-        "floor and corroborated in this spectrum"
+        "floor, with further lines the check counts in this spectrum"
     ),
     "envelope_label_no_speed": (
         "{name} line at {peak_hz:.2f} Hz, {level_db:.1f} dB above the local noise "
-        "floor and corroborated in this spectrum; shaft speed was not available to "
-        "this check, so the shaft-rate sideband test and the shaft-order test did "
-        "not run"
+        "floor, with further lines the check counts in this spectrum; shaft speed was "
+        "not available to this check, so the shaft-rate sideband test and the "
+        "shaft-order test did not run"
+    ),
+    # the same when the experimental rule's combined test alone supports the line
+    "envelope_label_combined": (
+        "{name} line at {peak_hz:.2f} Hz, {level_db:.1f} dB above the "
+        "local noise floor, with no further line counted on its own and "
+        "the combined test of the experimental controlled_union_v1 "
+        "corroboration rule as its only further support in this spectrum"
+    ),
+    "envelope_label_no_speed_combined": (
+        "{name} line at {peak_hz:.2f} Hz, {level_db:.1f} dB above the "
+        "local noise floor, with no further line counted on its own and "
+        "the combined test of the experimental controlled_union_v1 "
+        "corroboration rule as its only further support in this spectrum; "
+        "shaft speed was not available to this check, so the shaft-rate "
+        "sideband test and the shaft-order test did not run"
     ),
     "envelope_no_speed": (
         "Shaft speed was not available to this check: no rpm was passed, and none "
@@ -654,10 +759,9 @@ def bearing_claim(
         # sideband predicate could run.
         if shaft_hz is None and x.canonical in _NAMES:
             conditions.append(SHAFT_TESTS_NOT_RUN)
-        if conditions:
-            level = QUALIFIED
-        else:
-            level = SINGLE_SPECTRUM_EVIDENCE
+        level = QUALIFIED
+        if not conditions:
+            conditions.append(SINGLE_RECORD)
             if _sideband_only(x.canonical, checks[n]):
                 limitations.append(SIDEBAND_ONLY_CORROBORATION)
             if x.canonical in _NOT_CAGE and cage is None:
@@ -832,7 +936,7 @@ def _statement_of_claim(
     n = _index(hypotheses, candidate["fault_type"])
     x, check = hypotheses[n], checks[n]
     names = _NAMES.get(x.canonical or "")
-    if claim["level"] == QUALIFIED:
+    if claim["level"] == QUALIFIED and SINGLE_RECORD not in conditions:
         alternatives = []
         if CAGE_COMB_NOT_EXCLUDED in conditions:
             cage = checks[_first(hypotheses, _CAGE)]
@@ -868,22 +972,27 @@ def _statement_of_claim(
         )
         return f"{sentence} {_S['assumption']}"
 
+    # Under an aggregate rule's combined test alone no further line is counted
+    # on its own, and the statement says so.
+    combined = _combined_only(check)
     if names:
-        sentence = _S["evidence"].format(
+        key = "single_record_combined" if combined else "single_record"
+        sentence = _S[key].format(
             defect=names.defect,
             line=names.line,
             peak_hz=check["line_peak_hz"],
             level_db=check["level_db"],
         )
     else:
-        sentence = _S["evidence_label"].format(
+        key = "single_record_label_combined" if combined else "single_record_label"
+        sentence = _S[key].format(
             label=x.label, peak_hz=check["line_peak_hz"], level_db=check["level_db"]
         )
     limitations = claim["limitations"]
     if SIDEBAND_ONLY_CORROBORATION in limitations:
         sentence += " " + (
             _combined_sideband_limitation(check)
-            if _combined_only(check)
+            if combined
             else _S["limitation_sideband_only"]
         )
     if CAGE_NOT_DECLARED in limitations:
@@ -915,7 +1024,7 @@ def pipeline_statement(summary: Mapping[str, Any]) -> str:
 def claim_actions(summary: Mapping[str, Any]) -> list[str]:
     """The bearing actions of ``diagnose_vibration``, from a check summary.
 
-    Confirmation steps at single-spectrum evidence; at qualified, a
+    Confirmation steps for a single-record claim; otherwise at qualified, a
     comparison that treats every candidate alike, or an acquisition step, a
     speed declaration or a comparison; the confirmation and comparison steps
     end with one fixed sentence for the case without an earlier measurement
@@ -940,7 +1049,7 @@ def claim_actions(summary: Mapping[str, Any]) -> list[str]:
     )
     candidates = summary["candidates"]
 
-    if claim["level"] == SINGLE_SPECTRUM_EVIDENCE:
+    if SINGLE_RECORD in conditions:
         (candidate,) = candidates
         names = _NAMES.get(candidate["fault_type_canonical"] or "")
         if names:
@@ -1043,14 +1152,18 @@ def line_display_name(label: str, canonical: Optional[str]) -> str:
     return f"2 x {label}" if canonical == _ROLLING_ELEMENT else label
 
 
-def state_badge(state: str, claim: Mapping[str, Any]) -> str:
-    """The badge of one tested line, from its state and the claim.
+def state_badge(state: str, claim: Mapping[str, Any], check: Mapping[str, Any]) -> str:
+    """The badge of one tested line, from its state, the claim and the check.
 
     A claim withheld because the signal is generated without noise makes
-    every badge "not assessed": the line test's model does not apply.
+    every badge "not assessed": the line test's model does not apply. A
+    line the experimental rule supports by its combined test alone, with no
+    further line counted on its own, gets its own badge.
     """
     if GENERATED_WITHOUT_NOISE in claim["conditions"]:
         return _S["badge_not_assessed"]
+    if state == "supported" and _combined_only(check):
+        return _S["badge_supported_combined"]
     return _S[_BADGE_KEYS[state]]
 
 
@@ -1230,29 +1343,36 @@ def counted_lines_statements(summary: Mapping[str, Any]) -> list[str]:
     return sentences
 
 
-def _defect_phrase(label: str, canonical: Optional[str]) -> str:
-    names = _NAMES.get(canonical or "")
-    return names.defect if names else _S["periodic_line"].format(label=label)
-
-
 def evidence_disagreement_statement(summary: Mapping[str, Any], zone: str) -> str:
-    """The disagreement of single-spectrum evidence with an acceptable zone.
+    """The disagreement of a single-record claim with an acceptable zone.
 
     Args:
-        summary: A check summary whose claim is single-spectrum evidence.
+        summary: A check summary whose claim is qualified with ``single_record``.
         zone: The acceptable ISO zone ("A" or "B").
 
     Returns:
-        The statement: the envelope evidence warrants confirmation despite
-        the acceptable zone, and is not a confirmed fault.
+        The statement: the line and the other periodic sources one spectrum
+        cannot tell apart warrant a comparison despite the acceptable zone,
+        and the line is not a confirmed fault. Under an aggregate rule's
+        combined test alone, the entry says that no further line is counted
+        on its own.
     """
     (candidate,) = summary["candidates"]
-    return _S["disagreement_evidence"].format(
-        zone=zone,
-        defect=_defect_phrase(
-            candidate["fault_type"], candidate["fault_type_canonical"]
-        ),
+    names = _NAMES.get(candidate["fault_type_canonical"] or "")
+    combined = _combined_only(_check_of(summary, candidate["fault_type"]))
+    if names:
+        key = (
+            "disagreement_single_record_combined"
+            if combined
+            else "disagreement_single_record"
+        )
+        return _S[key].format(zone=zone, line=names.line)
+    key = (
+        "disagreement_single_record_label_combined"
+        if combined
+        else "disagreement_single_record_label"
     )
+    return _S[key].format(zone=zone, label=candidate["fault_type"])
 
 
 def envelope_delta_statement(
@@ -1290,7 +1410,9 @@ def envelope_labels(summary: Mapping[str, Any]) -> list[str]:
 
     A check run without a shaft speed (``shaft_frequency_hz`` None) ran no
     sideband or shaft-order test, and the label of every bearing line says so;
-    a label outside the bearing vocabulary never gets those tests.
+    a label outside the bearing vocabulary never gets those tests. A line
+    the experimental rule supports by its combined test alone gets the label
+    that says no further line is counted on its own.
 
     Args:
         summary: A check summary (``check_frequency_set``).
@@ -1299,17 +1421,22 @@ def envelope_labels(summary: Mapping[str, Any]) -> list[str]:
         The labels, in the candidates' level order; none at withheld.
     """
     no_speed = summary.get("shaft_frequency_hz") is None
-    return [
-        _S[
-            (
-                "envelope_label_no_speed"
-                if no_speed and c["fault_type_canonical"] in _NAMES
-                else "envelope_label"
+    labels = []
+    for c in emphasised_candidates(summary):
+        bearing_no_speed = no_speed and c["fault_type_canonical"] in _NAMES
+        if _combined_only(_check_of(summary, c["fault_type"])):
+            key = (
+                "envelope_label_no_speed_combined"
+                if bearing_no_speed
+                else "envelope_label_combined"
             )
-        ].format(
-            name=line_display_name(c["fault_type"], c["fault_type_canonical"]),
-            peak_hz=c["line_peak_hz"],
-            level_db=c["level_db"],
+        else:
+            key = "envelope_label_no_speed" if bearing_no_speed else "envelope_label"
+        labels.append(
+            _S[key].format(
+                name=line_display_name(c["fault_type"], c["fault_type_canonical"]),
+                peak_hz=c["line_peak_hz"],
+                level_db=c["level_db"],
+            )
         )
-        for c in emphasised_candidates(summary)
-    ]
+    return labels

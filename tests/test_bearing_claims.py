@@ -177,24 +177,29 @@ def _level(claim: dict) -> tuple:
 
 
 class TestClaimLevels:
-    def test_indicated_with_nothing_to_qualify_is_single_spectrum_evidence(self):
-        """The cage line is testable and absent, the inner race is absent."""
+    def test_indicated_with_nothing_else_to_qualify_is_single_record(self):
+        """The cage line is testable and absent, the inner race is absent: only
+        the one record qualifies the indication."""
         hypotheses, evidence = _constructed(FREQUENCIES_6205, {"BPFO": "supported"})
         claim = _claim(hypotheses, evidence)
         statement = claim_statement(claim, evidence, hypotheses)
 
-        assert _level(claim) == ("single_spectrum_evidence", [], [])
+        assert _level(claim) == ("qualified", ["single_record"], [])
         assert claim["acquisition_eligibility"] == "unknown"
         assert claim["basis"] == "significance_tested"
-        assert claim["policy_version"] == 1
+        assert claim["policy_version"] == 3
         assert statement.startswith(
             "The envelope evidence of this single spectrum is consistent with an "
-            "outer-race defect: the outer-race line (BPFO) at "
-            f"{FREQUENCIES_6205['BPFO']:.2f} Hz stands 20.0 dB above the local "
-            "noise floor."
+            "outer-race defect, but also with another periodic source at this "
+            "frequency"
         )
+        assert (
+            "the outer-race line (BPFO) at "
+            f"{FREQUENCIES_6205['BPFO']:.2f} Hz stands 20.0 dB above the local "
+            "noise floor"
+        ) in statement
         assert statement.endswith(ASSUMPTION)
-        assert named_candidate(claim, evidence)["fault_type"] == "BPFO"
+        assert named_candidate(claim, evidence) is None
 
     def test_several_types_is_qualified_and_names_none(self):
         hypotheses, evidence = _constructed(
@@ -235,7 +240,7 @@ class TestClaimLevels:
             FREQUENCIES_6205, {"BPFO": "supported", "FTF": "absent"}
         )
 
-        assert _claim(hypotheses, evidence)["level"] == "single_spectrum_evidence"
+        assert _claim(hypotheses, evidence)["conditions"] == ["single_record"]
 
     def test_no_cage_harmonic_in_the_window_qualifies_nothing(self):
         """A 54 Hz line searched at +/- 5 % (51.3 to 56.7 Hz) holds no
@@ -247,8 +252,8 @@ class TestClaimLevels:
         )
 
         assert _level(_claim(hypotheses, evidence)) == (
-            "single_spectrum_evidence",
-            [],
+            "qualified",
+            ["single_record"],
             [],
         )
 
@@ -278,7 +283,7 @@ class TestClaimLevels:
             FREQUENCIES_6205, {"BPFO": "supported", "BPFI": "absent"}
         )
 
-        assert _claim(hypotheses, evidence)["level"] == "single_spectrum_evidence"
+        assert _claim(hypotheses, evidence)["conditions"] == ["single_record"]
 
     def test_an_untestable_inner_race_line_qualifies_nothing(self):
         """M3 needs an inner-race state neither absent nor not_testable: a line
@@ -289,8 +294,8 @@ class TestClaimLevels:
         )
 
         assert _level(_claim(hypotheses, evidence, shaft_hz=SHAFT_HZ)) == (
-            "single_spectrum_evidence",
-            [],
+            "qualified",
+            ["single_record"],
             [],
         )
 
@@ -302,7 +307,7 @@ class TestClaimLevels:
         )
         claim = _claim(hypotheses, evidence, shaft_hz=SHAFT_MFPT_HZ)
 
-        assert claim["level"] == "single_spectrum_evidence"
+        assert claim["conditions"] == ["single_record"]
 
     def test_both_window_predicates_name_both_alternatives(self):
         hypotheses, evidence = _constructed(
@@ -417,10 +422,11 @@ class TestLabelsOutsideTheVocabulary:
         statement = claim_statement(claim, evidence, hypotheses)
         actions = claim_actions(_summary(hypotheses, evidence, claim))
 
-        assert _level(claim) == ("single_spectrum_evidence", [], [])
+        assert _level(claim) == ("qualified", ["single_record"], [])
         assert statement.startswith(
             "The envelope evidence of this single spectrum is consistent with a "
-            "periodic line at the declared GMF frequency: the GMF line at"
+            "periodic line at the declared GMF frequency, which one spectrum cannot "
+            "attribute to a source"
         )
         assert "defect" not in statement and "race" not in statement
         assert actions == [
@@ -440,8 +446,8 @@ class TestLabelsOutsideTheVocabulary:
         )
 
         assert _level(_claim(hypotheses, evidence)) == (
-            "single_spectrum_evidence",
-            [],
+            "qualified",
+            ["single_record"],
             [],
         )
 
@@ -538,12 +544,12 @@ class TestLimitations:
         statement = claim_statement(claim, evidence, hypotheses)
 
         assert _level(claim) == (
-            "single_spectrum_evidence",
-            [],
+            "qualified",
+            ["single_record"],
             ["sideband_only_corroboration"],
         )
         assert statement.endswith(
-            "above the local noise floor. Its only corroborating lines are shaft-rate "
+            "are not independent evidence. Its only corroborating lines are shaft-rate "
             "sidebands, which shaft-rate modulation of the background can also "
             f"produce, so they do not independently confirm an inner-race defect. "
             f"{ASSUMPTION}"
@@ -561,9 +567,9 @@ class TestLimitations:
         hypotheses, evidence = _constructed(frequencies, {"BPFO": "supported"})
         claim = _claim(hypotheses, evidence)
 
-        assert _level(claim) == ("single_spectrum_evidence", [], ["cage_not_declared"])
+        assert _level(claim) == ("qualified", ["single_record"], ["cage_not_declared"])
         assert claim_statement(claim, evidence, hypotheses).endswith(
-            "above the local noise floor. No cage rate was declared, so whether "
+            "are not independent evidence. No cage rate was declared, so whether "
             f"cage-rate lines could explain this line was not assessed. {ASSUMPTION}"
         )
 
@@ -882,7 +888,7 @@ class TestWithoutAShaftSpeed:
         claim = _claim(hypotheses, evidence, shaft_hz=None)
         statement = claim_statement(claim, evidence, hypotheses)
 
-        assert _level(claim) == ("single_spectrum_evidence", [], [])
+        assert _level(claim) == ("qualified", ["single_record"], [])
         assert statement.startswith(
             "The envelope evidence of this single spectrum is consistent with a "
             "periodic line at the declared GMF frequency"
@@ -894,8 +900,8 @@ class TestWithoutAShaftSpeed:
         hypotheses, evidence = _constructed(frequencies, {"GMF": "supported"})
 
         assert _level(_claim(hypotheses, evidence, shaft_hz=None)) == (
-            "single_spectrum_evidence",
-            [],
+            "qualified",
+            ["single_record"],
             [],
         )
 
@@ -1126,7 +1132,8 @@ def test_the_relayed_step_of_an_untestable_record_is_an_acquisition_step():
 
 def test_the_reserved_level_is_never_produced_and_never_valid():
     """``supported_claim`` is reserved for evidence independent of one
-    spectrum: no level of the closed vocabulary, and the model refuses it."""
+    spectrum: no level of the closed vocabulary, and the model refuses it.
+    ``single_spectrum_evidence`` stays in the vocabulary and is not produced."""
     levels = set()
     for states, reasons, _ in TestEvidencePointsAndActions.CASES.values():
         for eligibility in ("unknown", "known_inapplicable"):
@@ -1137,7 +1144,8 @@ def test_the_reserved_level_is_never_produced_and_never_valid():
             levels.add(claim["level"])
             BearingClaim(**claim)
 
-    assert levels == set(CLAIM_LEVELS)
+    assert levels == set(CLAIM_LEVELS) - {"single_spectrum_evidence"}
+    assert "single_spectrum_evidence" in CLAIM_LEVELS
     assert "supported_claim" not in CLAIM_LEVELS
     with pytest.raises(ValidationError):
         BearingClaim(
@@ -1198,21 +1206,29 @@ def _catalog(signal, **kwargs) -> dict:
 
 
 class TestAnalyzerSummary:
-    def test_ten_second_outer_race_defect_is_single_spectrum_evidence(self):
+    def test_ten_second_outer_race_defect_is_single_record(self):
         """At 10 s the cage line is testable, and the record holds no
-        inner-race defect: nothing qualifies the outer-race indication."""
+        inner-race defect: only the one record qualifies the indication."""
         result = _catalog(_outer_race(10.0, -15.0, 0))
         bpfo = next(c for c in result["fault_checks"] if c["fault_type"] == "BPFO")
 
         assert result["outcome"] == "indicated"
-        assert result["claim"]["level"] == "single_spectrum_evidence"
-        assert result["most_likely_fault"] == "BPFO"
-        assert result["most_likely_fault_canonical"] == "outer_race"
+        assert result["claim"]["level"] == "qualified"
+        assert result["claim"]["conditions"] == ["single_record"]
+        assert result["most_likely_fault"] is None
+        assert result["most_likely_fault_canonical"] is None
         assert result["overall_assessment"] == (
             "The envelope evidence of this single spectrum is consistent with an "
-            f"outer-race defect: the outer-race line (BPFO) at {bpfo['line_peak_hz']:.2f}"
-            f" Hz stands {bpfo['level_db']:.1f} dB above the local noise floor. "
-            f"{ASSUMPTION}"
+            "outer-race defect, but also with another periodic source at this "
+            "frequency, such as an electrical supply line, another machine component, "
+            "a shaft harmonic if the declared speed is not the actual one, residue of "
+            "the band-pass filter on a record with little broadband noise, or the "
+            "difference frequency of two strong tones inside the analysed band. One "
+            "spectrum cannot tell them apart, so no single fault type is named from "
+            f"it: the outer-race line (BPFO) at {bpfo['line_peak_hz']:.2f} Hz stands "
+            f"{bpfo['level_db']:.1f} dB above the local noise floor, and the further "
+            "lines the check counts lie in the same spectrum and are not independent "
+            f"evidence. {ASSUMPTION}"
         )
 
     def test_one_second_record_qualifies_an_outer_race_indication(self):
@@ -1273,14 +1289,14 @@ class TestAnalyzerSummary:
             )
 
     def test_a_frequency_set_checked_without_a_speed_names_no_single_type(self):
-        """The same 10 s outer-race record: with the speed nothing qualifies
-        the indication; without it the shaft-order and sideband tests did not
-        run and the claim is capped at qualified."""
+        """The same 10 s outer-race record: with the speed only the one record
+        qualifies the indication; without it the shaft-order and sideband tests
+        did not run, and that qualifies the claim instead."""
         signal = _outer_race(10.0, -15.0, 0)
         with_speed = check_frequency_set(signal, FS, FREQUENCIES_6205, RPM_6205)
         without = check_frequency_set(signal, FS, FREQUENCIES_6205, None)
 
-        assert with_speed["claim"]["level"] == "single_spectrum_evidence"
+        assert with_speed["claim"]["conditions"] == ["single_record"]
         assert without["outcome"] == "indicated"
         assert without["candidates"] == with_speed["candidates"]
         assert _level(without["claim"]) == ("qualified", ["shaft_tests_not_run"], [])
@@ -1290,10 +1306,14 @@ class TestAnalyzerSummary:
 
     def test_a_lowercase_label_keeps_its_canonical_form(self):
         """The candidate's canonical form upper-cases the label; the summary
-        used to look the label up as given and lost it."""
+        used to look the label up as given and lost it. The statement names
+        the defect of that canonical form."""
         lower = {k.lower(): v for k, v in FREQUENCIES_6205.items()}
         result = check_frequency_set(_outer_race(10.0, -15.0, 0), FS, lower, RPM_6205)
 
-        assert result["claim"]["level"] == "single_spectrum_evidence"
-        assert result["most_likely_fault"] == "bpfo"
-        assert result["most_likely_fault_canonical"] == "outer_race"
+        assert result["claim"]["conditions"] == ["single_record"]
+        assert [
+            (c["fault_type"], c["fault_type_canonical"]) for c in result["candidates"]
+        ] == [("bpfo", "outer_race")]
+        assert "consistent with an outer-race defect" in result["overall_assessment"]
+        assert result["most_likely_fault"] is None

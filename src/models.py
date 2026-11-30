@@ -387,6 +387,7 @@ BearingClaimLevel = Literal["withheld", "qualified", "single_spectrum_evidence"]
 BearingClaimCondition = Literal[
     "generated_without_noise",
     "several_types",
+    "single_record",
     "cage_comb_not_excluded",
     "inner_race_sideband_not_excluded",
     "shaft_tests_not_run",
@@ -399,9 +400,8 @@ BearingClaimLimitation = Literal["sideband_only_corroboration", "cage_not_declar
 
 #: Closes the description of the evidence summary's outcome texts.
 _BEFORE_CLAIM = (
-    " It describes the evidence outcome before the claim: when claim.level is "
-    "not single_spectrum_evidence, do not relay it to name a fault type or a "
-    "single element; overall_assessment states what the claim allows."
+    " It describes the evidence outcome before the claim: do not relay it to name a "
+    "fault type or a single element; overall_assessment states what the claim allows."
 )
 
 
@@ -656,9 +656,10 @@ class BearingClaim(BaseModel):
             "supports none), qualified (the evidence and every competing "
             "explanation the result cannot exclude are named, no single type is "
             "singled out, and it is not a confirmed fault) or "
-            "single_spectrum_evidence (the envelope evidence of this single "
-            "spectrum is consistent with one type; it asks for confirmation and "
-            "is not a confirmed fault). Both rest on the assumption that the "
+            "single_spectrum_evidence (the envelope evidence of this single spectrum is "
+            "consistent with one type; not produced from claim policy 3, 4 under "
+            "controlled_union_v1, where a single-record indication is qualified with "
+            "single_record). Both rest on the assumption that the "
             "record's background is random measurement noise, which one "
             "acquisition does not verify. A fourth level, "
             "supported_claim, is reserved for evidence independent of one "
@@ -672,7 +673,10 @@ class BearingClaim(BaseModel):
             "single_spectrum_evidence. generated_without_noise (the signal's own "
             "companion metadata declares a generated signal with noise_level 0, "
             "outside the line test's model; withheld whatever the outcome), "
-            "several_types (outcome several_types), cage_comb_not_excluded (the "
+            "several_types (outcome several_types), single_record (an indicated line "
+            "with no other condition: one spectrum cannot tell a defect at that "
+            "frequency from another periodic source, so no single fault type is named), "
+            "cage_comb_not_excluded (the "
             "cage line was not testable and a multiple of the declared cage "
             "frequency lies in the indicated line's search window), "
             "inner_race_sideband_not_excluded (outer race indicated, the "
@@ -696,7 +700,7 @@ class BearingClaim(BaseModel):
     limitations: list[BearingClaimLimitation] = Field(
         default_factory=list,
         description=(
-            "Stated with single_spectrum_evidence without changing its level: "
+            "Stated with a qualified single_record claim without changing it: "
             "sideband_only_corroboration (an inner race whose only counted "
             "corroborating lines are shaft-rate sidebands, which shaft-rate "
             "modulation of the background can also produce), cage_not_declared "
@@ -813,10 +817,11 @@ class BearingFaultCheckResult(BaseModel):
             "unconfirmed (a line without a counted corroborating line, a line at "
             "a shaft order, or a cage line that a significant rolling-element line "
             "can explain), shared (another tested hypothesis also predicts a "
-            "line where this line lies), supported (a significant line of its own "
-            "with at least one counted corroborating line its kinematics predict, "
-            "or, under the experimental controlled_union_v1 rule only, further "
-            "lines that rule's combined test accepts: see aggregate_corroboration). "
+            "line where this line lies), supported (a significant line of its own with "
+            "at least one counted corroborating line its kinematics predict, or, under "
+            "the experimental controlled_union_v1 rule only, further lines that rule's "
+            "combined test accepts: see aggregate_corroboration; line evidence, not a "
+            "named fault). "
             "detected and evidence_strength are derived from it."
         ),
     )
@@ -907,21 +912,20 @@ class BearingFaultsSummary(BaseModel):
     )
     overall_assessment: str = Field(
         description=(
-            "One statement derived from claim: at single_spectrum_evidence, what "
-            "the envelope evidence of this single spectrum is consistent with and "
-            "the assumption it rests on; at qualified, the evidence, the "
-            "competing explanations it cannot exclude and the same assumption; "
-            "at withheld, why no fault type is assessed. It is not a probability "
-            "and not a confirmation."
+            "One statement derived from claim: at qualified, the evidence, the "
+            "competing explanations it cannot exclude and the assumption it rests on "
+            "(for single_record, the line, the defect it is consistent with and the "
+            "other periodic sources one spectrum cannot tell apart, with no single "
+            "fault type named); at withheld, why no fault type is assessed. "
+            "single_spectrum_evidence is not produced from claim policy 3 (4 under "
+            "controlled_union_v1). It is not a probability and not a confirmation."
         )
     )
     most_likely_fault: Optional[str] = Field(
         None,
         description=(
-            "The one supported label, derived from claim and set only when "
-            "claim.level is single_spectrum_evidence: evidence of this single "
-            "spectrum, not a confirmed fault. None at qualified and withheld. The "
-            "name is kept for compatibility; it is not a probability ranking."
+            "Not set by a check from claim policy 3 (4 under controlled_union_v1): one "
+            "record does not single out a fault type. Kept for compatibility."
         ),
     )
     most_likely_fault_canonical: Optional[
@@ -945,8 +949,8 @@ class BearingFaultsSummary(BaseModel):
         None,
         description=(
             "Significance-tested outcome of the check on one envelope spectrum: "
-            "indicated (exactly one hypothesis supported: the evidence is "
-            "consistent with that defect, not a confirmation of it), "
+            "indicated (exactly one hypothesis supported in this spectrum: a statement "
+            "about lines, not a fault type; claim.level decides what may be said), "
             "several_types (two or more supported, none singled out), "
             "inconclusive (a line without a counted corroborating line, at a "
             "shaft order or shared, a cage line that a significant rolling-element "
@@ -974,9 +978,11 @@ class BearingFaultsSummary(BaseModel):
     candidates: list[BearingCandidate] = Field(
         default_factory=list,
         description=(
-            "Supported hypotheses, listed by level over the noise floor; the order "
-            "does not rank which type is more likely or more severe. One entry for "
-            "indicated, two or more for several_types, empty otherwise."
+            "Supported hypotheses, listed by level over the noise floor; the order does "
+            "not rank which type is more likely or more severe. One entry for "
+            "indicated, two or more for several_types, empty otherwise. Line evidence: "
+            "a single candidate is the only supported hypothesis of this spectrum, not "
+            "a fault type singled out by the check."
         ),
     )
     evidence_policy: Optional[BearingEvidencePolicy] = Field(

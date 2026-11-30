@@ -114,7 +114,7 @@ Report the result in the server's words:
 
 | `claim.level` | What to report |
 |---|---|
-| `single_spectrum_evidence` | Quote `overall_assessment`: "the envelope evidence of this single spectrum is consistent with [type]", with its levels and its stated assumption; it is not a confirmed fault and asks for confirmation (a comparable earlier measurement, an independently established reference or other independent evidence; without such a measurement or reference, the current one is recorded as an initial reference that may already contain the observed line and cannot corroborate itself), never a replacement |
+| `single_spectrum_evidence` | Returned only by servers before claim policy 3: quote `overall_assessment` verbatim and single out none; from claim policy 3 a single-record indication is qualified with `single_record`; it asks for confirmation, never a replacement |
 | `qualified` | Quote `overall_assessment` verbatim: it names every reading the claim cannot exclude; single out none |
 | `withheld` | Name no fault type; quote `overall_assessment` verbatim: it says why no fault type is assessed |
 
@@ -122,8 +122,7 @@ Report the result in the server's words:
   or `several_types`. `claim.level`, not `outcome`, decides whether a fault
   type is named: an `indicated` outcome can carry a qualified claim.
 - `outcome_reason` and `next_step` describe the evidence outcome before the
-  claim: when `claim.level` is not `single_spectrum_evidence`, do not relay
-  them to name a fault type or a single element.
+  claim: do not relay them to name a fault type or a single element.
 - Never report `no_indication` as "healthy" or "no fault": quote its
   `overall_assessment` verbatim; `no_indication` is not evidence that the
   bearing is free of defects.

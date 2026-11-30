@@ -124,8 +124,7 @@ class TestDiagnoseBearingPrompt:
         ) in flat
         assert (
             "outcome_reason and next_step describe the evidence outcome before "
-            "the claim: when claim.level is not single_spectrum_evidence, do not "
-            "relay them to name a fault type or a single element."
+            "the claim: do not relay them to name a fault type or a single element."
         ) in flat
         assert (
             "Qualified or withheld claim (any zone) → No action on a single "

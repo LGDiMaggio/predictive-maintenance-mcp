@@ -18,7 +18,8 @@ bundled MFPT recordings:
   alone never asks for a bearing replacement.
 
 The per-check fields express these properties as follows: a check *names* a
-fault when ``most_likely_fault`` is set, *supports* a type when that type's
+fault when its claim's only condition is ``single_record`` (its sole
+candidate; ``most_likely_fault`` is never set), *supports* a type when that type's
 ``evidence_strength`` is "moderate" or "high", and *detects* a type when its
 ``detected`` is true; all three derive from the evidence fields, which express
 the properties directly: the check's
@@ -182,8 +183,13 @@ def _check(result: dict, label: str) -> dict:
     return next(c for c in result["fault_checks"] if c["fault_type"] == label)
 
 
-def _named(checks: list[dict]) -> list[str]:
-    return [r["most_likely_fault"] for r in checks if r["most_likely_fault"]]
+def _singled_out(checks: list[dict]) -> list[str]:
+    """The sole candidate of every claim the cap qualifies with single_record."""
+    return [
+        r["candidates"][0]["fault_type"]
+        for r in checks
+        if r["claim"]["conditions"] == ["single_record"]
+    ]
 
 
 def _supported(result: dict) -> list[str]:
@@ -262,7 +268,7 @@ class TestFaultFreeSignals:
     """No bearing defect by construction: no fault type is a finding."""
 
     def test_white_noise_names_no_fault(self, white_noise_checks):
-        named = {s: _named(checks) for s, checks in white_noise_checks.items()}
+        named = {s: _singled_out(checks) for s, checks in white_noise_checks.items()}
         detail = "; ".join(
             f"{s:g} s: {len(n)} of {FAULT_FREE_SEEDS} records {sorted(set(n))}"
             for s, n in named.items()
@@ -316,7 +322,7 @@ class TestFaultFreeSignals:
             )
             for i in range(FAULT_FREE_SEEDS)
         ]
-        named = _named(checks)
+        named = _singled_out(checks)
 
         assert not named, (
             f"{family}: a fault was named on {len(named)} of "
@@ -376,7 +382,7 @@ def _supported_and_not_misnamed(checks: list[dict], label: str) -> int:
     """Records where ``label`` is supported and no other type is named."""
     return sum(
         _check(r, label)["evidence_strength"] in SUPPORTED
-        and r["most_likely_fault"] in (None, label)
+        and _singled_out([r]) in ([], [label])
         for r in checks
     )
 
@@ -425,16 +431,23 @@ def _shared_line_problems(result: dict, line_hz: float) -> list[str]:
 class TestSingleDefect:
     """Each defect is credited to its own type, and to no other."""
 
-    def test_outer_race_defect_is_named(self, outer_race_checks):
-        """The outer-race defect is named as such, not merely graded: with no
-        other type supported, BPFO is the one fault the check names."""
+    def test_outer_race_defect_is_the_sole_single_record_candidate(
+        self, outer_race_checks
+    ):
+        """The outer-race defect is the one candidate, not merely graded: with
+        no other type supported and nothing else qualifying the claim, BPFO is
+        the sole candidate of a single_record claim."""
         (label,) = DEFECTS_PRESENT["outer"]
-        named = sum(r["most_likely_fault"] == label for r in outer_race_checks)
+        named = sum(
+            r["claim"]["conditions"] == ["single_record"]
+            and [c["fault_type"] for c in r["candidates"]] == [label]
+            for r in outer_race_checks
+        )
 
         assert named >= _bar(DEFECT_SEEDS), (
-            f"outer-race defect at {DEFECT_SNR_DB:g} dB: {label} named on "
-            f"{named} of {DEFECT_SEEDS} seeds; named "
-            f"{[r['most_likely_fault'] for r in outer_race_checks]}"
+            f"outer-race defect at {DEFECT_SNR_DB:g} dB: {label} the sole "
+            f"single_record candidate on {named} of {DEFECT_SEEDS} seeds; conditions "
+            f"{[r['claim']['conditions'] for r in outer_race_checks]}"
         )
 
     def test_outer_race_defect_detects_no_other_type(self, outer_race_checks):
@@ -464,7 +477,7 @@ class TestSingleDefect:
         assert ok >= _bar(DEFECT_SEEDS), (
             f"rolling-element defect at {DEFECT_SNR_DB:g} dB: {label} supported "
             f"without another type named on {ok} of {DEFECT_SEEDS} seeds; "
-            f"named {[r['most_likely_fault'] for r in rolling_element_checks]}"
+            f"conditions {[r['claim']['conditions'] for r in rolling_element_checks]}"
         )
 
     def test_shared_line_does_not_corroborate_a_second_type(self):
@@ -517,7 +530,7 @@ class TestOrderIndependence:
         """Combined outer- and inner-race defects at -10 dB, both orders."""
         forward = {k: FREQUENCIES_6205[k] for k in ("BPFO", "BPFI")}
         backward = dict(reversed(list(forward.items())))
-        outcome = ("most_likely_fault", "overall_assessment")
+        outcome = ("claim", "candidates", "overall_assessment")
         differing = []
         for i in range(ORDER_RECORDS):
             signal = defect(
@@ -532,11 +545,11 @@ class TestOrderIndependence:
             a = check_frequency_set(signal, FS, forward, RPM_6205)
             b = check_frequency_set(signal, FS, backward, RPM_6205)
             if [a[k] for k in outcome] != [b[k] for k in outcome]:
-                differing.append((a["most_likely_fault"], b["most_likely_fault"]))
+                differing.append((a["claim"]["conditions"], b["claim"]["conditions"]))
 
         assert not differing, (
             f"reversing the frequency dict changed the outcome on "
-            f"{len(differing)} of {ORDER_RECORDS} records: most likely {differing}"
+            f"{len(differing)} of {ORDER_RECORDS} records: conditions {differing}"
         )
 
 
@@ -691,12 +704,13 @@ class TestStatementsAndActions:
 
     def test_uncorroborated_line_is_no_finding_of_the_diagnosis(self, mfpt_baseline):
         text = mfpt_baseline["overall_diagnosis"]
-        named = mfpt_baseline["bearing_faults"]["most_likely_fault"]
 
         assert not NAMED_FAULT_CLAIM.search(
             text
         ), f"diagnosis of a healthy recording: {text}"
-        assert named is None, f"the bearing check names {named} on a healthy recording"
+        assert mfpt_baseline["bearing_faults"]["claim"]["conditions"] != [
+            "single_record"
+        ]
         assert mfpt_baseline["evidence_strength"] == "none"
         assert not _actions_matching(
             BEARING_MAINTENANCE, mfpt_baseline["recommendations"]
@@ -1409,9 +1423,7 @@ class TestEvidenceSharedLinesAndShaftOrders:
         assert _states(result) == {"BPFO": "supported", "X": "shared"}
         assert _check(result, "X")["shared_with"] == ["BPFO"]
         assert result["outcome"] == "indicated"
-        assert "No other tested type is supported in this spectrum." in (
-            result["outcome_reason"]
-        )
+        assert "No other tested type" not in result["outcome_reason"]
         assert (
             "The X line at 200.00 Hz stands above the local noise floor, but it lies "
             "where the BPFO check also predicts a line, so it supports neither."

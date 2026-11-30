@@ -33,6 +33,7 @@ benchmarks/cwru/results/ slot (maintainer-run artifact, U7).
 
 import json
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Optional
 
 import numpy as np
@@ -1243,6 +1244,13 @@ class TestCommittedResultsDerivedFromOutcomes:
     outcomes chain is tamper-evident. A hand-edited results.json turns
     this red even when the README still agrees with it.
 
+    The committed outcomes are a dated historical artifact: they record the
+    evidence and claim policy versions of the engine that measured them, and
+    the engine's claim policy has moved since. The guard re-scores them under
+    the versions they record, substituted for the scorer's current versions
+    inside this test only. A normal score keeps refusing them, so no number
+    is ever re-scored as a result of the current engine.
+
     Reads only the two committed artifacts: no network, no CWRU cache.
     """
 
@@ -1269,19 +1277,58 @@ class TestCommittedResultsDerivedFromOutcomes:
             TestCommittedResultsDerivedFromOutcomes._committed_results_text()
         )
         outcomes, provenance = scorer.read_outcomes()
-        results = scorer.score_results(
-            outcomes,
-            metadata_overrides=committed["metadata"],
-            measurement_provenance=provenance,
-        )
+        recorded = TestCommittedResultsDerivedFromOutcomes._recorded_policy()
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(scorer, "_CURRENT_POLICY", MappingProxyType(recorded))
+            results = scorer.score_results(
+                outcomes,
+                metadata_overrides=committed["metadata"],
+                measurement_provenance=provenance,
+            )
         out = tmp_path / "rescored.json"
         scorer.write_results(results, out)
         return out.read_text(encoding="utf-8")
+
+    @staticmethod
+    def _recorded_policy() -> dict[str, Any]:
+        """The policy versions every committed outcome records, one set for
+        all of them, equal to the set the committed results.json states."""
+        outcomes, _ = scorer.read_outcomes()
+        keys = sorted(scorer._CURRENT_POLICY)
+        recorded = {
+            tuple(outcome["bearing"][k] for k in keys) for outcome in outcomes.values()
+        }
+        assert len(recorded) == 1, f"the outcomes record several versions {recorded}"
+        versions = dict(zip(keys, recorded.pop()))
+        stated = json.loads(
+            TestCommittedResultsDerivedFromOutcomes._committed_results_text()
+        )["criteria"]["policy_versions"]
+        assert stated == {
+            "evidence": versions["evidence_policy_version"],
+            "claim": versions["claim_policy_version"],
+        }
+        return versions
 
     def test_rescoring_committed_outcomes_reproduces_results_byte_for_byte(
         self, tmp_path: Path
     ):
         assert self._rescore(tmp_path) == self._committed_results_text()
+
+    def test_a_normal_score_refuses_the_historical_outcomes(self):
+        """The committed outcomes record an earlier claim policy, and the
+        scorer's own check still refuses them; only the guard above reads
+        them under the versions they record. After a re-measure under the
+        current policy, the substitution and this test go."""
+        recorded = self._recorded_policy()
+        assert recorded != dict(scorer._CURRENT_POLICY)
+        committed = json.loads(self._committed_results_text())
+        outcomes, provenance = scorer.read_outcomes()
+        with pytest.raises(ValueError, match="Refusing to score outcomes measured"):
+            scorer.score_results(
+                outcomes,
+                metadata_overrides=committed["metadata"],
+                measurement_provenance=provenance,
+            )
 
     def test_every_metadata_key_is_pinned_by_the_committed_artifact(self):
         """The override set above must cover every environment-dependent key.

@@ -976,9 +976,9 @@ class TestBearingClaimInTheDiagnosis:
             rpm=rpm,
         )
 
-    def test_single_spectrum_evidence_is_stated_with_a_confirmation_step(self):
-        """10 s: the cage line is tested and nothing qualifies BPFO. The
-        legacy grade "high" used to add two points and "plan replacement"."""
+    def test_a_single_record_claim_is_stated_with_a_confirmation_step(self):
+        """10 s: the cage line is tested and only the one record qualifies BPFO.
+        The legacy grade "high" used to add two points and "plan replacement"."""
         result = diagnose_vibration(
             _bpfo_carrier(10.0),
             10000,
@@ -990,13 +990,15 @@ class TestBearingClaimInTheDiagnosis:
         bearing = result["bearing_faults"]
         text = result["overall_diagnosis"]
 
-        assert bearing["claim"]["level"] == "single_spectrum_evidence"
-        assert bearing["most_likely_fault"] == "BPFO"
+        assert bearing["claim"]["conditions"] == ["single_record"]
+        assert bearing["most_likely_fault"] is None
+        assert [c["fault_type"] for c in bearing["candidates"]] == ["BPFO"]
         assert "high" in {c["evidence_strength"] for c in bearing["fault_checks"]}
         assert f"Bearing analysis: {bearing['overall_assessment']}" in text
         assert (
             "Bearing analysis: The envelope evidence of this single spectrum is "
-            "consistent with an outer-race defect" in text
+            "consistent with an outer-race defect, but also with another periodic "
+            "source" in text
         )
         assert (
             "The line test assumes the record's background is random measurement "
@@ -1115,7 +1117,8 @@ class TestBearingClaimInTheDiagnosis:
         assert result["evidence_strength"] == "none"
 
     def test_the_zone_d_action_stays_beside_single_spectrum_evidence(self):
-        """AE11: the same envelope evidence with an ISO zone D velocity."""
+        """AE11: the same envelope evidence with an ISO zone D velocity, on a
+        claim that one record qualifies (single_record)."""
         bearing = check_all_bearing_faults(_bpfo_carrier(10.0), 10000, "6205", 1800)
         zone_d = {
             "status": "assessed",
@@ -1126,7 +1129,12 @@ class TestBearingClaimInTheDiagnosis:
 
         text, strength, recommendations = self._synthesize(bearing, iso=zone_d)
 
-        assert bearing["claim"]["level"] == "single_spectrum_evidence"
+        assert bearing["claim"]["level"] == "qualified"
+        assert bearing["claim"]["conditions"] == ["single_record"]
+        assert (
+            "consistent with an outer-race defect, but also with another periodic source"
+            in text
+        )
         assert recommendations == [
             "IMMEDIATE ACTION: Stop machine and inspect.",
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "
