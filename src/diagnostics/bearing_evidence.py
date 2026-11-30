@@ -113,6 +113,15 @@ CORROBORATION_RULES = (CORROBORATION_RULE_ANY_LINE, CORROBORATION_RULE_CONTROLLE
 #: ``excluded_by`` of a line significant on its own, at no shaft order and not
 #: shared, whose check an aggregate rule does not corroborate.
 EXCLUDED_BY_AGGREGATE_RULE = "aggregate_rule"
+#: ``excluded_by`` of a line that a declared baseline recording of the same
+#: machine already holds at a similar level (optional baseline exclusion).
+EXCLUDED_BY_BASELINE = "baseline"
+#: A line counts as present in the baseline when the baseline holds a
+#: significant line at the same frequency (narrow window, corroboration
+#: budget) and the current line stands less than this many dB higher above
+#: its own floor than the baseline line does. A line that has grown by at
+#: least this much since the baseline is kept.
+BASELINE_RISE_DB = 6.0
 #: A local maximum strictly inside a window needs three bins.
 MIN_SEARCH_BINS = 3
 #: Fewest reference bins from which the floor is estimated.
@@ -177,6 +186,7 @@ EVIDENCE_POLICY: dict[str, Any] = {
     "usable_band_fraction": USABLE_BAND_FRACTION,
     "narrow_window_fraction": NARROW_WINDOW_FRACTION,
     "min_narrow_window_bins": MIN_NARROW_WINDOW_BINS,
+    "baseline_rise_db": BASELINE_RISE_DB,
     "assumptions": [
         "Bin power of the envelope spectrum is approximately exponentially "
         "distributed under a stationary random envelope.",
@@ -710,6 +720,7 @@ def evaluate_hypotheses(
     catalog: bool = False,
     envelope_band_hz: Optional[float] = None,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+    baseline: Optional[tuple[np.ndarray, np.ndarray]] = None,
 ) -> dict[str, Any]:
     """Evaluate every hypothesis of a check on one envelope spectrum.
 
@@ -734,6 +745,13 @@ def evaluate_hypotheses(
         corroboration_rule: ``any_line`` (the released rule, the default) or
             the experimental ``controlled_union_v1``, which adds the check's
             ``aggregate_corroboration`` record.
+        baseline: Optional envelope spectrum (frequencies, magnitudes) of a
+            baseline recording of the same machine, computed on the same
+            band. When given, a line the baseline already holds at a
+            similar level (see ``BASELINE_RISE_DB``) is not counted: a
+            tested line becomes ``unconfirmed`` with reason
+            ``line_in_baseline``, a corroborating line is excluded by
+            ``baseline``. None (the default) leaves every result unchanged.
 
     Returns:
         ``checks`` (one dict per hypothesis, in input order, with the
@@ -764,10 +782,38 @@ def evaluate_hypotheses(
     share = CHECK_FALSE_ALARM_PROBABILITY / tested if tested else None
     lines = [_decide(m, share) for m in measured]
 
-    # Families of the detected hypotheses, with every member's window.
+    def in_baseline(peak_hz: float, level_db: float) -> bool:
+        """Whether the baseline holds this line at a similar level."""
+        if baseline is None:
+            return False
+        b_freqs = np.asarray(baseline[0], dtype=float)
+        b_mags = np.asarray(baseline[1], dtype=float)
+        b_df = float(b_freqs[1] - b_freqs[0])
+        seen = _decide(
+            _measure(
+                b_freqs,
+                b_mags,
+                b_df,
+                peak_hz,
+                _narrow_half_width(peak_hz, max(df, b_df)),
+                usable_hz,
+            ),
+            CORROBORATION_FALSE_ALARM_PROBABILITY,
+        )
+        return bool(seen["significant"]) and (
+            level_db - seen["level_db"] < BASELINE_RISE_DB
+        )
+
+    baseline_line = [
+        bool(line["significant"]) and in_baseline(line["peak_hz"], line["level_db"])
+        for line in lines
+    ]
+
+    # Families of the detected hypotheses, with every member's window. A line
+    # the baseline already holds is not evidence, so it anchors no family.
     families: dict[int, list[dict[str, Any]]] = {}
     for n, (h, line) in enumerate(zip(hypotheses, lines)):
-        if not line["significant"]:
+        if not line["significant"] or baseline_line[n]:
             continue
         families[n] = [
             {
@@ -814,6 +860,8 @@ def evaluate_hypotheses(
             if member["significant"]:
                 if _at_shaft_order(member["peak_hz"], order_hz, df):
                     excluded_by = "shaft_order"
+                elif in_baseline(member["peak_hz"], member["level_db"]):
+                    excluded_by = EXCLUDED_BY_BASELINE
                 elif sharers(n, member["peak_hz"]):
                     excluded_by = "shared"
             corroboration.append(
@@ -842,6 +890,10 @@ def evaluate_hypotheses(
                     for k, member in enumerate(families[n])
                     if member["testable"]
                     and not _at_shaft_order(member["peak_hz"], order_hz, df)
+                    and not (
+                        member["significant"]
+                        and in_baseline(member["peak_hz"], member["level_db"])
+                    )
                     and not sharers(n, member["peak_hz"])
                 ],
             )
@@ -851,13 +903,19 @@ def evaluate_hypotheses(
                     if entry["counted"]:
                         entry["counted"] = False
                         entry["excluded_by"] = EXCLUDED_BY_AGGREGATE_RULE
-        shared_with = sharers(n, line["peak_hz"]) if line["significant"] else []
+        shared_with = (
+            sharers(n, line["peak_hz"])
+            if line["significant"] and not baseline_line[n]
+            else []
+        )
         if not line["testable"]:
             state, reason = "not_testable", line["untestable_reason"]
         elif not line["significant"]:
             state, reason = "absent", "no_significant_line"
         elif _at_shaft_order(line["peak_hz"], order_hz, df):
             state, reason = "unconfirmed", "line_at_shaft_order"
+        elif baseline_line[n]:
+            state, reason = "unconfirmed", "line_in_baseline"
         elif shared_with:
             state, reason = "shared", "line_shared"
         elif corroborated:
@@ -891,7 +949,15 @@ def evaluate_hypotheses(
         if decision is not None:
             checks[-1]["aggregate_corroboration"] = decision
 
-    _hold_back_lone_cage(hypotheses, lines, checks)
+    # A rolling-element line the baseline already holds explains no cage line.
+    _hold_back_lone_cage(
+        hypotheses,
+        [
+            {**line, "significant": False} if baseline_line[n] else line
+            for n, line in enumerate(lines)
+        ],
+        checks,
+    )
     for n, (line, check) in enumerate(zip(lines, checks)):
         check.update(_derived_check_fields(line, check, families.get(n, [])))
 
@@ -929,7 +995,7 @@ def evaluate_hypotheses(
         "next_step": step,
         "candidates": candidates,
         "evidence_policy": evidence_policy(
-            tolerance_pct, num_harmonics, corroboration_rule
+            tolerance_pct, num_harmonics, corroboration_rule, baseline is not None
         ),
     }
 
@@ -1021,6 +1087,7 @@ def evidence_policy(
     tolerance_pct: float,
     num_harmonics: int,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+    baseline: bool = False,
 ) -> dict[str, Any]:
     """The policy record echoed in a result, with the call's window settings.
 
@@ -1040,7 +1107,21 @@ def evidence_policy(
         record["corroboration_rule"] = corroboration_rule
         record["assumptions"].append(_CONTROLLED_UNION_ASSUMPTION)
         record["exclusions"].append(_CONTROLLED_UNION_EXCLUSION)
+    if baseline:
+        record["assumptions"].append(_BASELINE_ASSUMPTION)
     return record
+
+
+#: Evidence-policy entry of a check run with a declared baseline recording.
+_BASELINE_ASSUMPTION = (
+    "A baseline recording was declared: a line that the baseline already holds "
+    "at the same frequency (significant in a narrow window) and that stands less "
+    f"than {BASELINE_RISE_DB:g} dB higher above its floor than in the baseline is "
+    "treated as a deterministic non-bearing or pre-existing line and is not "
+    "counted. This assumes the baseline comes from the same machine and "
+    "measurement point under comparable conditions; a defect already present in "
+    "the baseline at a similar level is not counted either."
+)
 
 
 #: Evidence-policy entries of the experimental rule.
@@ -1251,16 +1332,30 @@ def _weak_sentence(
     ``rolling_element_at_shaft_order`` tells a held-back cage that the line
     in the rolling-element window lies at a shaft order.
     """
+    # Names the line by where it was found, never as "the outer-race line":
+    # a line that supports no type must not read as a finding of that type.
+    bearing = hypothesis.canonical in _NAMES
+    unsupported = (
+        _NAMES[hypothesis.canonical].defect
+        if bearing
+        else f"the {hypothesis.label} hypothesis"
+    )
     found = (
-        f"{_capital(_at(hypothesis, check))} stands above the local noise floor, but"
+        f"A line at {check['line_peak_hz']:.2f} Hz, inside the search window of "
+        f"the {_line(hypothesis)}, stands above the local noise floor; it is not "
+        f"evidence of {unsupported}, because"
     )
     reason = check["state_reason"]
-    bearing = hypothesis.canonical in _NAMES
     further = "the further lines its kinematics predict" if bearing else "its harmonics"
     if reason == "line_at_shaft_order":
         return (
             f"{found} it lies at an integer multiple of the shaft rotation frequency, "
             "where shaft lines are common, so it is not counted as evidence."
+        )
+    if reason == "line_in_baseline":
+        return (
+            f"{found} the declared baseline recording already holds a line at the "
+            "same frequency at a similar level, so it is not counted as evidence."
         )
     if reason == "line_shared":
         owners = check["shared_with"]
@@ -1305,6 +1400,12 @@ def _weak_sentence(
         return (
             f"{found} {_CONTROLLED_UNION_NAME} does not accept {further}, although "
             "at least one of them stands above the floor on its own."
+        )
+    if any(m["excluded_by"] == EXCLUDED_BY_BASELINE for m in members):
+        return (
+            f"{found} those of {further} that also stand above the floor lie at a "
+            "shaft order, where another tested line predicts one, or where the "
+            "declared baseline recording already holds a line, so none is counted."
         )
     if any(m["significant"] for m in members):
         return (

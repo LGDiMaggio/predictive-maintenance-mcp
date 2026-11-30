@@ -267,6 +267,17 @@ Fixture history:
   null); feature_name becomes string or null and stays required; the
   fit_r_squared description and the model description are rewritten.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Study revision r3 (2026-11-30, branch study/r3-dev-fixes from b6b10c3):
+  regenerated intentionally: BREAKING for the per-check bearing fields.
+  BearingFaultCheckResult (check_bearing_faults, diagnose_vibration) drops
+  detected, detected_frequency_hz, magnitude, deviation_pct and
+  harmonics_detected, and gains supports_fault_type, line_above_noise_floor,
+  line_offset_pct and harmonics_counted; evidence_strength gains the values
+  not_supported and supported_not_ranked (description rewritten).
+  BearingFaultsSummary gains baseline_signal_id; BearingEvidencePolicy gains
+  baseline_rise_db; state_reason gains line_in_baseline and excluded_by gains
+  baseline. StoredSignalInfo (load_signal and the signal listings) gains
+  text_header. Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

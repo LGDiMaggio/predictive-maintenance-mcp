@@ -115,6 +115,11 @@ Fixture history:
 - Optional Chronos-2 backend (2026-11-22): regenerated intentionally:
   ADDITIVE. forecast_asset_indicator's backend enum gains 'chronos2' (default
   still 'naive'). No tool added or removed; counts 44/0/4.
+- Study revision r3 (2026-11-30): regenerated intentionally: ADDITIVE.
+  check_bearing_faults and diagnose_vibration gain the optional
+  baseline_signal_id (default null: no baseline exclusion). Tool descriptions
+  no longer carry example bearing designations or fault-labelled example
+  signal names. No tool added or removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\

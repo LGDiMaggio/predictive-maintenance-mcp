@@ -544,6 +544,18 @@
             "default": null,
             "title": "Ball Diameter Mm"
           },
+          "baseline_signal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Baseline Signal Id"
+          },
           "bearing_id": {
             "anyOf": [
               {
@@ -948,6 +960,18 @@
       "is_async": true,
       "parameters": {
         "properties": {
+          "baseline_signal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Baseline Signal Id"
+          },
           "bearing_id": {
             "anyOf": [
               {

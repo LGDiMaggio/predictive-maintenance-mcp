@@ -629,12 +629,22 @@ class TestRematerialize:
 
 class TestLoadSignalRemedies:
     def test_headered_csv_names_inspect_signal_file(self, write, repo):
+        # r3: one header row loads; a header plus a units row is still text
+        # the plain loader cannot read, and the refusal points to the import.
         values = [f"{corpus.sample(row, 0):.6f}" for row in range(300)]
-        path = write("headered.csv", corpus.lines_to_bytes(["acc [g]"] + values))
+        path = write("headered.csv", corpus.lines_to_bytes(["acc", "g"] + values))
         with pytest.raises(ValueError) as refused:
             repo.load_signal(str(path), sampling_rate=25600)
         assert "inspect_signal_file" in str(refused.value)
         assert TEXT_TOKEN_REMEDY in str(refused.value)
+
+    def test_single_header_row_loads_and_is_reported(self, write, repo):
+        values = [f"{corpus.sample(row, 0):.6f}" for row in range(300)]
+        path = write("one_header.csv", corpus.lines_to_bytes(["acc [g]"] + values))
+        info = repo.load_signal(str(path), sampling_rate=25600)
+        assert info["num_samples"] == 300
+        assert info["text_header"]["rows_left_out"] == 1
+        assert info["text_header"]["first_column_label"]["file_text"] == "acc [g]"
 
     def test_nan_sample_keeps_the_shared_remedy(self, write, repo):
         lines = [f"{corpus.sample(row, 0):.6f}" for row in range(300)]

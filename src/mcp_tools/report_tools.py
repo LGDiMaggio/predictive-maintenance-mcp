@@ -470,12 +470,11 @@ async def generate_envelope_report(
             the signal's declared speed is malformed.
 
     Example:
-        >>> # Bearing frequencies computed for YOUR bearing/rpm (here: 6205
-        >>> # per CWRU geometry at 1797 RPM)
+        >>> # Bearing frequencies computed for YOUR bearing and measured rpm
         >>> result = generate_envelope_report(
-        ...     "real_train_OuterRaceFault_1",
-        ...     bearing_freqs={"BPFO": 107.36, "BPFI": 162.19, "BSF": 70.58, "FTF": 11.93},
-        ...     rpm=1797,
+        ...     "<signal_id>",
+        ...     bearing_freqs={"BPFO": <hz>, "BPFI": <hz>, "BSF": <hz>, "FTF": <hz>},
+        ...     rpm=<measured rpm>,
         ... )
     """
     if rpm is not None:
@@ -716,8 +715,8 @@ async def generate_pca_visualization_report(
         model_name: Name of trained model (e.g., 'bearing_health_model')
         test_signal_ids: Optional list of stored signal IDs to predict and visualize
         true_labels: Optional dict mapping signal_ids to true labels.
-                    Format: {"real_test_baseline_3": "healthy",
-                             "real_test_InnerRaceFault_vload_6": "faulty"}
+                    Format: {"<signal_id_a>": "healthy",
+                             "<signal_id_b>": "faulty"}
                     Accepted labels, in any case: healthy, normal or baseline for a
                     healthy signal; faulty, fault, anomaly or anomalous for a faulty one.
                     When provided, legend shows both true and predicted labels for validation.
@@ -741,9 +740,9 @@ async def generate_pca_visualization_report(
     Example (with validation):
         >>> generate_pca_visualization_report(
         ...     model_name="bearing_health_model",
-        ...     test_signal_ids=["real_test_baseline_3", "real_test_InnerRaceFault_vload_6"],
-        ...     true_labels={"real_test_baseline_3": "healthy",
-        ...                  "real_test_InnerRaceFault_vload_6": "faulty"}
+        ...     test_signal_ids=["<signal_id_a>", "<signal_id_b>"],
+        ...     true_labels={"<signal_id_a>": "healthy",
+        ...                  "<signal_id_b>": "faulty"}
         ... )
     """
     overlap_refusal: Optional[InvalidInputError] = None
@@ -1053,8 +1052,8 @@ async def generate_feature_comparison_report(
     Args:
         signal_groups: Dictionary mapping group names to lists of stored
                       signal IDs.
-                      Example: {"Healthy": ["real_train_baseline_1"],
-                               "Faulty": ["real_train_OuterRaceFault_1"]}
+                      Example: {"Group A": ["<signal_id_1>"],
+                               "Group B": ["<signal_id_2>"]}
         segment_duration: Segment duration in seconds (default: 0.1s for ML)
         overlap_ratio: Overlap ratio, at least 0 and below 1 (default: 0.5)
         features_to_plot: List of feature names to plot (default: all 17 features)
@@ -1069,9 +1068,8 @@ async def generate_feature_comparison_report(
     Example:
         >>> generate_feature_comparison_report(
         ...     signal_groups={
-        ...         "Healthy": ["real_train_baseline_1", "real_train_baseline_2"],
-        ...         "Inner Fault": ["real_train_InnerRaceFault_vload_1"],
-        ...         "Outer Fault": ["real_train_OuterRaceFault_1"]
+        ...         "Reference": ["<signal_id_1>", "<signal_id_2>"],
+        ...         "Current": ["<signal_id_3>"]
         ...     }
         ... )
     """

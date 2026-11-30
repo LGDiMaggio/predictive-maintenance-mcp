@@ -40,6 +40,9 @@ Fixture history:
 - U1 (2026-11-02): initial capture on ``main`` 605036f.
 - Store-only import (2026-11-07): not regenerated; ``import_provenance``
   (always None on the load route) added to :data:`ALLOWED_NEW_KEYS`.
+- Study revision r3 (2026-11-30): not regenerated; ``text_header`` (None
+  for every file without a single leading header row, which is every file
+  here) added to :data:`ALLOWED_NEW_KEYS`.
 
 Regenerate ON PURPOSE only (never to make a red test green), adding a line
 to the history above. From the repo root, with the checkout's interpreter
@@ -90,7 +93,10 @@ LINEAGE_PLACEHOLDER = "<recomputed at test time>"
 
 #: Keys the golden does not hold that the comparison accepts, each mapped to
 #: the only value it may take. Paths are dotted from the case's root.
-ALLOWED_NEW_KEYS: dict[str, Any] = {"load_signal.import_provenance": None}
+ALLOWED_NEW_KEYS: dict[str, Any] = {
+    "load_signal.import_provenance": None,
+    "load_signal.text_header": None,
+}
 
 ASSET = "P-101"
 CSV_POINT = "motor_de_h"
@@ -500,7 +506,10 @@ class TestImportCompatGolden:
         ]
 
     def test_an_allowlisted_key_passes_only_with_its_value(self, capture, golden):
-        allowed = {"load_signal.import_provenance": None}
+        allowed = {
+            "load_signal.import_provenance": None,
+            "load_signal.text_header": None,
+        }
         extended = copy.deepcopy(capture)
         for case in extended["cases"].values():
             case["load_signal"]["import_provenance"] = None

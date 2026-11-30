@@ -320,6 +320,7 @@ def diagnose_vibration(
     anomaly_model_name: str = "bearing_health_model",
     unchecked_bearing: Optional[dict] = None,
     acquisition_eligibility: str = UNKNOWN,
+    baseline_signal: Optional[np.ndarray] = None,
 ) -> dict:
     """Integrated vibration diagnosis pipeline.
 
@@ -458,6 +459,7 @@ def diagnose_vibration(
             rpm=rpm,
             signal_id=signal_id,
             acquisition_eligibility=acquisition_eligibility,
+            baseline_signal=baseline_signal,
         )
         bearing_check = _bearing_check("assessed")
 

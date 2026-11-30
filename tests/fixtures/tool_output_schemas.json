@@ -2521,7 +2521,8 @@
                 "enum": [
                   "shaft_order",
                   "shared",
-                  "aggregate_rule"
+                  "aggregate_rule",
+                  "baseline"
                 ],
                 "type": "string"
               },
@@ -2530,7 +2531,7 @@
               }
             ],
             "default": null,
-            "description": "Why a significant line is not counted, if it is not. aggregate_rule occurs only under the experimental controlled_union_v1 rule, when that rule does not corroborate the check",
+            "description": "Why a significant line is not counted, if it is not. baseline: the declared baseline recording already holds the line at a similar level (only when baseline_signal_id was given). aggregate_rule occurs only under the experimental controlled_union_v1 rule, when that rule does not corroborate the check",
             "title": "Excluded By"
           },
           "expected_hz": {
@@ -2644,6 +2645,11 @@
             },
             "title": "Assumptions",
             "type": "array"
+          },
+          "baseline_rise_db": {
+            "description": "Used only when a baseline recording is declared: a line the baseline holds at the same frequency is not counted unless it now stands at least this many dB higher above its floor",
+            "title": "Baseline Rise Db",
+            "type": "number"
           },
           "corroboration_rule": {
             "anyOf": [
@@ -2765,6 +2771,7 @@
           "lowest_reference_bin",
           "narrow_window_fraction",
           "min_narrow_window_bins",
+          "baseline_rise_db",
           "assumptions",
           "exclusions"
         ],
@@ -2807,39 +2814,8 @@
             "title": "Corroboration",
             "type": "array"
           },
-          "detected": {
-            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type.",
-            "title": "Detected",
-            "type": "boolean"
-          },
-          "detected_frequency_hz": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Frequency of the detected line (Hz), the strongest bin in the search window of the line tested; None when detected is false",
-            "title": "Detected Frequency Hz"
-          },
-          "deviation_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
-            "title": "Deviation Pct"
-          },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'not_supported' (unconfirmed or shared: a line that supports no fault type), 'low' (under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more), 'supported_not_ranked' (supported, in a several_types outcome: the types are not ranked against each other, so no grade is given). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -2872,16 +2848,16 @@
             "description": "Canonical fault vocabulary for the standard acronyms (BPFO=outer_race, BPFI=inner_race, BSF=ball, FTF=cage); None for arbitrary labels",
             "title": "Fault Type Canonical"
           },
-          "harmonics_detected": {
+          "harmonics_counted": {
             "default": [],
-            "description": "Counted harmonics of the detected line, each near a whole multiple of detected_frequency_hz (harmonic: the multiple; expected_hz: that multiple of the detected line; detected_hz; magnitude: envelope amplitude): significant, a local maximum inside its window, at no shaft order and not shared with another tested hypothesis. Sidebands and the 1 x BSF line are listed only in corroboration. Lines of one spectrum are correlated, not independent evidence.",
+            "description": "Counted harmonics of the line, each near a whole multiple of line_peak_hz (harmonic: the multiple; expected_hz: that multiple of the line; detected_hz; magnitude: envelope amplitude): significant, a local maximum inside its window, at no shaft order and not shared with another tested hypothesis. Sidebands and the 1 x BSF line are listed only in corroboration. Lines of one spectrum are correlated, not independent evidence.",
             "items": {
               "additionalProperties": {
                 "type": "number"
               },
               "type": "object"
             },
-            "title": "Harmonics Detected",
+            "title": "Harmonics Counted",
             "type": "array"
           },
           "level_db": {
@@ -2896,6 +2872,11 @@
             "default": null,
             "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
             "title": "Level Db"
+          },
+          "line_above_noise_floor": {
+            "description": "Whether the strongest bin in the search window is significant over the local noise floor. This describes a line in a frequency window, not a fault: a line can stand above the floor and still support no fault type (state unconfirmed or shared). Never report it as a detection.",
+            "title": "Line Above Noise Floor",
+            "type": "boolean"
           },
           "line_amplitude": {
             "anyOf": [
@@ -2923,6 +2904,19 @@
             "description": "Frequency of the line tested (Hz): the expected frequency, or twice the ball spin frequency for the rolling element (detected_frequency_hz and deviation_pct refer to this line)",
             "title": "Line Frequency Hz"
           },
+          "line_offset_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Offset of line_peak_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when line_above_noise_floor is false",
+            "title": "Line Offset Pct"
+          },
           "line_peak_hz": {
             "anyOf": [
               {
@@ -2947,19 +2941,6 @@
             ],
             "default": null,
             "description": "How the line was tested; None when not testable"
-          },
-          "magnitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
-            "title": "Magnitude"
           },
           "shared_with": {
             "description": "Labels of the other detected hypotheses whose search window, or the window of a harmonic, sideband or 1 x BSF line they predict, holds this hypothesis's detected line",
@@ -3005,6 +2986,7 @@
                   "no_significant_line",
                   "line_at_shaft_order",
                   "line_shared",
+                  "line_in_baseline",
                   "no_corroboration",
                   "rolling_element_line_present",
                   "corroborated"
@@ -3018,6 +3000,11 @@
             "default": null,
             "description": "Why the hypothesis is in its state",
             "title": "State Reason"
+          },
+          "supports_fault_type": {
+            "description": "Whether this check supports its fault type: true only when state is supported. A line above the noise floor that is unconfirmed, shared or absent supports nothing. Even when true it is evidence of one envelope spectrum, not a confirmed fault; claim.level of the whole check says what may be stated.",
+            "title": "Supports Fault Type",
+            "type": "boolean"
           },
           "threshold_db": {
             "anyOf": [
@@ -3037,7 +3024,8 @@
           "signal_id",
           "fault_type",
           "expected_frequency_hz",
-          "detected",
+          "supports_fault_type",
+          "line_above_noise_floor",
           "evidence_strength"
         ],
         "title": "BearingFaultCheckResult",
@@ -3079,6 +3067,19 @@
     },
     "description": "Summary of all expected-frequency checks for one bearing/machine.",
     "properties": {
+      "baseline_signal_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The baseline recording whose lines were not counted, when one was given; None otherwise (no baseline exclusion ran).",
+        "title": "Baseline Signal Id"
+      },
       "bearing_frequencies": {
         "additionalProperties": {
           "type": "number"
@@ -4041,7 +4042,8 @@
                 "enum": [
                   "shaft_order",
                   "shared",
-                  "aggregate_rule"
+                  "aggregate_rule",
+                  "baseline"
                 ],
                 "type": "string"
               },
@@ -4050,7 +4052,7 @@
               }
             ],
             "default": null,
-            "description": "Why a significant line is not counted, if it is not. aggregate_rule occurs only under the experimental controlled_union_v1 rule, when that rule does not corroborate the check",
+            "description": "Why a significant line is not counted, if it is not. baseline: the declared baseline recording already holds the line at a similar level (only when baseline_signal_id was given). aggregate_rule occurs only under the experimental controlled_union_v1 rule, when that rule does not corroborate the check",
             "title": "Excluded By"
           },
           "expected_hz": {
@@ -4164,6 +4166,11 @@
             },
             "title": "Assumptions",
             "type": "array"
+          },
+          "baseline_rise_db": {
+            "description": "Used only when a baseline recording is declared: a line the baseline holds at the same frequency is not counted unless it now stands at least this many dB higher above its floor",
+            "title": "Baseline Rise Db",
+            "type": "number"
           },
           "corroboration_rule": {
             "anyOf": [
@@ -4285,6 +4292,7 @@
           "lowest_reference_bin",
           "narrow_window_fraction",
           "min_narrow_window_bins",
+          "baseline_rise_db",
           "assumptions",
           "exclusions"
         ],
@@ -4327,39 +4335,8 @@
             "title": "Corroboration",
             "type": "array"
           },
-          "detected": {
-            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type.",
-            "title": "Detected",
-            "type": "boolean"
-          },
-          "detected_frequency_hz": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Frequency of the detected line (Hz), the strongest bin in the search window of the line tested; None when detected is false",
-            "title": "Detected Frequency Hz"
-          },
-          "deviation_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
-            "title": "Deviation Pct"
-          },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'not_supported' (unconfirmed or shared: a line that supports no fault type), 'low' (under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more), 'supported_not_ranked' (supported, in a several_types outcome: the types are not ranked against each other, so no grade is given). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -4392,16 +4369,16 @@
             "description": "Canonical fault vocabulary for the standard acronyms (BPFO=outer_race, BPFI=inner_race, BSF=ball, FTF=cage); None for arbitrary labels",
             "title": "Fault Type Canonical"
           },
-          "harmonics_detected": {
+          "harmonics_counted": {
             "default": [],
-            "description": "Counted harmonics of the detected line, each near a whole multiple of detected_frequency_hz (harmonic: the multiple; expected_hz: that multiple of the detected line; detected_hz; magnitude: envelope amplitude): significant, a local maximum inside its window, at no shaft order and not shared with another tested hypothesis. Sidebands and the 1 x BSF line are listed only in corroboration. Lines of one spectrum are correlated, not independent evidence.",
+            "description": "Counted harmonics of the line, each near a whole multiple of line_peak_hz (harmonic: the multiple; expected_hz: that multiple of the line; detected_hz; magnitude: envelope amplitude): significant, a local maximum inside its window, at no shaft order and not shared with another tested hypothesis. Sidebands and the 1 x BSF line are listed only in corroboration. Lines of one spectrum are correlated, not independent evidence.",
             "items": {
               "additionalProperties": {
                 "type": "number"
               },
               "type": "object"
             },
-            "title": "Harmonics Detected",
+            "title": "Harmonics Counted",
             "type": "array"
           },
           "level_db": {
@@ -4416,6 +4393,11 @@
             "default": null,
             "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
             "title": "Level Db"
+          },
+          "line_above_noise_floor": {
+            "description": "Whether the strongest bin in the search window is significant over the local noise floor. This describes a line in a frequency window, not a fault: a line can stand above the floor and still support no fault type (state unconfirmed or shared). Never report it as a detection.",
+            "title": "Line Above Noise Floor",
+            "type": "boolean"
           },
           "line_amplitude": {
             "anyOf": [
@@ -4443,6 +4425,19 @@
             "description": "Frequency of the line tested (Hz): the expected frequency, or twice the ball spin frequency for the rolling element (detected_frequency_hz and deviation_pct refer to this line)",
             "title": "Line Frequency Hz"
           },
+          "line_offset_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Offset of line_peak_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when line_above_noise_floor is false",
+            "title": "Line Offset Pct"
+          },
           "line_peak_hz": {
             "anyOf": [
               {
@@ -4467,19 +4462,6 @@
             ],
             "default": null,
             "description": "How the line was tested; None when not testable"
-          },
-          "magnitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
-            "title": "Magnitude"
           },
           "shared_with": {
             "description": "Labels of the other detected hypotheses whose search window, or the window of a harmonic, sideband or 1 x BSF line they predict, holds this hypothesis's detected line",
@@ -4525,6 +4507,7 @@
                   "no_significant_line",
                   "line_at_shaft_order",
                   "line_shared",
+                  "line_in_baseline",
                   "no_corroboration",
                   "rolling_element_line_present",
                   "corroborated"
@@ -4538,6 +4521,11 @@
             "default": null,
             "description": "Why the hypothesis is in its state",
             "title": "State Reason"
+          },
+          "supports_fault_type": {
+            "description": "Whether this check supports its fault type: true only when state is supported. A line above the noise floor that is unconfirmed, shared or absent supports nothing. Even when true it is evidence of one envelope spectrum, not a confirmed fault; claim.level of the whole check says what may be stated.",
+            "title": "Supports Fault Type",
+            "type": "boolean"
           },
           "threshold_db": {
             "anyOf": [
@@ -4557,7 +4545,8 @@
           "signal_id",
           "fault_type",
           "expected_frequency_hz",
-          "detected",
+          "supports_fault_type",
+          "line_above_noise_floor",
           "evidence_strength"
         ],
         "title": "BearingFaultCheckResult",
@@ -4566,6 +4555,19 @@
       "BearingFaultsSummary": {
         "description": "Summary of all expected-frequency checks for one bearing/machine.",
         "properties": {
+          "baseline_signal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The baseline recording whose lines were not counted, when one was given; None otherwise (no baseline exclusion ran).",
+            "title": "Baseline Signal Id"
+          },
           "bearing_frequencies": {
             "additionalProperties": {
               "type": "number"
@@ -6420,6 +6422,20 @@
         "description": "Complete companion _metadata.json of the source file (rpm/shaft_speed, reference frequencies, ...). Empty when the file has no companion metadata.",
         "title": "Source Metadata",
         "type": "object"
+      },
+      "text_header": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Set when the first line of a .csv/.txt file was read as a single header row and left out: rows_left_out (1), first_column_label (escaped file text, data only) and a note. The header text sets no unit, rate or channel. None for every other load.",
+        "title": "Text Header"
       }
     },
     "required": [
@@ -7062,6 +7078,20 @@
         "description": "Complete companion _metadata.json of the source file (rpm/shaft_speed, reference frequencies, ...). Empty when the file has no companion metadata.",
         "title": "Source Metadata",
         "type": "object"
+      },
+      "text_header": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Set when the first line of a .csv/.txt file was read as a single header row and left out: rows_left_out (1), first_column_label (escaped file text, data only) and a note. The header text sets no unit, rate or channel. None for every other load.",
+        "title": "Text Header"
       }
     },
     "required": [
@@ -8441,6 +8471,20 @@
             "description": "Complete companion _metadata.json of the source file (rpm/shaft_speed, reference frequencies, ...). Empty when the file has no companion metadata.",
             "title": "Source Metadata",
             "type": "object"
+          },
+          "text_header": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Set when the first line of a .csv/.txt file was read as a single header row and left out: rows_left_out (1), first_column_label (escaped file text, data only) and a note. The header text sets no unit, rate or channel. None for every other load.",
+            "title": "Text Header"
           }
         },
         "required": [

@@ -1244,7 +1244,7 @@ class TestEvidenceDefects:
             "unconfirmed",
             "no_corroboration",
         )
-        assert "but none of the further lines its kinematics predict" in (
+        assert "because none of the further lines its kinematics predict" in (
             result["outcome_reason"]
         )
         assert result["next_step"].startswith("Repeat the measurement")
@@ -1403,7 +1403,9 @@ class TestEvidenceSharedLinesAndShaftOrders:
             result["outcome_reason"]
         )
         assert (
-            "The X line at 200.00 Hz stands above the local noise floor, but it lies "
+            "A line at 200.00 Hz, inside the search window of the X line, stands above "
+            "the local noise floor; it is not evidence of the X hypothesis, because "
+            "it lies "
             "where the BPFO check also predicts a line, so it supports neither."
         ) in result["outcome_reason"]
 

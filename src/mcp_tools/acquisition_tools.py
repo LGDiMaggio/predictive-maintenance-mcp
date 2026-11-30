@@ -361,10 +361,16 @@ async def load_signal(
     batch (ids derive from each file's relative path).
 
     signal_id default: the path relative to data/signals/ with separators
-    replaced by underscores — 'real_train/baseline_1.csv' loads as
-    'real_train_baseline_1', so same-named files in different folders
+    replaced by underscores — 'site_a/run_1.csv' loads as
+    'site_a_run_1', so same-named files in different folders
     never collide silently. Re-loading a path whose id already exists is
     an explicit error unless overwrite=True.
+
+    Text files (.csv/.txt): the first column is read. One leading header
+    row (a non-numeric first field followed only by numbers) is left out
+    and reported under text_header; its text sets no unit, rate or
+    channel. Any other text row (a units row, a preamble) is refused and
+    points to inspect_signal_file.
 
     Signal unit discipline: ISO 20816-3 severity verdicts require a
     DECLARED unit — either via this parameter or a 'signal_unit' field in

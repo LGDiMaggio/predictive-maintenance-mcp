@@ -329,12 +329,13 @@ GOLDEN_BIN_HZ = 1.0
 
 
 def assert_nothing_detected(check) -> None:
-    assert check.detected is False, check.fault_type
+    # r3: the served check carries line_above_noise_floor / supports_fault_type
+    # / line_offset_pct / harmonics_counted in place of the "detected" fields.
+    assert check.line_above_noise_floor is False, check.fault_type
+    assert check.supports_fault_type is False, check.fault_type
     assert check.evidence_strength == "none", check.fault_type
-    assert check.detected_frequency_hz is None, check.fault_type
-    assert check.magnitude is None, check.fault_type
-    assert check.deviation_pct is None, check.fault_type
-    assert check.harmonics_detected == [], check.fault_type
+    assert check.line_offset_pct is None, check.fault_type
+    assert check.harmonics_counted == [], check.fault_type
 
 
 def assert_golden_bearing_checks(summary) -> None:
@@ -348,17 +349,15 @@ def assert_golden_bearing_checks(summary) -> None:
     """
     checks = {c.fault_type: c for c in summary.fault_checks}
     bpfo = checks["BPFO"]
-    assert bpfo.detected is True
+    assert bpfo.line_above_noise_floor is True
+    assert bpfo.supports_fault_type is True
     assert bpfo.evidence_strength == "moderate"
-    assert abs(bpfo.detected_frequency_hz - BPFO_6205_1800) <= GOLDEN_BIN_HZ
-    assert bpfo.magnitude == pytest.approx(bpfo.line_amplitude)
-    assert bpfo.deviation_pct == pytest.approx(
-        (bpfo.detected_frequency_hz - bpfo.line_frequency_hz)
-        / bpfo.line_frequency_hz
-        * 100.0,
+    assert abs(bpfo.line_peak_hz - BPFO_6205_1800) <= GOLDEN_BIN_HZ
+    assert bpfo.line_offset_pct == pytest.approx(
+        (bpfo.line_peak_hz - bpfo.line_frequency_hz) / bpfo.line_frequency_hz * 100.0,
         abs=0.01,
     )
-    (second,) = bpfo.harmonics_detected
+    (second,) = bpfo.harmonics_counted
     assert second["harmonic"] == 2
     assert abs(second["detected_hz"] - 2 * BPFO_6205_1800) <= 2 * GOLDEN_BIN_HZ
     for label in ("BPFI", "BSF", "FTF"):
@@ -665,9 +664,9 @@ class TestCheckBearingFaultsScenarios:
         geo = {c.fault_type: c.expected_frequency_hz for c in by_geometry.fault_checks}
         assert geo == pytest.approx(cat)
         # Same detections too (same engine, same expected frequencies)
-        assert {c.fault_type: c.detected for c in by_geometry.fault_checks} == {
-            c.fault_type: c.detected for c in by_catalog.fault_checks
-        }
+        assert {
+            c.fault_type: c.line_above_noise_floor for c in by_geometry.fault_checks
+        } == {c.fault_type: c.line_above_noise_floor for c in by_catalog.fault_checks}
         assert by_geometry.source == "user-provided geometry"
         assert by_geometry.bearing_id is None
 

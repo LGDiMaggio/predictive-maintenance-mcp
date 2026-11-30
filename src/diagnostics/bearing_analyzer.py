@@ -131,12 +131,16 @@ def _check_on_one_spectrum(
     catalog: bool = False,
     spectrum: Optional[tuple[np.ndarray, np.ndarray]] = None,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+    baseline_signal: Optional[np.ndarray] = None,
 ) -> tuple[list[dict], dict]:
     """Every (label, expected Hz) checked on ONE envelope spectrum.
 
     ``spectrum``, when given, is that spectrum as (frequencies, magnitudes),
     already computed by :func:`envelope_spectrum_arrays` on this signal and
     band; the signal, fs, frequencies and band are still validated first.
+    ``baseline_signal``, when given, is a baseline recording of the same
+    machine at the same fs: its envelope spectrum on the same band is passed
+    to :func:`.bearing_evidence.evaluate_hypotheses` as ``baseline``.
 
     Returns:
         (per-check dicts in input order, the evidence summary of
@@ -165,6 +169,10 @@ def _check_on_one_spectrum(
         validate_expected_frequency(
             expected_freq, label=label, remedy=_PEAK_FREQUENCY_REMEDY
         )
+    baseline_spectrum = None
+    if baseline_signal is not None:
+        baseline_signal = validate_signal_and_fs(baseline_signal, fs)
+        baseline_spectrum = envelope_spectrum_arrays(baseline_signal, fs, band)
 
     hypotheses = _hypotheses(expected)
     evidence = evaluate_hypotheses(
@@ -178,6 +186,7 @@ def _check_on_one_spectrum(
         catalog=catalog,
         envelope_band_hz=band_width,
         corroboration_rule=corroboration_rule,
+        baseline=baseline_spectrum,
     )
     checks = [
         {
@@ -254,6 +263,7 @@ def check_all_bearing_faults(
     *,
     acquisition_eligibility: str = UNKNOWN,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+    baseline_signal: Optional[np.ndarray] = None,
 ) -> dict:
     """Run all four fault checks (BPFO, BPFI, BSF, FTF) for a bearing.
 
@@ -275,6 +285,9 @@ def check_all_bearing_faults(
             (the claim is then withheld), else "unknown".
         corroboration_rule: "any_line" (the released rule, the default) or
             the experimental "controlled_union_v1".
+        baseline_signal: Optional baseline recording of the same machine at
+            the same fs; lines it already holds at a similar level are not
+            counted (see ``bearing_evidence.BASELINE_RISE_DB``).
 
     Returns:
         Dict compatible with BearingFaultsSummary, with its ``claim``.
@@ -322,6 +335,7 @@ def check_all_bearing_faults(
         cage_hz=fault_types["FTF"],
         catalog=True,
         corroboration_rule=corroboration_rule,
+        baseline_signal=baseline_signal,
     )
 
     bearing_freqs = {k: v for k, v in fault_types.items()}
@@ -360,6 +374,7 @@ def check_frequency_set(
     acquisition_eligibility: str = UNKNOWN,
     spectrum: Optional[tuple[np.ndarray, np.ndarray]] = None,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+    baseline_signal: Optional[np.ndarray] = None,
 ) -> dict:
     """Check an arbitrary set of labeled expected frequencies in the envelope.
 
@@ -393,6 +408,9 @@ def check_frequency_set(
             validated first either way.
         corroboration_rule: "any_line" (the released rule, the default) or
             the experimental "controlled_union_v1".
+        baseline_signal: Optional baseline recording of the same machine at
+            the same fs; lines it already holds at a similar level are not
+            counted (see ``bearing_evidence.BASELINE_RISE_DB``).
 
     Returns:
         Dict compatible with BearingFaultsSummary (bearing_id/source None),
@@ -414,7 +432,7 @@ def check_frequency_set(
     if not frequencies:
         raise ValueError(
             "frequencies is empty — pass at least one {label: hz} entry, "
-            "e.g. {'BPFO': 107.4} or {'GMF': 350.0}."
+            "e.g. {'BPFO': <hz>} or {'GMF': <hz>}."
         )
     validate_expected_frequencies(frequencies)
 
@@ -440,6 +458,7 @@ def check_frequency_set(
         ),
         spectrum=spectrum,
         corroboration_rule=corroboration_rule,
+        baseline_signal=baseline_signal,
     )
 
     freq_echo = {k: float(v) for k, v in frequencies.items()}

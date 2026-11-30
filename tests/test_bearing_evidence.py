@@ -352,6 +352,7 @@ class TestPolicy:
             "usable_band_fraction": E.USABLE_BAND_FRACTION,
             "narrow_window_fraction": E.NARROW_WINDOW_FRACTION,
             "min_narrow_window_bins": E.MIN_NARROW_WINDOW_BINS,
+            "baseline_rise_db": E.BASELINE_RISE_DB,
         }
         constants = [
             value
@@ -423,7 +424,9 @@ class TestCageAndRollingElement:
         )
         assert (result["outcome"], result["candidates"]) == ("inconclusive", [])
         assert (
-            "The cage line (FTF) at 11.90 Hz stands above the local noise floor, but "
+            "A line at 11.90 Hz, inside the search window of the cage line (FTF), "
+            "stands above the local noise floor; it is not evidence of a cage defect, "
+            "because "
             "another significant line falls within the search window of the "
             "rolling-element line (2 x BSF). A rolling-element defect can also produce "
             "modulation at the cage rate, which could explain the observed cage lines; "
@@ -512,7 +515,9 @@ class TestCageAndRollingElement:
         )
         assert (held["outcome"], held["candidates"]) == ("inconclusive", [])
         assert (
-            "The cage line (FTF) at 11.40 Hz stands above the local noise floor, but "
+            "A line at 11.40 Hz, inside the search window of the cage line (FTF), "
+            "stands above the local noise floor; it is not evidence of a cage defect, "
+            "because "
             "another significant line falls within the search window of the "
             "rolling-element line (2 x BSF) and lies at a shaft order. That line may "
             "be a shaft harmonic and does not independently establish a "
@@ -575,7 +580,9 @@ class TestLabelsOutsideTheVocabulary:
 
         assert result["checks"][0]["state_reason"] == "no_corroboration"
         assert (
-            "The X line at 300.00 Hz stands above the local noise floor, but none of "
+            "A line at 300.00 Hz, inside the search window of the X line, stands above "
+            "the local noise floor; it is not evidence of the X hypothesis, because "
+            "none of "
             "its harmonics could be tested: they lie above half the sampling rate."
         ) in result["outcome_reason"]
         assert (

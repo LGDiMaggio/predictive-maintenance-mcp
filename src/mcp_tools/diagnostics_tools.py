@@ -466,7 +466,7 @@ async def train_anomaly_model(
 
     All signals are referenced by signal_id: load them first with
     load_signal — its batch form accepts a list of file paths, e.g.
-    load_signal(filepath=["real_train/baseline_1.csv", ...]). Each
+    load_signal(filepath=["site_a/run_1.csv", ...]). Each
     signal's sampling rate comes from its stored metadata.
 
     Complete pipeline:
@@ -1197,7 +1197,7 @@ async def extract_manual_specs(
     """
     Extract machine specifications from an equipment manual (PDF).
 
-    Extracts bearing designations (e.g. SKF 6205), operating speeds
+    Extracts bearing designations as printed in the manual, operating speeds
     (RPM), power ratings (kW/HP/MW), and a text excerpt. Results are
     cached. If a bearing's geometry is not in the manual, follow up
     with search_bearing_catalog(bearing_id=...); if it is not in the
@@ -1273,13 +1273,12 @@ async def calculate_bearing_characteristic_frequencies(
             would return an all-zero table).
 
     Example:
-        >>> # 6205 geometry (CWRU Bearing Data Center) at 1797 RPM
+        >>> # Geometry and speed must come from the user, a manual or the
+        >>> # catalog for the bearing actually installed; never from here.
         >>> freqs = calculate_bearing_characteristic_frequencies(
-        ...     num_balls=9, ball_diameter_mm=7.94,
-        ...     pitch_diameter_mm=39.04, rpm=1797
+        ...     num_balls=<n>, ball_diameter_mm=<d>,
+        ...     pitch_diameter_mm=<D>, rpm=<measured rpm>
         ... )
-        >>> round(freqs['BPFO'], 2)
-        107.36
     """
     validate_rpm(rpm, source="the rpm parameter")
     logger.info(f"Calculating bearing frequencies for {num_balls} balls at {rpm} RPM")
@@ -1367,7 +1366,8 @@ async def search_bearing_catalog(
     for the geometry; never guess it.
 
     Args:
-        bearing_id: Bearing designation (e.g. "6205", "SKF 6205-2RS")
+        bearing_id: Bearing designation of the installed bearing, exactly as
+            the user or a document states it (never assumed)
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
@@ -1436,7 +1436,7 @@ async def search_documentation(
 
     Args:
         query: Natural-language question or keywords
-               (e.g. "bearing 6205 geometry", "maintenance interval pump")
+               (e.g. "bearing geometry", "maintenance interval pump")
         top_k: Number of passages to return (default: 5)
         force_reindex: Rebuild the index even if cache is fresh (default: False)
         ctx: MCP context. Unused — see this module's docstring on logging.
@@ -1494,6 +1494,7 @@ async def check_bearing_faults(
     contact_angle_deg: float = 0.0,
     tolerance_pct: float = 5.0,
     corroboration_rule: Literal["any_line", "controlled_union_v1"] = "any_line",
+    baseline_signal_id: Optional[str] = None,
 ) -> BearingFaultsSummary:
     """Check expected fault frequencies in a stored signal's envelope spectrum.
 
@@ -1527,7 +1528,8 @@ async def check_bearing_faults(
         signal_id: ID of the stored signal.
         rpm: Shaft speed in RPM, positive and finite (the measured speed;
             never estimated).
-        bearing_id: Bearing designation (e.g. '6205', 'SKF 6205-2RS').
+        bearing_id: Bearing designation of the installed bearing, exactly as
+            the user or a document states it (never assumed).
         frequencies: Explicit expected frequencies {label: hz}, all positive
             and finite.
         num_balls: Number of rolling elements (explicit-geometry route).
@@ -1548,6 +1550,17 @@ async def check_bearing_faults(
             has evidence_strength 'low'. Say that the experimental rule was
             used whenever you relay its result. A
             check repeated under the other rule is a new test.
+        baseline_signal_id: Optional stored signal of the SAME machine and
+            measurement point recorded earlier under comparable conditions
+            (for example when it was known to be in good condition), at the
+            same sampling rate. Pass it only when the user identifies such a
+            recording. A line the baseline already holds at the same
+            frequency and a similar level (less than 6 dB higher now) is not
+            counted: the tested line becomes unconfirmed (state_reason
+            line_in_baseline) and a corroborating line is excluded_by
+            'baseline'. This removes fixed non-bearing lines of the machine
+            from the bearing evidence; it also removes a defect line that
+            was already present at a similar level in the baseline.
 
     Returns:
         BearingFaultsSummary with one check per expected frequency, the
@@ -1563,8 +1576,12 @@ async def check_bearing_faults(
         do not relay them to name a fault type or a single element. Neither
         an outcome nor a claim level confirms a fault, and no_indication is
         not evidence that the bearing is free of defects. Each check's
-        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines
-        of one envelope spectrum: it is not a probability. candidates are
+        supports_fault_type is true only for a supported check; its
+        line_above_noise_floor describes a line in a window, never a
+        detection. evidence_strength ('none', 'not_supported', 'low',
+        'moderate', 'high' or 'supported_not_ranked') grades lines of one
+        envelope spectrum: it is not a probability, and in a several_types
+        outcome the types are not graded against each other. candidates are
         listed by level, which does not rank them.
 
     Raises:
@@ -1608,6 +1625,21 @@ async def check_bearing_faults(
     fs = info.sampling_rate
     eligibility = acquisition_eligibility_from_companion(info.source_metadata)
 
+    baseline_data = None
+    if baseline_signal_id is not None:
+        if baseline_signal_id == signal_id:
+            raise ValueError(
+                "baseline_signal_id names the signal under test — pass an "
+                "earlier recording of the same machine, or omit it."
+            )
+        baseline_data, baseline_info = resolve_signal(baseline_signal_id)
+        if baseline_info.sampling_rate != fs:
+            raise ValueError(
+                f"baseline '{baseline_signal_id}' has sampling rate "
+                f"{baseline_info.sampling_rate} Hz, the signal under test "
+                f"{fs} Hz — a baseline must have the same sampling rate."
+            )
+
     if bearing_id is not None:
         # --- Catalog route (former check_bearing_faults_direct /
         # lookup_bearing_and_compute_tool) -----------------------------
@@ -1621,6 +1653,7 @@ async def check_bearing_faults(
             tolerance_pct=tolerance_pct,
             acquisition_eligibility=eligibility,
             corroboration_rule=corroboration_rule,
+            baseline_signal=baseline_data,
         )
     elif frequencies is not None:
         # --- Explicit-frequencies route (gearbox / out-of-catalog) -----
@@ -1637,6 +1670,7 @@ async def check_bearing_faults(
             tolerance_pct=tolerance_pct,
             acquisition_eligibility=eligibility,
             corroboration_rule=corroboration_rule,
+            baseline_signal=baseline_data,
         )
         result["source"] = "user-provided frequencies"
     else:
@@ -1669,6 +1703,7 @@ async def check_bearing_faults(
             tolerance_pct=tolerance_pct,
             acquisition_eligibility=eligibility,
             corroboration_rule=corroboration_rule,
+            baseline_signal=baseline_data,
         )
         result["source"] = "user-provided geometry"
 
@@ -1691,6 +1726,7 @@ async def check_bearing_faults(
         candidates=result["candidates"],
         evidence_policy=result["evidence_policy"],
         claim=result["claim"],
+        baseline_signal_id=baseline_signal_id,
     )
 
 
@@ -2000,6 +2036,7 @@ async def diagnose_vibration(
     bearing_id: Optional[str] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
+    baseline_signal_id: Optional[str] = None,
 ) -> DiagnosisResult:
     """Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.
 
@@ -2056,6 +2093,11 @@ async def diagnose_vibration(
             Optional: the point's declaration, then 2.
         support_type: 'rigid' or 'flexible'. Optional: the point's
             declaration, then 'rigid'.
+        baseline_signal_id: Optional stored signal of the SAME machine and
+            measurement point recorded earlier under comparable conditions,
+            at the same sampling rate; used by the bearing block only, as in
+            check_bearing_faults(baseline_signal_id=...). Pass it only when
+            the user identifies such a recording.
 
     Returns:
         DiagnosisResult. overall_diagnosis and recommendations are server
@@ -2093,6 +2135,21 @@ async def diagnose_vibration(
 
     signal_data, info = resolve_signal(signal_id)
     fs = info.sampling_rate
+
+    baseline_data = None
+    if baseline_signal_id is not None:
+        if baseline_signal_id == signal_id:
+            raise ValueError(
+                "baseline_signal_id names the signal under test — pass an "
+                "earlier recording of the same machine, or omit it."
+            )
+        baseline_data, baseline_info = resolve_signal(baseline_signal_id)
+        if baseline_info.sampling_rate != fs:
+            raise ValueError(
+                f"baseline '{baseline_signal_id}' has sampling rate "
+                f"{baseline_info.sampling_rate} Hz, the signal under test "
+                f"{fs} Hz — a baseline must have the same sampling rate."
+            )
 
     # The point is looked up only for a signal that declares an identity;
     # an unreadable ledger is logged and counts as "no point context".
@@ -2156,6 +2213,7 @@ async def diagnose_vibration(
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata
         ),
+        baseline_signal=baseline_data,
     )
 
     overall_diagnosis: str = result["overall_diagnosis"]
@@ -2183,6 +2241,7 @@ async def diagnose_vibration(
             candidates=bf.get("candidates", []),
             evidence_policy=bf.get("evidence_policy"),
             claim=bf.get("claim"),
+            baseline_signal_id=baseline_signal_id,
         )
 
     # ISO block: assessed result or schema-level refusal (reason + remedy)

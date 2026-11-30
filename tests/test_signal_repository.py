@@ -1167,17 +1167,39 @@ class TestNonFiniteSamplesRefused:
         assert "scale_factor" in msg
         assert repo.signal_count == 0
 
-    def test_header_row_refused_as_non_numeric(self, repo, tmp_path):
+    def test_single_header_row_is_left_out_and_reported(self, repo, tmp_path):
+        # r3: one leading header row is read as a header, never as a sample.
         path = tmp_path / "with_header.csv"
         path.write_bytes(b"amplitude\n1.0\n2.0\n3.0\n")
+        info = repo.load_signal(str(path), sampling_rate=100.0)
+        assert info["num_samples"] == 3
+        assert list(repo.get_signal(info["signal_id"])) == [1.0, 2.0, 3.0]
+        assert info["text_header"]["first_column_label"]["file_text"] == "amplitude"
+
+    def test_two_text_rows_refused_as_non_numeric(self, repo, tmp_path):
+        path = tmp_path / "with_units.csv"
+        path.write_bytes(b"amplitude\ng\n1.0\n2.0\n3.0\n")
         # pytest.raises(ValueError) does not catch a TypeError: the refusal
         # must be the project's, never an unconverted library error.
         with pytest.raises(ValueError) as exc:
             repo.load_signal(str(path))
         msg = str(exc.value)
-        assert "1 non-numeric sample(s)" in msg
+        assert "2 non-numeric sample(s)" in msg
         assert "first at sample index 0" in msg
         assert repo.signal_count == 0
+
+    def test_header_with_a_text_token_later_refused(self, repo, tmp_path):
+        path = tmp_path / "marker.csv"
+        path.write_bytes(b"amplitude\n1.0\nmarker\n3.0\n")
+        with pytest.raises(ValueError):
+            repo.load_signal(str(path))
+        assert repo.signal_count == 0
+
+    def test_headerless_file_has_no_text_header(self, repo, tmp_path):
+        path = tmp_path / "plain.csv"
+        path.write_bytes(b"1.0\n2.0\n3.0\n")
+        info = repo.load_signal(str(path), sampling_rate=100.0)
+        assert info["text_header"] is None
 
     def test_marker_token_refused_as_non_numeric(self, repo, tmp_path):
         path = tmp_path / "marker.csv"

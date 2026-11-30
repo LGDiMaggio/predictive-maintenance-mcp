@@ -277,6 +277,15 @@ class StoredSignalInfo(BaseModel):
             "companion. None when the companion was read fine or is absent."
         ),
     )
+    text_header: Optional[dict[str, Any]] = Field(
+        None,
+        description=(
+            "Set when the first line of a .csv/.txt file was read as a single "
+            "header row and left out: rows_left_out (1), first_column_label "
+            "(escaped file text, data only) and a note. The header text sets "
+            "no unit, rate or channel. None for every other load."
+        ),
+    )
     import_provenance: Optional[dict[str, Any]] = Field(
         None,
         description=(
@@ -376,6 +385,7 @@ BearingEvidenceStateReason = Literal[
     "no_significant_line",
     "line_at_shaft_order",
     "line_shared",
+    "line_in_baseline",
     "no_corroboration",
     "rolling_element_line_present",
     "corroborated",
@@ -461,10 +471,14 @@ class BearingCorroboratingLine(BaseModel):
             "by an aggregate rule"
         )
     )
-    excluded_by: Optional[Literal["shaft_order", "shared", "aggregate_rule"]] = Field(
+    excluded_by: Optional[
+        Literal["shaft_order", "shared", "aggregate_rule", "baseline"]
+    ] = Field(
         None,
         description=(
-            "Why a significant line is not counted, if it is not. aggregate_rule "
+            "Why a significant line is not counted, if it is not. baseline: the "
+            "declared baseline recording already holds the line at a similar "
+            "level (only when baseline_signal_id was given). aggregate_rule "
             "occurs only under the experimental controlled_union_v1 rule, when "
             "that rule does not corroborate the check"
         ),
@@ -628,6 +642,13 @@ class BearingEvidencePolicy(BaseModel):
     min_narrow_window_bins: int = Field(
         description="Least half-width of corroborating and shaft-order windows (bins)"
     )
+    baseline_rise_db: float = Field(
+        description=(
+            "Used only when a baseline recording is declared: a line the "
+            "baseline holds at the same frequency is not counted unless it "
+            "now stands at least this many dB higher above its floor"
+        )
+    )
     assumptions: list[str] = Field(
         description="Statistical assumptions the nominal budgets rest on"
     )
@@ -747,62 +768,84 @@ class BearingFaultCheckResult(BaseModel):
         ),
     )
     expected_frequency_hz: float = Field(description="Expected fault frequency")
-    detected: bool = Field(
+    supports_fault_type: bool = Field(
         description=(
-            "Whether the line tested (line_frequency_hz) is significant: the "
-            "strongest bin of its search window is a local maximum strictly inside "
-            "the window and its level over the local noise floor exceeds "
-            "threshold_db. True whatever the later state (unconfirmed, shared or "
-            "supported): state says whether the line supports this fault type."
+            "Whether this check supports its fault type: true only when state "
+            "is supported. A line above the noise floor that is unconfirmed, "
+            "shared or absent supports nothing. Even when true it is evidence "
+            "of one envelope spectrum, not a confirmed fault; claim.level of "
+            "the whole check says what may be stated."
         )
     )
-    detected_frequency_hz: Optional[float] = Field(
+    line_above_noise_floor: bool = Field(
+        description=(
+            "Whether the strongest bin in the search window is significant over "
+            "the local noise floor. This describes a line in a frequency "
+            "window, not a fault: a line can stand above the floor and still "
+            "support no fault type (state unconfirmed or shared). Never report "
+            "it as a detection."
+        )
+    )
+    line_offset_pct: Optional[float] = Field(
         None,
         description=(
-            "Frequency of the detected line (Hz), the strongest bin in the search "
-            "window of the line tested; None when detected is false"
+            "Offset of line_peak_hz from line_frequency_hz, the line tested (%), "
+            "not from expected_frequency_hz: for the rolling element the line "
+            "tested is twice the ball spin frequency. None when "
+            "line_above_noise_floor is false"
         ),
     )
-    magnitude: Optional[float] = Field(
-        None,
-        description=(
-            "Envelope amplitude of the detected line (the same value as "
-            "line_amplitude); None when detected is false"
-        ),
-    )
-    deviation_pct: Optional[float] = Field(
-        None,
-        description=(
-            "Deviation of detected_frequency_hz from line_frequency_hz, the line "
-            "tested (%), not from expected_frequency_hz: for the rolling element "
-            "the line tested is twice the ball spin frequency. None when detected "
-            "is false"
-        ),
-    )
-    harmonics_detected: list[dict[str, float]] = Field(
+    harmonics_counted: list[dict[str, float]] = Field(
         default=[],
         description=(
-            "Counted harmonics of the detected line, each near a whole multiple "
-            "of detected_frequency_hz (harmonic: the multiple; expected_hz: that "
-            "multiple of the detected line; detected_hz; magnitude: envelope "
-            "amplitude): significant, a local maximum inside its window, at no "
-            "shaft order and not shared with another tested hypothesis. "
-            "Sidebands and the 1 x BSF line are listed only in corroboration. "
-            "Lines of one spectrum are correlated, not independent evidence."
+            "Counted harmonics of the line, each near a whole multiple of "
+            "line_peak_hz (harmonic: the multiple; expected_hz: that multiple of "
+            "the line; detected_hz; magnitude: envelope amplitude): significant, "
+            "a local maximum inside its window, at no shaft order and not "
+            "shared with another tested hypothesis. Sidebands and the 1 x BSF "
+            "line are listed only in corroboration. Lines of one spectrum are "
+            "correlated, not independent evidence."
         ),
     )
     evidence_strength: str = Field(
         description=(
             "Grade of the significance-tested evidence for this hypothesis, from "
-            "its state: 'none' (absent or not_testable), 'low' (unconfirmed or "
-            "shared, or, under the experimental controlled_union_v1 rule only, "
-            "supported by that rule's combined test with no line counted: state "
-            "supported, aggregate_corroboration.basis combined), 'moderate' "
+            "its state: 'none' (absent or not_testable), 'not_supported' "
+            "(unconfirmed or shared: a line that supports no fault type), 'low' "
+            "(under the experimental controlled_union_v1 rule only, supported "
+            "by that rule's combined test with no line counted), 'moderate' "
             "(supported, one counted corroborating line), 'high' (supported, two "
-            "or more). It counts lines of one envelope spectrum: it is not a "
+            "or more), 'supported_not_ranked' (supported, in a several_types "
+            "outcome: the types are not ranked against each other, so no grade "
+            "is given). It counts lines of one envelope spectrum: it is not a "
             "probability, and it does not confirm a fault."
         )
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _served_line_fields(cls, data: Any) -> Any:
+        """Map the analyzer's line-level keys to the served field names.
+
+        The analyzer keeps its historical keys (detected, deviation_pct,
+        harmonics_detected, detected_frequency_hz, magnitude), which the
+        asset ledger and the report use. The served result carries no field
+        named "detected": a line above the floor is not a detection.
+        """
+        if not isinstance(data, dict) or "detected" not in data:
+            return data
+        data = dict(data)
+        data["line_above_noise_floor"] = bool(data.pop("detected"))
+        data.setdefault("supports_fault_type", data.get("state") == "supported")
+        data["line_offset_pct"] = data.pop("deviation_pct", None)
+        data["harmonics_counted"] = data.pop("harmonics_detected", [])
+        # Duplicates of line_peak_hz and line_amplitude under "detected" names.
+        data.pop("detected_frequency_hz", None)
+        data.pop("magnitude", None)
+        if data.get("state") in ("unconfirmed", "shared"):
+            data["evidence_strength"] = "not_supported"
+        return data
+
     state: Optional[BearingEvidenceState] = Field(
         None,
         description=(
@@ -992,6 +1035,26 @@ class BearingFaultsSummary(BaseModel):
             "most_likely_fault_canonical and overall_assessment follow it."
         ),
     )
+    baseline_signal_id: Optional[str] = Field(
+        None,
+        description=(
+            "The baseline recording whose lines were not counted, when one "
+            "was given; None otherwise (no baseline exclusion ran)."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _no_grade_ranking_between_types(self) -> "BearingFaultsSummary":
+        """In a several_types outcome, give no per-type grade.
+
+        Two supported types are not ranked against each other, and a
+        moderate/high grade beside each reads as a ranking.
+        """
+        if self.outcome == "several_types":
+            for check in self.fault_checks:
+                if check.supports_fault_type:
+                    check.evidence_strength = "supported_not_ranked"
+        return self
 
 
 class BearingCatalogMiss(BaseModel):

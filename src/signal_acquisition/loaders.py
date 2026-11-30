@@ -168,8 +168,7 @@ def load_self_describing(path: Path) -> Optional[np.ndarray]:
         return np.load(path)
 
     if path.suffix in TEXT_EXTENSIONS:
-        df = pd.read_csv(path, header=None)
-        return df.iloc[:, 0].values
+        return read_text_first_column(path)
 
     if path.suffix == ".mat":
         from scipy.io import loadmat
@@ -200,6 +199,75 @@ def load_self_describing(path: Path) -> Optional[np.ndarray]:
         return df.iloc[:, 0].values.astype(np.float64)
 
     return None
+
+
+def _is_number_token(token: object) -> bool:
+    """Whether *token* reads as a number (``float()`` accepts it)."""
+    if isinstance(token, (int, float, np.integer, np.floating)):
+        return True
+    try:
+        float(str(token))
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def read_text_first_column(path: Path) -> np.ndarray:
+    """Read the first column of a ``.csv``/``.txt`` signal file.
+
+    One leading header row is accepted: when the first field of the first
+    line is not a number and EVERY later field of the first column is, that
+    single line is a header and is left out. Nothing else is skipped: a
+    second text row (a units row), a preamble or a note anywhere else leaves
+    the column as text, and the caller refuses it as before and points to
+    the signal import. The header text itself is never interpreted: it does
+    not set a unit, a rate or a channel.
+
+    Args:
+        path: Resolved filesystem path of a text signal file.
+
+    Returns:
+        The first column: float64 when a single header row was left out,
+        otherwise exactly what the CSV reader returned (text tokens included,
+        for the caller to refuse).
+
+    Raises:
+        OSError, ValueError: From the CSV reader.
+    """
+    df = pd.read_csv(path, header=None)
+    column = df.iloc[:, 0].values
+    if (
+        column.dtype.kind in "OSU"
+        and column.size >= 2
+        and not _is_number_token(column[0])
+    ):
+        rest = column[1:]
+        if all(_is_number_token(token) for token in rest):
+            # Re-read past the header with the same reader as a headerless
+            # file, so the same numbers give bit-identical samples.
+            body = pd.read_csv(path, header=None, skiprows=1)
+            return np.asarray(body.iloc[:, 0].values)
+    return np.asarray(column)
+
+
+def text_header_label(path: Path) -> Optional[str]:
+    """The first field of the first line when it is not a number.
+
+    Used only after :func:`read_text_first_column` returned numeric samples,
+    to report which header row was left out. Reads only the first line.
+
+    Returns:
+        The raw first field (file text, for the caller to escape), or None
+        when the first line starts with a number or the file is empty.
+    """
+    with open(path, "rb") as handle:
+        first = handle.readline()
+    text = first.decode("utf-8", errors="replace").lstrip("﻿")
+    text = text.rstrip("\r\n")
+    field = text.split(",")[0].strip().strip('"')
+    if field == "" or _is_number_token(field):
+        return None
+    return field
 
 
 def check_text_blank_rows(path: Path, *, remedy: str = BAD_SAMPLE_REMEDY) -> None:

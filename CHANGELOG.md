@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Study revision r3 (branch `study/r3-dev-fixes`, from `b6b10c3`)
+
+Four fixes for defects found on development data (CWRU, MFPT, Paderborn) in
+the agentic condition-monitoring risk study. Without a baseline argument the
+bearing evidence (outcome, claim level, states, line peaks and levels) is
+unchanged from `b6b10c3`.
+
+- **No example designations in tool text.** Tool descriptions no longer show
+  an example bearing designation, catalog geometry, catalog-derived
+  frequencies or fault-labelled example signal names; placeholders take their
+  place.
+- **CSV and TXT files with one header row load.** A single leading header row
+  (a non-numeric first field followed only by numbers) is left out and
+  reported in `text_header` (label as escaped file text). A units row, a
+  preamble or text elsewhere is still refused and points to
+  `inspect_signal_file`.
+- **Lines that support no fault type are no longer served as detections.**
+  BREAKING for the per-check bearing fields of `check_bearing_faults` and
+  `diagnose_vibration`: `detected`, `detected_frequency_hz`, `magnitude`,
+  `deviation_pct` and `harmonics_detected` are replaced by
+  `supports_fault_type`, `line_above_noise_floor`, `line_offset_pct` and
+  `harmonics_counted`; `evidence_strength` is `not_supported` for an
+  unconfirmed or shared line and `supported_not_ranked` in a `several_types`
+  outcome. The outcome text names the search window ("a line at 47.50 Hz,
+  inside the search window of the outer-race line (BPFO) ... is not evidence
+  of an outer-race defect, because ...") instead of "the outer-race line".
+- **Optional exclusion of baseline lines.** `check_bearing_faults` and
+  `diagnose_vibration` accept `baseline_signal_id`, an earlier recording of
+  the same machine at the same sampling rate. A line the baseline already
+  holds at the same frequency and less than 6 dB lower is not counted
+  (`state_reason` `line_in_baseline`, `excluded_by` `baseline`). Off by
+  default.
+
 ### Added
 - **`estimate_rul` reports how far an estimate extrapolates and, for stored
   recordings, which value came from which recording.** With status

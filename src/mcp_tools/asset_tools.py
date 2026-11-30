@@ -145,7 +145,7 @@ async def declare_measurement_point(
         measurement_point_id: The point on the asset (same grammar).
         bearing_id: Catalog designation of the bearing at the point.
         fault_orders: {label: order} with labels BPFO, BPFI, BSF, FTF and
-            orders in multiples of the shaft frequency (e.g. BPFO 3.58).
+            orders in multiples of the shaft frequency, for the installed bearing.
         machine_group: ISO 20816-3 group, 1 (large) or 2 (medium).
         support_type: 'rigid' or 'flexible'.
         machine_power_kw: Rated power in kW (positive).

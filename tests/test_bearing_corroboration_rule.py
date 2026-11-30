@@ -301,9 +301,10 @@ def test_the_note_limits_what_the_evaluation_establishes():
 
 def test_strength_description_states_both_grades():
     description = BearingFaultCheckResult.model_fields["evidence_strength"].description
+    assert "'not_supported' (unconfirmed or shared" in description
     assert (
-        "'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 "
-        "rule only, supported by that rule's combined test with no line counted"
+        "'low' (under the experimental controlled_union_v1 rule only, supported "
+        "by that rule's combined test with no line counted)"
     ) in description
     assert "'moderate' (supported, one counted corroborating line)" in description
 

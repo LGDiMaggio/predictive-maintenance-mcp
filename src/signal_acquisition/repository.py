@@ -23,6 +23,7 @@ from typing import Any, Optional
 import numpy as np
 
 from ..config import DATA_DIR
+from ..file_text import FileText
 from ..path_safety import safe_resolve
 from ..signal_validation import (
     BAD_SAMPLE_REMEDY,
@@ -42,6 +43,8 @@ from .loaders import (
     get_metadata_path_from_dir,
     load_raw_binary,
     load_signal_data,
+    read_text_first_column,
+    text_header_label,
 )
 from .measurement import (
     MEASUREMENT_KEY,
@@ -957,6 +960,25 @@ class SignalRepository:
         else:
             remedy = BAD_SAMPLE_REMEDY
 
+        # A single leading header row of a text file is left out by the
+        # decoder (read_text_first_column); say so, with the label as file
+        # text. The label is never interpreted (no unit, rate or channel).
+        if (
+            raw_params is None
+            and fp.suffix in TEXT_EXTENSIONS
+            and (np.asarray(data).dtype.kind in "fiu")
+        ):
+            label = text_header_label(fp)
+            if label is not None:
+                meta["text_header"] = {
+                    "rows_left_out": 1,
+                    "first_column_label": FileText.of(label, cap=64).as_dict(),
+                    "note": (
+                        "The first line was read as a header and left out; "
+                        "its text sets no unit, rate or channel."
+                    ),
+                }
+
         # Companion metadata precedence: explicitly declared parameter >
         # companion _metadata.json > None (undeclared).
         if sampling_rate is not None:
@@ -1108,6 +1130,8 @@ class SignalRepository:
             # What the signal import recorded about an imported channel;
             # None for every other load.
             "import_provenance": copy.deepcopy(entry.get("import_provenance")),
+            # A single header row left out of a text file; None otherwise.
+            "text_header": copy.deepcopy(meta.get("text_header")),
         }
         self._store[signal_id] = {"array": data, "info": info}
         self._current_memory += size_bytes
@@ -1254,8 +1278,7 @@ class SignalRepository:
             elif filepath.suffix in TEXT_EXTENSIONS:
                 import pandas as pd
 
-                df = pd.read_csv(filepath, header=None)
-                return df.iloc[:, 0].values
+                return read_text_first_column(filepath)
             elif filepath.suffix == ".mat":
                 from scipy.io import loadmat
 
