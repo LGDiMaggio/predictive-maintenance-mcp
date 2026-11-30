@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:predictive-maintenance-mcp:first-verified-value:evidence:1",
+  "title": "First verified value evidence record",
+  "description": "One run of examples/first_verified_value/first_value.py on a seeded synthetic signal: the MCP call log, the values the checks read, and the run's provenance. Synthetic data only; not a field validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_type",
+    "schema_version",
+    "labels",
+    "provenance",
+    "inputs",
+    "known_answer",
+    "assumptions",
+    "limitations",
+    "server",
+    "calls",
+    "signal",
+    "run",
+    "volatile_fields"
+  ],
+  "properties": {
+    "record_type": {"const": "pmm-first-verified-value"},
+    "schema_version": {"const": "1"},
+    "labels": {
+      "description": "The synthetic-data label and the limitation, shown in both outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["synthetic_data", "not_field_validation"],
+      "properties": {
+        "synthetic_data": {"type": "string", "minLength": 1},
+        "not_field_validation": {"type": "string", "minLength": 1}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "git_commit", "git_local_changes", "python", "platform", "launcher"],
+      "properties": {
+        "package": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "editable_install"],
+          "properties": {
+            "name": {"const": "predictive-maintenance-mcp"},
+            "version": {"type": "string", "minLength": 1},
+            "editable_install": {"type": "boolean"}
+          }
+        },
+        "git_commit": {"type": "string", "pattern": "^([0-9a-f]{40}|not a git checkout)$"},
+        "git_local_changes": {
+          "description": "Whether the checkout had changes, untracked files included; null when unknown.",
+          "type": ["boolean", "null"]
+        },
+        "python": {"type": "string", "minLength": 1},
+        "platform": {"type": "string", "minLength": 1},
+        "launcher": {"type": "string", "minLength": 1}
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generator", "tone_hz", "rpm", "rpm_source", "declared_unit", "declared_unit_source"],
+      "properties": {
+        "generator": {
+          "description": "The arguments of the generate_test_signal call.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["signal_type", "duration", "sampling_rate", "noise_level", "random_seed"],
+          "properties": {
+            "signal_type": {"type": "string"},
+            "duration": {"type": "number"},
+            "sampling_rate": {"type": "number"},
+            "noise_level": {"type": "number"},
+            "random_seed": {"type": "integer"}
+          }
+        },
+        "tone_hz": {"type": "number"},
+        "rpm": {"type": "number"},
+        "rpm_source": {"type": "string", "minLength": 1},
+        "declared_unit": {"type": "string", "minLength": 1},
+        "declared_unit_source": {"type": "string", "minLength": 1}
+      }
+    },
+    "known_answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rms_velocity_mm_s",
+        "rms_tolerance_mm_s",
+        "zone",
+        "zone_boundaries_mm_s",
+        "spectrum_peak_hz",
+        "spectrum_peak_tolerance_hz"
+      ],
+      "properties": {
+        "rms_velocity_mm_s": {"type": "number"},
+        "rms_tolerance_mm_s": {"type": "number", "minimum": 0},
+        "zone": {"type": "string"},
+        "zone_boundaries_mm_s": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["AB", "BC", "CD"],
+          "properties": {
+            "AB": {"type": "number"},
+            "BC": {"type": "number"},
+            "CD": {"type": "number"}
+          }
+        },
+        "spectrum_peak_hz": {"type": "number"},
+        "spectrum_peak_tolerance_hz": {"type": "number", "minimum": 0}
+      }
+    },
+    "assumptions": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "server": {
+      "description": "How the server was started, and what its handshake reported (the version as reported, possibly empty).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "transport", "name", "version", "protocol_version"],
+      "properties": {
+        "command": {"const": "predictive-maintenance-mcp"},
+        "transport": {"const": "stdio"},
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string"},
+        "protocol_version": {"type": "string", "minLength": 1}
+      }
+    },
+    "calls": {
+      "description": "Every tool call, in order.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/call"}
+    },
+    "signal": {
+      "description": "Hashes of the generated file and of the two byte-identical copies that were loaded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generated_sha256", "declared_copy_sha256", "withheld_copy_sha256", "bytes"],
+      "properties": {
+        "generated_sha256": {"$ref": "#/$defs/sha256"},
+        "declared_copy_sha256": {"$ref": "#/$defs/sha256"},
+        "withheld_copy_sha256": {"$ref": "#/$defs/sha256"},
+        "bytes": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completed", "started_utc", "elapsed_s", "failure"],
+      "properties": {
+        "completed": {"type": "boolean"},
+        "started_utc": {"type": "string", "minLength": 1},
+        "elapsed_s": {"type": "number", "minimum": 0},
+        "failure": {"type": ["string", "null"]}
+      }
+    },
+    "volatile_fields": {
+      "description": "JSON pointers to the leaves that differ between runs by design; * matches every array item.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^/"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "tool", "arguments", "expect", "status", "elapsed_s", "observed"],
+      "properties": {
+        "step": {"type": "string", "minLength": 1},
+        "tool": {"type": "string", "minLength": 1},
+        "arguments": {"type": "object"},
+        "expect": {"enum": ["result", "refusal"]},
+        "status": {"enum": ["ok", "tool_error", "failed"]},
+        "elapsed_s": {"type": "number", "minimum": 0},
+        "observed": {
+          "description": "The fields the checks read from a result, or the verbatim message of a refusal.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

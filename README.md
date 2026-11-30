@@ -111,6 +111,8 @@ The file name carries the fault label, but the server never reads names. Ask whi
 
 > **Other clients**: the [manual setup in INSTALL.md](INSTALL.md#manual-setup-windows--macos--linux) shows the server entry that Claude Desktop uses. For Claude Code, see the [plugin](#claude-code-plugin). VS Code, Cursor and other MCP clients have not been verified with this server.
 
+**Check the setup without an MCP client.** `uv sync --locked`, then `uv run python examples/first_verified_value/first_value.py`, runs the server on a seeded synthetic signal and checks the result against a known answer ([details](examples/first_verified_value/README.md)). Synthetic data only: it shows that the local chain works, not that a diagnosis is right for your machine.
+
 ---
 
 ## Benchmark
