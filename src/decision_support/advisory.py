@@ -78,8 +78,8 @@ _ACTION_DESCRIPTION = {
     WITHHELD: CLAIM_SENTENCES["action_description_withheld"],
 }
 
-#: Urgency of a bearing action: a confirmation, inspection, repeat or
-#: acquisition step, never a maintenance action on the bearing.
+#: Urgency of a bearing action: a confirmation, comparison, reference, repeat
+#: or acquisition step, never a maintenance action on the bearing.
 _BEARING_ACTION_URGENCY = "medium"
 
 #: Keys a ``diagnose_vibration`` result must carry. Guessing at a partial
@@ -582,9 +582,9 @@ def _build_recommendations(
     """Attach a motivation and its supporting evidence to each action.
 
     The zone actions come from the recommendation table, by the ISO zone
-    alone. The bearing actions are the claim's (confirmation, inspection of
-    every candidate alike, a repeat or acquisition step); no inferred bearing
-    fault type is ever passed to the table.
+    alone. The bearing actions are the claim's (confirmation, a comparison that
+    treats every candidate alike, a reference, a repeat or acquisition step); no
+    inferred bearing fault type is ever passed to the table.
     """
     recommendations: list[dict] = []
 

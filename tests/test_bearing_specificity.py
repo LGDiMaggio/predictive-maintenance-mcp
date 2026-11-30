@@ -131,6 +131,15 @@ BEARING_MAINTENANCE = re.compile(
     re.IGNORECASE,
 )
 
+#: Ends every confirmation or comparison step of the indicated, several-types
+#: and inner-race sideband paths: the approved first-measurement sentence.
+FIRST_MEASUREMENT = (
+    "Without such a measurement or reference, record this measurement, with its "
+    "indicators, operating conditions and uncertainty, as an initial reference for "
+    "future comparisons; it may already contain the observed line, and it cannot "
+    "corroborate itself."
+)
+
 #: What a single-record envelope indication must never say. The one
 #: negation every single-spectrum and qualified statement carries, "not a
 #: confirmed fault", is no confirmation (as in test_bearing_claims and
@@ -1224,9 +1233,10 @@ class TestEvidenceDefects:
             assert "does not single out one of them" in result["outcome_reason"]
             step = result["next_step"]
             assert "the outer race" in step and "the inner race" in step
-            # Measurements first: the comparison comes before any inspection.
+            # One comparison step that treats both races alike; no inspection.
             lowered = step.lower()
-            assert lowered.index("measurement") < lowered.index("inspect"), step
+            assert "compare with" in lowered and "equal candidates" in lowered, step
+            assert "inspect" not in lowered, step
             text = f"{result['outcome_reason']} {step}".lower()
             assert "most likely" not in text and "replace" not in text
 

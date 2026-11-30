@@ -2062,7 +2062,7 @@ async def diagnose_vibration(
         sentences: quote them, never restate them more strongly. The bearing
         sentence ("Bearing analysis: ...") and the "Bearing" entries of
         recommendations follow bearing_faults.claim; those entries are
-        confirmation, comparison, inspection, repeat or acquisition steps,
+        confirmation, comparison, reference, repeat or acquisition steps,
         never a replacement, and there are none when the claim asks for
         none. evidence_strength ('none', 'weak', 'moderate' or 'strong')
         counts the findings of the analyses that ran, the ISO zone among

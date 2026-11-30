@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from _bearing_scenarios import AE5_RECORDINGS
+from test_bearing_specificity import FIRST_MEASUREMENT
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
     _bearing_check,
@@ -1003,8 +1004,10 @@ class TestBearingClaimInTheDiagnosis:
             "not a confirmed fault."
         ) in text
         assert _bearing_actions(result) == [
-            "Bearing 6205: confirm the single-spectrum indication with a comparable "
-            "measurement or an inspection of the outer race."
+            "Bearing 6205: confirm the single-spectrum indication by comparison with a "
+            "comparable earlier measurement or an independently established reference "
+            "of the same point, or with other independent evidence. "
+            + FIRST_MEASUREMENT
         ]
         assert result["evidence_strength"] == "weak"  # +1, ISO refused
         assert text.endswith(
@@ -1052,9 +1055,11 @@ class TestBearingClaimInTheDiagnosis:
         assert "the inner-race line (BPFI)" in text
         assert "most likely" not in text.lower()
         assert _bearing_actions(result) == [
-            "Bearing 6205: compare with a comparable earlier measurement, and "
-            "inspect the outer race and the inner race with equal priority."
+            "Bearing 6205: compare with a comparable earlier measurement or an "
+            "independently established reference of the same point, treating the "
+            "outer race and the inner race as equal candidates. " + FIRST_MEASUREMENT
         ]
+        assert "inspect" not in _bearing_actions(result)[0].lower()
         assert not [r for r in result["recommendations"] if "replac" in r.lower()]
 
     @pytest.mark.parametrize("recording", AE5_RECORDINGS)
@@ -1124,8 +1129,10 @@ class TestBearingClaimInTheDiagnosis:
         assert bearing["claim"]["level"] == "single_spectrum_evidence"
         assert recommendations == [
             "IMMEDIATE ACTION: Stop machine and inspect.",
-            "Bearing 6205: confirm the single-spectrum indication with a comparable "
-            "measurement or an inspection of the outer race.",
+            "Bearing 6205: confirm the single-spectrum indication by comparison with a "
+            "comparable earlier measurement or an independently established reference "
+            "of the same point, or with other independent evidence. "
+            + FIRST_MEASUREMENT,
         ]
         assert strength == "strong"  # zone D +2.0, bearing +1.0
         offending = re.compile(r"replace bearing|plan replacement", re.IGNORECASE)

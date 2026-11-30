@@ -38,7 +38,11 @@ from _bearing_scenarios import (
 )
 from _golden_signals import FS as GOLDEN_FS
 from _golden_signals import golden_signals
-from test_bearing_specificity import BEARING_MAINTENANCE, HARMONICS_RULE_OUT_NOISE
+from test_bearing_specificity import (
+    BEARING_MAINTENANCE,
+    FIRST_MEASUREMENT,
+    HARMONICS_RULE_OUT_NOISE,
+)
 from predictive_maintenance_mcp.decision_support import advisory as advisory_module
 from predictive_maintenance_mcp.decision_support.advisory import (
     ABSENT,
@@ -343,8 +347,9 @@ class TestVerdictAndEvidence:
         assert faults["claim"]["level"] == "single_spectrum_evidence"
         assert advisory["verdict"]["statement"] == (
             f"{faults['overall_assessment']} Bearing 6205: confirm the "
-            "single-spectrum indication with a comparable measurement or an "
-            "inspection of the outer race."
+            "single-spectrum indication by comparison with a comparable earlier "
+            "measurement or an independently established reference of the same "
+            "point, or with other independent evidence. " + FIRST_MEASUREMENT
         )
         assert "consistent with an outer-race defect" in faults["overall_assessment"]
         assert advisory["verdict"]["fault_canonical"] == "outer_race"
@@ -358,8 +363,9 @@ class TestVerdictAndEvidence:
         assert faults["claim"]["conditions"] == ["several_types"]
         assert verdict.startswith(faults["overall_assessment"])
         assert (
-            "compare with a comparable earlier measurement, and inspect the outer "
-            "race and the inner race with equal priority." in verdict
+            "compare with a comparable earlier measurement or an independently "
+            "established reference of the same point, treating the outer race and "
+            "the inner race as equal candidates. " + FIRST_MEASUREMENT in verdict
         )
         assert advisory["verdict"]["fault_canonical"] is None
         assert "most likely" not in verdict.lower()
@@ -1039,15 +1045,19 @@ class TestRecommendations:
 
         assert actions == [
             "Immediate shutdown recommended",
-            "Bearing 6205: confirm the single-spectrum indication with a comparable "
-            "measurement or an inspection of the outer race.",
+            "Bearing 6205: confirm the single-spectrum indication by comparison with a "
+            "comparable earlier measurement or an independently established reference "
+            "of the same point, or with other independent evidence. "
+            + FIRST_MEASUREMENT,
             "Train an anomaly model on healthy signals from this machine, then "
             "re-run the diagnosis.",
         ]
         step = advisory["recommendations"][1]
         assert step["description"] == (
-            "Single-spectrum envelope evidence is not a confirmed fault; this step "
-            "confirms or excludes it."
+            "Single-spectrum envelope evidence is not a confirmed fault; a comparison "
+            "shows whether the line is new or has changed at the same point, which "
+            "can support or weaken the indication but does not on its own confirm or "
+            "exclude a fault."
         )
         assert step["motivation"] == faults["overall_assessment"]
         assert step["evidence"] == [advisory["bearing_match"]["statement"]]
@@ -1218,8 +1228,9 @@ CAGE_RESULT = re.compile(
 #: The one bearing action of a several-types outcome on the outer and inner
 #: races (claim_actions, approved wording).
 SEVERAL_TYPES_ACTION = (
-    "Bearing 6205: compare with a comparable earlier measurement, and inspect the "
-    "outer race and the inner race with equal priority."
+    "Bearing 6205: compare with a comparable earlier measurement or an independently "
+    "established reference of the same point, treating the outer race and the inner "
+    "race as equal candidates. " + FIRST_MEASUREMENT
 )
 
 
@@ -1244,7 +1255,12 @@ def _check_and_pipeline_statements(diagnosis: dict) -> list[str]:
 BEARING_FORBIDDEN = re.compile(
     r"\bdetected\b|healthy|\bindependent(?:ly)?\b|—", re.IGNORECASE
 )
-BEARING_ALLOWED = ("not independent evidence", "do not independently confirm")
+BEARING_ALLOWED = (
+    "not independent evidence",
+    "do not independently confirm",
+    "an independently established reference",
+    "other independent evidence",
+)
 
 
 def _offending(sentence: str, pattern: re.Pattern, allowed: tuple) -> list[str]:
@@ -1610,8 +1626,8 @@ class TestScenarioStatements:
     def test_combined_defect_asks_for_one_inspection_of_both_races_alike(
         self, combined_scenario, combined_baseline, with_baseline
     ):
-        """AE4 on the advisory's action list: one bearing action, which
-        inspects both races with equal priority after a comparison; no action
+        """AE4 on the advisory's action list: one bearing action, a comparison
+        step that treats both races alike and recommends no inspection; no action
         for one race alone and no replacement."""
         advisory = build_advisory(
             combined_scenario["diagnosis"],
@@ -1630,6 +1646,7 @@ class TestScenarioStatements:
         ]
 
         assert bearing == [SEVERAL_TYPES_ACTION], actions
+        assert "inspect" not in bearing[0].lower(), actions
         assert not one_race, actions
         assert not [a for a in actions if re.search(r"replac", a, re.I)], actions
 

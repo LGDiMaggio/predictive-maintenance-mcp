@@ -160,8 +160,8 @@ class TestDiagnoseBearingPrompt:
         flat = " ".join(prompts["diagnose_bearing"](signal_id="test_signal").split())
 
         assert (
-            "a comparable earlier, repeated or longer measurement first, or "
-            "inspection of every candidate alike"
+            "a comparison with a comparable earlier measurement or an independently "
+            "established reference that treats every candidate alike"
         ) in flat
 
     def test_prompt_description_drops_the_strongly_indicated_rule(self, mcp):

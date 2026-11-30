@@ -28,6 +28,7 @@ import pytest
 from scipy.stats import binom
 
 from _bearing_scenarios import FAULT_FREE, FAULT_FREE_SEED
+from test_bearing_specificity import FIRST_MEASUREMENT
 from predictive_maintenance_mcp.diagnostics import bearing_evidence as E
 from predictive_maintenance_mcp.diagnostics.bearing_evidence import (
     CHECK_FALSE_ALARM_PROBABILITY,
@@ -560,7 +561,8 @@ class TestLabelsOutsideTheVocabulary:
         assert result["outcome"] == "several_types"
         assert result["next_step"] in (
             "Compare with an earlier measurement of the same machine under comparable "
-            f"conditions before acting on the {labels} lines."
+            "conditions or an independently established reference before acting on "
+            f"the {labels} lines. " + FIRST_MEASUREMENT
             for labels in ("A and B", "B and A")
         )
 
@@ -891,8 +893,8 @@ class TestPerCheckFields:
 class TestSeveralTypesStep:
     def test_several_bearing_types_compare_first_then_inspect_alike(self):
         """Two supported races (BPFO with its 2x, BPFI with its upper
-        shaft-rate sideband): a comparable measurement first, then an
-        inspection of both races with equal priority."""
+        shaft-rate sideband): one comparison step that treats both races as
+        equal candidates, with no inspection."""
         freqs, mags = _noise_spectrum(FAULT_FREE_SEED + 4404)
         for line_hz in (107.4, 214.8, 162.2, 162.2 + 29.95):
             mags = _with_line(freqs, mags, line_hz, power=400.0)
@@ -911,7 +913,8 @@ class TestSeveralTypesStep:
         assert result["outcome"] == "several_types"
         assert result["next_step"] in (
             "Compare with an earlier measurement of the same machine under comparable "
-            f"conditions, and inspect {races} with equal priority."
+            "conditions or an independently established reference, treating "
+            f"{races} as equal candidates. " + FIRST_MEASUREMENT
             for races in (
                 "the outer race and the inner race",
                 "the inner race and the outer race",

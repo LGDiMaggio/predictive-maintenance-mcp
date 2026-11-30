@@ -218,7 +218,7 @@ EVIDENCE_POLICY: dict[str, Any] = {
 
 class _Names(NamedTuple):
     line: str  # the line, as a sentence names it
-    element: str  # what an inspection looks at
+    element: str  # the bearing part a fault type refers to
     defect: str  # what the evidence is consistent with
 
 
@@ -239,6 +239,16 @@ _NAMES = {
 #: Closes every outcome that names a type.
 _ONE_SPECTRUM = (
     "Lines of one spectrum are not independent evidence and do not confirm a fault."
+)
+
+#: Ends every confirmation or comparison step of an outcome that names one type
+#: or several, in the evidence layer and in the claim actions: one fixed text,
+#: never chosen from whether an earlier measurement or reference exists.
+_FIRST_MEASUREMENT = (
+    "Without such a measurement or reference, record this measurement, with its "
+    "indicators, operating conditions and uncertainty, as an initial reference for "
+    "future comparisons; it may already contain the observed line, and it cannot "
+    "corroborate itself."
 )
 
 
@@ -1106,14 +1116,16 @@ def _outcome_text(
                 else "the measurement point's history through get_asset_history"
             )
             steps.append(
-                f"Confirm with {compare} (for example {example}), an inspection of "
-                f"the {names.element}, or other independent evidence."
+                f"Confirm with {compare} (for example {example}), an independently "
+                f"established reference or other independent evidence. "
+                f"{_FIRST_MEASUREMENT}"
             )
         else:
             reasons.append(_capital(found))
             steps.append(
-                f"Confirm with {compare} or other independent evidence before acting "
-                f"on the {hypotheses[n].label} line."
+                f"Confirm with {compare}, an independently established reference or "
+                f"other independent evidence before acting on the "
+                f"{hypotheses[n].label} line. {_FIRST_MEASUREMENT}"
             )
         if len(hypotheses) > 1:
             reasons.append("No other tested type is supported in this spectrum.")
@@ -1141,11 +1153,15 @@ def _outcome_text(
         if all(elements):
             parts = [f"the {names.element}" for names in elements if names]
             steps.append(
-                f"Compare with {compare}, and inspect {_join(parts)} with equal priority."
+                f"Compare with {compare} or an independently established reference, "
+                f"treating {_join(parts)} as equal candidates. {_FIRST_MEASUREMENT}"
             )
         else:
             labels = _join([hypotheses[n].label for n in supported])
-            steps.append(f"Compare with {compare} before acting on the {labels} lines.")
+            steps.append(
+                f"Compare with {compare} or an independently established reference "
+                f"before acting on the {labels} lines. {_FIRST_MEASUREMENT}"
+            )
     elif outcome == "inconclusive" and weak:
         reasons.append("The envelope evidence is inconclusive.")
         steps.append(f"Repeat the measurement, or compare it with {compare}.")
