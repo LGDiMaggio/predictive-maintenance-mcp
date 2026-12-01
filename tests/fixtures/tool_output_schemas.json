@@ -2809,7 +2809,7 @@
             "type": "array"
           },
           "detected": {
-            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type.",
+            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type. It is not fault evidence: supports_fault_type says whether this line supports the fault type. detected is kept for compatibility and is deprecated as a reading of fault evidence.",
             "title": "Detected",
             "type": "boolean"
           },
@@ -2840,7 +2840,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -2992,7 +2992,7 @@
               }
             ],
             "default": null,
-            "description": "Significance-tested evidence for this hypothesis on the check's envelope spectrum: not_testable (the record cannot test its line), absent (no eligible peak, a local maximum strictly inside the search window, above threshold_db), unconfirmed (a line without a counted corroborating line, a line at a shaft order, or a cage line that a significant rolling-element line can explain), shared (another tested hypothesis also predicts a line where this line lies), supported (a significant line of its own with at least one counted corroborating line its kinematics predict, or, under the experimental controlled_union_v1 rule only, further lines that rule's combined test accepts: see aggregate_corroboration; line evidence, not a named fault). detected and evidence_strength are derived from it.",
+            "description": "Significance-tested evidence for this hypothesis on the check's envelope spectrum: not_testable (the record cannot test its line), absent (no eligible peak, a local maximum strictly inside the search window, above threshold_db), unconfirmed (a line without a counted corroborating line, a line at a shaft order, or a cage line that a significant rolling-element line can explain), shared (another tested hypothesis also predicts a line where this line lies), supported (a significant line of its own with at least one counted corroborating line its kinematics predict, or, under the experimental controlled_union_v1 rule only, further lines that rule's combined test accepts: see aggregate_corroboration; line evidence, not a named fault). detected, supports_fault_type and evidence_strength are derived from it.",
             "title": "State"
           },
           "state_reason": {
@@ -3020,6 +3020,11 @@
             "description": "Why the hypothesis is in its state",
             "title": "State Reason"
           },
+          "supports_fault_type": {
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "title": "Supports Fault Type",
+            "type": "boolean"
+          },
           "threshold_db": {
             "anyOf": [
               {
@@ -3039,6 +3044,7 @@
           "fault_type",
           "expected_frequency_hz",
           "detected",
+          "supports_fault_type",
           "evidence_strength"
         ],
         "title": "BearingFaultCheckResult",
@@ -4330,7 +4336,7 @@
             "type": "array"
           },
           "detected": {
-            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type.",
+            "description": "Whether the line tested (line_frequency_hz) is significant: the strongest bin of its search window is a local maximum strictly inside the window and its level over the local noise floor exceeds threshold_db. True whatever the later state (unconfirmed, shared or supported): state says whether the line supports this fault type. It is not fault evidence: supports_fault_type says whether this line supports the fault type. detected is kept for compatibility and is deprecated as a reading of fault evidence.",
             "title": "Detected",
             "type": "boolean"
           },
@@ -4361,7 +4367,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -4513,7 +4519,7 @@
               }
             ],
             "default": null,
-            "description": "Significance-tested evidence for this hypothesis on the check's envelope spectrum: not_testable (the record cannot test its line), absent (no eligible peak, a local maximum strictly inside the search window, above threshold_db), unconfirmed (a line without a counted corroborating line, a line at a shaft order, or a cage line that a significant rolling-element line can explain), shared (another tested hypothesis also predicts a line where this line lies), supported (a significant line of its own with at least one counted corroborating line its kinematics predict, or, under the experimental controlled_union_v1 rule only, further lines that rule's combined test accepts: see aggregate_corroboration; line evidence, not a named fault). detected and evidence_strength are derived from it.",
+            "description": "Significance-tested evidence for this hypothesis on the check's envelope spectrum: not_testable (the record cannot test its line), absent (no eligible peak, a local maximum strictly inside the search window, above threshold_db), unconfirmed (a line without a counted corroborating line, a line at a shaft order, or a cage line that a significant rolling-element line can explain), shared (another tested hypothesis also predicts a line where this line lies), supported (a significant line of its own with at least one counted corroborating line its kinematics predict, or, under the experimental controlled_union_v1 rule only, further lines that rule's combined test accepts: see aggregate_corroboration; line evidence, not a named fault). detected, supports_fault_type and evidence_strength are derived from it.",
             "title": "State"
           },
           "state_reason": {
@@ -4541,6 +4547,11 @@
             "description": "Why the hypothesis is in its state",
             "title": "State Reason"
           },
+          "supports_fault_type": {
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "title": "Supports Fault Type",
+            "type": "boolean"
+          },
           "threshold_db": {
             "anyOf": [
               {
@@ -4560,6 +4571,7 @@
           "fault_type",
           "expected_frequency_hz",
           "detected",
+          "supports_fault_type",
           "evidence_strength"
         ],
         "title": "BearingFaultCheckResult",

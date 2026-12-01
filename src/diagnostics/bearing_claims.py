@@ -85,6 +85,7 @@ from .bearing_evidence import (
     _combined_clause,
     _combined_only,
     _join,
+    _window_text,
 )
 
 #: Claim levels, from the most cautious. ``supported_claim`` is reserved for
@@ -379,8 +380,15 @@ CLAIM_SENTENCES: dict[str, str] = {
         "spectrum."
     ),
     "block_not_counted": (
-        "The {line} at {peak_hz:.2f} Hz stands {level_db:.1f} dB above the local "
-        "noise floor but is not counted as support for a fault type."
+        "A line at {peak_hz:.2f} Hz in the search window of the {line}, "
+        "{offset:.1f} % {direction} its {kind} frequency ({line_hz:.2f} Hz), stands "
+        "{level_db:.1f} dB above the local noise floor but is not counted as support "
+        "for a fault type."
+    ),
+    "block_not_counted_at": (
+        "A line at {peak_hz:.2f} Hz in the search window of the {line}, at its "
+        "{kind} frequency, stands {level_db:.1f} dB above the local noise floor but "
+        "is not counted as support for a fault type."
     ),
     "block_absent": (
         "The {line} does not stand above the local noise floor in this record and "
@@ -1181,6 +1189,11 @@ def line_test_statement(summary: Mapping[str, Any]) -> str:
         summary: A check summary with ``shaft_frequency_hz``, ``fault_checks``
             and ``claim``.
 
+    Raises:
+        ValueError: An unconfirmed or shared check carries no
+            ``line_peak_hz`` or no ``line_frequency_hz``, so its line cannot
+            be described.
+
     Returns:
         The section statement.
     """
@@ -1209,10 +1222,19 @@ def line_test_statement(summary: Mapping[str, Any]) -> str:
                 )
             )
             continue
+        if state in ("unconfirmed", "shared"):
+            sentences.append(
+                _window_text(
+                    check,
+                    line,
+                    canonical in _NAMES,
+                    _S["block_not_counted"],
+                    _S["block_not_counted_at"],
+                )
+            )
+            continue
         if state == "supported":
             key = "block_supported" if canonical in _NAMES else "block_supported_label"
-        elif state in ("unconfirmed", "shared"):
-            key = "block_not_counted"
         else:
             key = "block_absent" if state == "absent" else "block_not_testable"
         sentences.append(

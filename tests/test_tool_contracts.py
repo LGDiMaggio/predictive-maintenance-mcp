@@ -278,6 +278,15 @@ Fixture history:
   single_spectrum_evidence stays in the level enum, described as not
   produced from claim policy 3.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Per-check line semantics (2026-12-01): regenerated intentionally: ADDITIVE,
+  one property added, none removed and no type changed. BearingFaultCheckResult
+  gains supports_fault_type (boolean, required), listed after detected, on
+  check_bearing_faults and diagnose_vibration: true only when state is
+  supported. Descriptions extended on both: detected (it is not fault evidence
+  and is deprecated as a reading of it), evidence_strength (a grade does not
+  rank one hypothesis against another) and state (supports_fault_type is among
+  the fields derived from it).
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

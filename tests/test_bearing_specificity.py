@@ -1425,8 +1425,9 @@ class TestEvidenceSharedLinesAndShaftOrders:
         assert result["outcome"] == "indicated"
         assert "No other tested type" not in result["outcome_reason"]
         assert (
-            "The X line at 200.00 Hz stands above the local noise floor, but it lies "
-            "where the BPFO check also predicts a line, so it supports neither."
+            "A line at 200.00 Hz in the search window of the X line, at its declared "
+            "frequency, stands 53.9 dB above the local noise floor, but it lies where "
+            "the BPFO check also predicts a line, so it supports neither."
         ) in result["outcome_reason"]
 
 

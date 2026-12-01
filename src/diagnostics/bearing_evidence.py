@@ -974,14 +974,16 @@ def _derived_check_fields(
     check: dict[str, Any],
     members: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """``detected``, ``detected_frequency_hz``, ``magnitude``,
-    ``deviation_pct``, ``harmonics_detected`` and ``evidence_strength`` of a
-    check, from its line test, its state (after the cage hold-back) and its
-    corroborating *members* (aligned with ``check["corroboration"]``).
+    """``detected``, ``supports_fault_type``, ``detected_frequency_hz``,
+    ``magnitude``, ``deviation_pct``, ``harmonics_detected`` and
+    ``evidence_strength`` of a check, from its line test, its state (after the
+    cage hold-back) and its corroborating *members* (aligned with
+    ``check["corroboration"]``).
 
     ``detected`` is the significance of the line tested, whatever the later
-    state; the frequency, magnitude and deviation describe that line, the
-    deviation relative to the line tested (2 x BSF for the rolling element);
+    state; ``supports_fault_type`` is whether the state is supported; the
+    frequency, magnitude and deviation describe that line, the deviation
+    relative to the line tested (2 x BSF for the rolling element);
     ``harmonics_detected`` lists the counted harmonics anchored at it; and
     ``evidence_strength`` grades the state, counting corroborating lines of
     one spectrum, never a probability. A check the experimental rule supports
@@ -1006,6 +1008,7 @@ def _derived_check_fields(
     tested_hz = line["expected_hz"]
     return {
         "detected": detected,
+        "supports_fault_type": check["state"] == "supported",
         "detected_frequency_hz": round(line["peak_hz"], 2) if detected else None,
         "magnitude": line["amplitude"] if detected else None,
         "deviation_pct": (
@@ -1140,7 +1143,9 @@ def _outcome_text(
             "Several tested lines stand above the local noise floor, each "
             f"{corroborated_by}: {_join(listed)}. "
             "They are listed by level above the floor, which does not rank them, and "
-            "the envelope evidence does not single out one of them."
+            "the envelope evidence does not single out one of them. The "
+            "evidence_strength of each check grades that line's own corroboration "
+            "and does not rank the types against each other."
         )
         reasons.append(_ONE_SPECTRUM)
         elements = [_NAMES.get(hypotheses[n].canonical or "") for n in supported]
@@ -1251,6 +1256,86 @@ def _further_count(hypothesis: Hypothesis, check: dict[str, Any]) -> str:
     return f"1 {noun} also stands" if count == 1 else f"{count} {nouns} also stand"
 
 
+_WINDOW_OPENING = (
+    "A line at {peak_hz:.2f} Hz in the search window of the {line}, {offset:.1f} % "
+    "{direction} its {kind} frequency ({line_hz:.2f} Hz), stands {level_db:.1f} dB "
+    "above the local noise floor, but"
+)
+_WINDOW_OPENING_AT = (
+    "A line at {peak_hz:.2f} Hz in the search window of the {line}, at its {kind} "
+    "frequency, stands {level_db:.1f} dB above the local noise floor, but"
+)
+
+
+def _line_deviation(check: Mapping[str, Any]) -> float:
+    """Signed deviation (%) of a check's peak from the line tested (twice the
+    ball spin frequency for the rolling element), from its line fields.
+
+    Raises:
+        ValueError: The check carries no peak or no line tested, so no
+            position can be described.
+    """
+    peak_hz: Optional[float] = check.get("line_peak_hz")
+    line_hz: Optional[float] = check.get("line_frequency_hz")
+    if peak_hz is None or line_hz is None:
+        raise ValueError(
+            "a line that supports no type needs line_peak_hz and line_frequency_hz"
+        )
+    return (peak_hz - line_hz) / line_hz * 100
+
+
+def _line_offset(check: Mapping[str, Any]) -> Optional[tuple[float, str]]:
+    """How far a check's line lies from the frequency it was tested at, as the
+    per-check sentences state it: (percent, "above" or "below"), or None when
+    the offset rounds to 0.0 %.
+    """
+    deviation = _line_deviation(check)
+    if round(abs(deviation), 1) == 0.0:
+        return None
+    return abs(deviation), "above" if deviation > 0 else "below"
+
+
+def _window_text(
+    check: Mapping[str, Any],
+    line: str,
+    bearing: bool,
+    template: str,
+    template_at: str,
+) -> str:
+    """A sentence for a line that supports no type, naming the search window of
+    ``line`` and the line's offset from the frequency tested: ``template``, or
+    ``template_at`` when the offset rounds to 0.0 %. ``bearing`` is whether the
+    label is in the bearing vocabulary (a kinematic, not a declared, frequency).
+    """
+    offset = _line_offset(check)
+    fields = {
+        "peak_hz": check["line_peak_hz"],
+        "line": line,
+        "kind": "kinematic" if bearing else "declared",
+        "level_db": check["level_db"],
+    }
+    if offset is None:
+        return template_at.format(**fields)
+    percent, direction = offset
+    return template.format(
+        offset=percent,
+        direction=direction,
+        line_hz=check["line_frequency_hz"],
+        **fields,
+    )
+
+
+def _window_opening(hypothesis: Hypothesis, check: Mapping[str, Any]) -> str:
+    """The opening of a sentence for a line that supports no type."""
+    return _window_text(
+        check,
+        _line(hypothesis),
+        hypothesis.canonical in _NAMES,
+        _WINDOW_OPENING,
+        _WINDOW_OPENING_AT,
+    )
+
+
 def _weak_sentence(
     hypothesis: Hypothesis,
     check: dict[str, Any],
@@ -1261,9 +1346,7 @@ def _weak_sentence(
     ``rolling_element_at_shaft_order`` tells a held-back cage that the line
     in the rolling-element window lies at a shaft order.
     """
-    found = (
-        f"{_capital(_at(hypothesis, check))} stands above the local noise floor, but"
-    )
+    found = _window_opening(hypothesis, check)
     reason = check["state_reason"]
     bearing = hypothesis.canonical in _NAMES
     further = "the further lines its kinematics predict" if bearing else "its harmonics"
