@@ -758,6 +758,18 @@ class BearingFaultCheckResult(BaseModel):
             "the window and its level over the local noise floor exceeds "
             "threshold_db. True whatever the later state (unconfirmed, shared or "
             "supported): state says whether the line supports this fault type."
+            " It is not fault evidence: supports_fault_type says whether this line "
+            "supports the fault type. detected is kept for compatibility and is "
+            "deprecated as a reading of fault evidence."
+        )
+    )
+    supports_fault_type: bool = Field(
+        description=(
+            "True only when state is supported: this hypothesis's line has a "
+            "counted corroborating line of its own (or, under the experimental "
+            "controlled_union_v1 rule only, that rule's combined test accepts its "
+            "further lines). It is line evidence on one envelope spectrum, not a "
+            "named fault: claim.level decides what may be said about a fault type."
         )
     )
     detected_frequency_hz: Optional[float] = Field(
@@ -805,6 +817,9 @@ class BearingFaultCheckResult(BaseModel):
             "(supported, one counted corroborating line), 'high' (supported, two "
             "or more). It counts lines of one envelope spectrum: it is not a "
             "probability, and it does not confirm a fault."
+            " Each grade describes this hypothesis's own line test only and does not "
+            "rank one hypothesis against another: in several_types, a higher grade "
+            "does not make one type more likely than another."
         )
     )
     state: Optional[BearingEvidenceState] = Field(
@@ -822,7 +837,7 @@ class BearingFaultCheckResult(BaseModel):
             "the experimental controlled_union_v1 rule only, further lines that rule's "
             "combined test accepts: see aggregate_corroboration; line evidence, not a "
             "named fault). "
-            "detected and evidence_strength are derived from it."
+            "detected, supports_fault_type and evidence_strength are derived from it."
         ),
     )
     state_reason: Optional[BearingEvidenceStateReason] = Field(

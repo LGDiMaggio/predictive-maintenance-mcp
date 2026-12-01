@@ -400,6 +400,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- **A line that supports no fault type is now described by the search window
+  it lies in and its offset.** `check_bearing_faults`, the bearing block of
+  `diagnose_vibration` and the line-test statement of the diagnostic report
+  called such a line, for example, "the outer-race line (BPFO) at 47.50 Hz";
+  they now say "a line at 47.50 Hz in the search window of the outer-race line
+  (BPFO)", how far it lies from the frequency it was tested at, and its level
+  above the local noise floor. Each per-check result gains
+  `supports_fault_type`, true only when `state` is `supported`; `detected`
+  keeps its name and value, and its description now says it is not fault
+  evidence. The `evidence_strength` description and the `several_types`
+  `outcome_reason` now say that a grade does not rank one fault type against
+  another. Outcomes, states, claims, evidence grades and the asset ledger do
+  not change.
 - **Bearing results from one record no longer single out a fault type.** When
   the evidence of one record supports one fault type, `check_bearing_faults`
   and the bearing block of `diagnose_vibration` say that the envelope evidence

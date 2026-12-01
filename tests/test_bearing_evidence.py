@@ -424,9 +424,11 @@ class TestCageAndRollingElement:
         )
         assert (result["outcome"], result["candidates"]) == ("inconclusive", [])
         assert (
-            "The cage line (FTF) at 11.90 Hz stands above the local noise floor, but "
-            "another significant line falls within the search window of the "
-            "rolling-element line (2 x BSF). A rolling-element defect can also produce "
+            "A line at 11.90 Hz in the search window of the cage line (FTF), 0.3 % "
+            "below its kinematic frequency (11.93 Hz), stands 29.1 dB above the "
+            "local noise floor, but another significant line falls within the search "
+            "window of the rolling-element line (2 x BSF). A rolling-element defect "
+            "can also produce "
             "modulation at the cage rate, which could explain the observed cage lines; "
             "that line alone does not establish a rolling-element defect. Under this "
             "conservative ambiguity rule, the significance-tested evidence is "
@@ -513,10 +515,11 @@ class TestCageAndRollingElement:
         )
         assert (held["outcome"], held["candidates"]) == ("inconclusive", [])
         assert (
-            "The cage line (FTF) at 11.40 Hz stands above the local noise floor, but "
-            "another significant line falls within the search window of the "
-            "rolling-element line (2 x BSF) and lies at a shaft order. That line may "
-            "be a shaft harmonic and does not independently establish a "
+            "A line at 11.40 Hz in the search window of the cage line (FTF), 0.3 % "
+            "below its kinematic frequency (11.43 Hz), stands 28.2 dB above the "
+            "local noise floor, but another significant line falls within the search "
+            "window of the rolling-element line (2 x BSF) and lies at a shaft order. "
+            "That line may be a shaft harmonic and does not independently establish a "
             "rolling-element defect. A rolling-element defect cannot be excluded "
             "either: it can also produce modulation at the cage rate, which could "
             "explain the observed cage lines. Under this conservative ambiguity rule, "
@@ -577,8 +580,9 @@ class TestLabelsOutsideTheVocabulary:
 
         assert result["checks"][0]["state_reason"] == "no_corroboration"
         assert (
-            "The X line at 300.00 Hz stands above the local noise floor, but none of "
-            "its harmonics could be tested: they lie above half the sampling rate."
+            "A line at 300.00 Hz in the search window of the X line, at its declared "
+            "frequency, stands 27.8 dB above the local noise floor, but none of its "
+            "harmonics could be tested: they lie above half the sampling rate."
         ) in result["outcome_reason"]
         assert (
             "Record at a higher sampling rate, with an envelope band wide enough to "
