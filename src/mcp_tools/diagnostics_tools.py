@@ -1552,15 +1552,15 @@ async def check_bearing_faults(
     Returns:
         BearingFaultsSummary with one check per expected frequency, the
         claim, the overall assessment that follows it, most_likely_fault and
-        its canonical form, set only when the claim is
-        single_spectrum_evidence, and the provenance of the expected
-        frequencies (`source`). outcome is no_indication, inconclusive,
-        indicated or several_types; claim.level (withheld, qualified or
-        single_spectrum_evidence), not outcome, decides what may be said
-        about a fault type, and an indicated outcome can carry a qualified
-        claim. outcome_reason and next_step describe the evidence outcome
-        before the claim: when claim.level is not single_spectrum_evidence,
-        do not relay them to name a fault type or a single element. Neither
+        its canonical form, which no check sets from claim policy 3 (4 under
+        controlled_union_v1), and the provenance of the expected frequencies
+        (`source`). outcome is no_indication, inconclusive, indicated or
+        several_types; claim.level (withheld, qualified or
+        single_spectrum_evidence, the last not produced from claim policy 3),
+        not outcome, decides what may be said about a fault type, and an
+        indicated outcome carries a qualified or withheld claim. outcome_reason
+        and next_step describe the evidence outcome before the claim: do not
+        relay them to name a fault type or a single element. Neither
         an outcome nor a claim level confirms a fault, and no_indication is
         not evidence that the bearing is free of defects. Each check's
         evidence_strength ('none', 'low', 'moderate' or 'high') grades lines

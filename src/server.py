@@ -201,7 +201,7 @@ mcp = MCPServer(
     Evidence-based inference policy (hard rules):
     1) Do NOT infer fault type from filenames, paths, or user-provided labels. Treat filenames as opaque identifiers.
     2) Do NOT make diagnostic claims based solely on statistical parameters (RMS/CF/Kurtosis). Use them for screening only.
-    3) Single out a bearing fault type only at claim.level 'single_spectrum_evidence'; quote overall_assessment. Never independently match envelope peaks or promote the server's returned claim level based on statistics, harmonics, or other analyses. Name the outcome as returned: 'no_indication', 'inconclusive', 'indicated', 'several_types'.
+    3) Never single out a bearing fault type from one record, at any claim.level; quote overall_assessment. Never independently match envelope peaks or promote the server's returned claim level based on statistics, harmonics, or other analyses. Name the outcome as returned: 'no_indication', 'inconclusive', 'indicated', 'several_types'.
     4) Neither check_bearing_faults nor the bearing block of diagnose_vibration confirms a bearing defect: say 'consistent with', never 'confirmed', 'damage detected' or 'fault present' for bearing claims. Finding nothing ('no_indication', 'no_change', 'none') is not health; 'legacy' or 'unavailable' ledger evidence is unclassified, not absent or negative.
     5) Always cite which analyses and thresholds support each conclusion. If data or parameters are missing, ask for them instead of guessing.
     6) NEVER pass to this server's tools, or attribute to their results, a parameter, threshold or action that the user did not provide and no tool output or prompt workflow states. A bearing indication from this server asks for confirmation, never a replacement.

@@ -44,6 +44,7 @@ from typing import Any, Optional
 from ..diagnostics.bearing_claims import (
     CLAIM_SENTENCES,
     QUALIFIED,
+    SINGLE_RECORD,
     SINGLE_SPECTRUM_EVIDENCE,
     WITHHELD,
     claim_actions,
@@ -225,7 +226,7 @@ def _build_bearing_block(
             ),
             "state": check["state"],
             "emphasised": check["fault_type"] in marked,
-            "badge": state_badge(check["state"], claim),
+            "badge": state_badge(check["state"], claim, check),
         }
         # An aggregate rule can support a line with no line counted on its own.
         aggregate = check.get("aggregate_corroboration")
@@ -514,9 +515,9 @@ def _build_disagreements(
     """Name the indicators that disagree with an acceptable ISO zone.
 
     A refused ISO block is not an indicator and cannot disagree with one — an
-    absent verdict is silence, not a contradicting opinion. Only
-    single-spectrum evidence drives a bearing entry, which asks for
-    confirmation; an anomaly-model flag has its own entry, which names no
+    absent verdict is silence, not a contradicting opinion. Only a
+    single-record claim drives a bearing entry, which asks for a comparison;
+    an anomaly-model flag has its own entry, which names no
     bearing type.
     """
     if iso_block["status"] != ASSESSED:
@@ -529,7 +530,7 @@ def _build_disagreements(
     if (
         bearing_block["status"] == ASSESSED
         and bearing_faults
-        and bearing_faults["claim"]["level"] == SINGLE_SPECTRUM_EVIDENCE
+        and SINGLE_RECORD in bearing_faults["claim"]["conditions"]
     ):
         entries.append(
             {

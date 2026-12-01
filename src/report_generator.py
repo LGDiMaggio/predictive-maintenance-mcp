@@ -351,7 +351,7 @@ def save_envelope_report(
                     "line_hz": c["line_frequency_hz"],
                     "peak_hz": c.get("line_peak_hz"),
                     "level_db": c.get("level_db"),
-                    "badge": state_badge(c["state"], line_check["claim"]),
+                    "badge": state_badge(c["state"], line_check["claim"], c),
                     "emphasised": c["fault_type"] in marked,
                 }
                 for c in line_check["fault_checks"]

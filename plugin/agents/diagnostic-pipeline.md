@@ -136,9 +136,10 @@ low kurtosis does not rule it out):
 - Read the check, never your own matching of envelope peaks: name the
   outcome as returned (`no_indication`, `inconclusive`, `indicated` or
   `several_types`) and quote `overall_assessment` verbatim. `claim.level`,
-  not `outcome`, decides whether a fault type is named: single one out only
-  at `single_spectrum_evidence`, as envelope evidence of one spectrum that
-  asks for confirmation, never as a confirmed fault. `no_indication` is not
+  not `outcome`, decides whether a fault type is named; single out no fault
+  type from one record, whatever the level, and relay the result as envelope
+  evidence of one spectrum that asks for confirmation, never as a confirmed
+  fault. `no_indication` is not
   evidence that the bearing is free of defects. If a `check_bearing_faults`
   result, or a non-null `bearing_faults` block of a `diagnose_vibration`
   result, has no `claim` field, the server predates the bearing claim: infer
@@ -150,9 +151,9 @@ low kurtosis does not rule it out):
   "Fault evidence strength" sentence, also count the bearing finding, so
   neither is relayed; results that do not rest on the bearing check, such as
   the ISO 20816-3 zone and its action, are relayed as usual. `outcome_reason`
-  and `next_step` describe the evidence outcome before the claim: when
-  `claim.level` is not `single_spectrum_evidence`, do not relay them to name
-  a fault type or a single element. A null `bearing_faults` block is not a
+  and `next_step` describe the evidence outcome before the claim: do not
+  relay them to name a fault type or a single element. A null
+  `bearing_faults` block is not a
   clean bearing check: when a bearing was given, the check did not run, and
   the result says nothing about the bearing. When the result has a
   `bearing_check` block, quote its `status`, and its `reason` and `remedy`

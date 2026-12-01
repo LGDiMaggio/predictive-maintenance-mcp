@@ -712,9 +712,9 @@ class TestGenerateEnvelopeReport:
         (label,) = result["bearing_matches"]
         assert label.startswith("BPFO line at ")
         assert label.endswith(
-            "above the local noise floor and corroborated in this spectrum; shaft "
-            "speed was not available to this check, so the shaft-rate sideband test "
-            "and the shaft-order test did not run"
+            "above the local noise floor, with further lines the check counts in this "
+            "spectrum; shaft speed was not available to this check, so the shaft-rate "
+            "sideband test and the shaft-order test did not run"
         )
         assert result["bearing_assessment"] == OUTER_RACE_WITHOUT_SPEED
         rendered = Path(result["file_path"]).read_text(encoding="utf-8")
@@ -798,7 +798,7 @@ class TestGenerateEnvelopeReport:
         (label,) = result["bearing_matches"]
         assert label.startswith("BPFO line at ")
         assert label.endswith(
-            "above the local noise floor and corroborated in this spectrum"
+            "above the local noise floor, with further lines the check counts in this spectrum"
         )
         rendered = Path(result["file_path"]).read_text(encoding="utf-8")
         assert NO_SPEED_NOTE not in rendered
@@ -871,12 +871,12 @@ class TestGenerateEnvelopeReport:
         assert check["rpm"] == RPM_6205
         assert check["shaft_frequency_hz"] == pytest.approx(SHAFT_6205_HZ)
         assert check["claim"] == faults.claim.model_dump()
-        assert check["claim"]["level"] == "single_spectrum_evidence"
+        assert check["claim"]["conditions"] == ["single_record"]
         assert result["bearing_assessment"] == faults.overall_assessment
         (label,) = result["bearing_matches"]
         assert label.startswith("BPFO line at ")
         assert label.endswith(
-            "above the local noise floor and corroborated in this spectrum"
+            "above the local noise floor, with further lines the check counts in this spectrum"
         )
         rendered = Path(result["file_path"]).read_text(encoding="utf-8")
         assert NO_SPEED_NOTE not in rendered
@@ -1046,18 +1046,19 @@ class TestGenerateEnvelopeReport:
         (check,) = line_checks
         assert check["rpm"] is None
         assert check["outcome"] == "indicated"
-        assert check["claim"]["level"] == "single_spectrum_evidence"
-        assert check["claim"]["conditions"] == []
+        assert check["claim"]["level"] == "qualified"
+        assert check["claim"]["conditions"] == ["single_record"]
         assert result["bearing_assessment"].startswith(
             "The envelope evidence of this single spectrum is consistent with a "
-            "periodic line at the declared GMF frequency: the GMF line at"
+            "periodic line at the declared GMF frequency, which one spectrum cannot "
+            "attribute to a source"
         )
         assert "defect" not in result["bearing_assessment"]
         (label,) = result["bearing_matches"]
         assert label.startswith("GMF line at ")
         # Neither test the missing speed leaves out applies to a custom label.
         assert label.endswith(
-            "above the local noise floor and corroborated in this spectrum"
+            "above the local noise floor, with further lines the check counts in this spectrum"
         )
 
     @pytest.mark.asyncio
@@ -1901,11 +1902,12 @@ class TestGenerateDiagnosticReport:
         ]
 
     @pytest.mark.asyncio
-    async def test_single_spectrum_evidence_report_asks_for_confirmation_only(
+    async def test_single_record_report_asks_for_confirmation_only(
         self, tools, data_dir, repo, reports_dir, mock_ctx
     ):
         """End to end on an outer-race defect: the verdict names the type as
-        single-spectrum evidence with its confirmation step, the figure
+        one possible source beside other periodic sources, with its
+        confirmation step and no single type singled out; the figure
         emphasises its window, and no statement or action asks for
         replacement."""
         import html as _html
@@ -1916,10 +1918,10 @@ class TestGenerateDiagnosticReport:
             signal_id=sid, rpm=RPM_6205, bearing_id="6205", ctx=mock_ctx
         )
 
-        assert result["fault_canonical"] == "outer_race"
+        assert result["fault_canonical"] is None
         assert result["verdict"].startswith(
             "The envelope evidence of this single spectrum is consistent with an "
-            "outer-race defect"
+            "outer-race defect, but also with another periodic source"
         )
         assert result["verdict"].endswith(
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "

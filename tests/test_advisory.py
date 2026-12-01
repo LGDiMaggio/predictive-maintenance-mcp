@@ -340,20 +340,23 @@ def _diagnosis(
 
 
 class TestVerdictAndEvidence:
-    def test_single_spectrum_evidence_verdict_is_the_claim_with_its_step(self):
+    def test_single_record_verdict_is_the_claim_with_its_step(self):
         faults = _bearing_faults()
         advisory = build_advisory(_diagnosis(bearing_faults=faults, anomaly=_anomaly()))
 
-        assert faults["claim"]["level"] == "single_spectrum_evidence"
+        assert faults["claim"]["conditions"] == ["single_record"]
         assert advisory["verdict"]["statement"] == (
             f"{faults['overall_assessment']} Bearing 6205: confirm the "
             "single-spectrum indication by comparison with a comparable earlier "
             "measurement or an independently established reference of the same "
             "point, or with other independent evidence. " + FIRST_MEASUREMENT
         )
-        assert "consistent with an outer-race defect" in faults["overall_assessment"]
-        assert advisory["verdict"]["fault_canonical"] == "outer_race"
-        assert advisory["verdict"]["fault_acronym"] == "BPFO"
+        assert (
+            "consistent with an outer-race defect, but also with another periodic "
+            "source" in faults["overall_assessment"]
+        )
+        assert advisory["verdict"]["fault_canonical"] is None
+        assert advisory["verdict"]["fault_acronym"] == ""
 
     def test_several_types_verdict_names_every_candidate_alike(self):
         faults = _bearing_faults(supported=("BPFO", "BPFI"))
@@ -430,7 +433,7 @@ class TestVerdictAndEvidence:
         rows = {r["fault_type"]: r for r in advisory["bearing_match"]["rows"]}
 
         assert rows["BPFO"]["state"] == "supported"
-        assert rows["BPFO"]["badge"] == "above the floor, corroborated"
+        assert rows["BPFO"]["badge"] == "above the floor, further lines counted"
         assert rows["BPFO"]["emphasised"] is True
         assert rows["BPFI"]["badge"] == "above the floor, not counted"
         assert rows["BSF"]["badge"] == "not above the floor"
@@ -604,7 +607,7 @@ class TestIndicatorDisagreement:
             assert entry["governing_indicator"]
             assert entry["governing_indicator"].lower() != "iso"
 
-    def test_single_spectrum_evidence_in_an_acceptable_zone_asks_for_confirmation(
+    def test_a_single_record_claim_in_an_acceptable_zone_asks_for_a_comparison(
         self,
     ):
         """KTD20: the envelope evidence warrants confirmation despite the
@@ -618,11 +621,18 @@ class TestIndicatorDisagreement:
 
         assert entry["statement"] == (
             "Indicators differ. Zone A describes overall vibration energy as "
-            "acceptable, while the envelope evidence of this single spectrum is "
-            "consistent with an outer-race defect. Both can hold: a localised "
-            "defect can stand out in the envelope spectrum while adding little "
-            "broadband energy. The envelope evidence warrants confirmation despite "
-            "the acceptable zone; it is not a confirmed fault."
+            "acceptable, while the envelope spectrum of this single record shows the "
+            "outer-race line (BPFO) above the local noise floor, with further lines "
+            "the check counts. Both can hold: a localised defect can stand out in the "
+            "envelope spectrum while adding little broadband energy, and so can "
+            "another periodic source at this frequency, such as an electrical supply "
+            "line, another machine component, a shaft harmonic if the declared speed "
+            "is not the actual one, residue of the band-pass filter on a record with "
+            "little broadband noise, or the difference frequency of two strong tones "
+            "inside the analysed band. The line warrants a comparison with a "
+            "comparable earlier measurement or an independently established "
+            "reference, or other independent evidence, despite the acceptable zone; "
+            "it is not a confirmed fault."
         )
         actions = [r["action"] for r in advisory["recommendations"]]
         assert not any("actionable" in a.lower() for a in actions)
@@ -637,7 +647,7 @@ class TestIndicatorDisagreement:
         ],
         ids=["several_types", "inconclusive", "generated_without_noise"],
     )
-    def test_only_single_spectrum_evidence_drives_a_bearing_disagreement(self, faults):
+    def test_only_a_single_record_claim_drives_a_bearing_disagreement(self, faults):
         advisory = build_advisory(
             _diagnosis(iso=_iso_assessed(zone="B"), bearing_faults=faults)
         )
@@ -1036,7 +1046,7 @@ class TestRecommendations:
             assert rec["motivation"], f"{rec['action']} has no motivation"
             assert rec["evidence"], f"{rec['action']} names no evidence"
 
-    def test_single_spectrum_evidence_adds_a_confirmation_step(self):
+    def test_a_single_record_claim_adds_a_confirmation_step(self):
         faults = _bearing_faults()
         advisory = build_advisory(
             _diagnosis(iso=_iso_assessed(zone="D"), bearing_faults=faults)
@@ -1054,10 +1064,8 @@ class TestRecommendations:
         ]
         step = advisory["recommendations"][1]
         assert step["description"] == (
-            "Single-spectrum envelope evidence is not a confirmed fault; a comparison "
-            "shows whether the line is new or has changed at the same point, which "
-            "can support or weaken the indication but does not on its own confirm or "
-            "exclude a fault."
+            "The envelope evidence does not single out one fault type; this step "
+            "addresses the readings it cannot exclude."
         )
         assert step["motivation"] == faults["overall_assessment"]
         assert step["evidence"] == [advisory["bearing_match"]["statement"]]
@@ -1072,7 +1080,7 @@ class TestRecommendations:
             _bearing_faults(eligibility="known_inapplicable"),
         ],
         ids=[
-            "single_spectrum_evidence",
+            "single_record",
             "several_types",
             "inconclusive",
             "no_indication",
@@ -1432,6 +1440,15 @@ def mfpt_scenario(request) -> dict:
 
 
 @pytest.fixture(scope="module")
+def single_record_scenario() -> dict:
+    """A single-record claim: the outer-race record of the dict-order test with
+    the declared 6205 frequencies."""
+    return _declared_scenario(
+        _order_signal("outer"), FS, dict(FREQUENCIES_6205), RPM_6205
+    )
+
+
+@pytest.fixture(scope="module")
 def golden_scenario() -> dict:
     """AE11: golden_bearing, a true BPFO modulation, 1 s at 10 kHz."""
     return _scenario(golden_signals()["golden_bearing"], GOLDEN_FS, GOLDEN_RPM)
@@ -1538,7 +1555,11 @@ class TestScenarioStatements:
         assert results[0] == results[1]
         verdict, canonical, emphasised, _ = results[0]
         if kind == "outer":
-            assert (canonical, emphasised) == ("outer_race", ["BPFO"])
+            assert (canonical, emphasised) == (None, ["BPFO"])
+            assert verdict.startswith(
+                "The envelope evidence of this single spectrum is consistent with an "
+                "outer-race defect, but also with another periodic source"
+            )
         else:
             assert canonical is None and sorted(emphasised) == ["BPFI", "BPFO"]
 
@@ -1594,9 +1615,13 @@ class TestScenarioStatements:
         combined_baseline,
         mfpt_scenario,
         golden_scenario,
+        single_record_scenario,
     ):
-        """AE13 over AE1, AE4, AE5 and AE11 (zone A, B and D), with the
-        figure's caption and the badges."""
+        """AE13 over AE1, AE4, AE5 and AE11 (zone A, B and D) and a
+        single-record claim (zone A, with its disagreement entry, and zone D),
+        with the figure's caption and the badges."""
+        claim = single_record_scenario["diagnosis"]["bearing_faults"]["claim"]
+        assert (claim["level"], claim["conditions"]) == ("qualified", ["single_record"])
         cases = [
             (noise_scenarios[0], "B", None),
             (combined_scenario, "A", combined_baseline),
@@ -1604,6 +1629,8 @@ class TestScenarioStatements:
             (mfpt_scenario, "A", None),
             (golden_scenario, "B", None),
             (golden_scenario, "D", None),
+            (single_record_scenario, "A", None),
+            (single_record_scenario, "D", None),
         ]
         offending, bearing_offending = [], []
         for scenario, zone, baseline in cases:

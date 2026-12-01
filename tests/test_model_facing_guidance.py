@@ -217,6 +217,14 @@ def _list_words(match: str) -> set[str]:
     return set(re.findall(_WORD, match)) - {"or", "and"}
 
 
+def _list_items(match: str) -> set[str]:
+    """The one-word items of a list. A clause inside the parentheses (the
+    check description's "the last not produced from claim policy 3") is
+    prose about an item, not another level."""
+    items = (i.strip() for i in re.split(r",|\bor\b|\band\b", match))
+    return {i for i in items if re.fullmatch(_WORD, i)}
+
+
 def outcome_violations(surface: str, text: str) -> list[str]:
     """Outcome names: all four or none, and every list of them exact."""
     t = flat(text)
@@ -272,7 +280,7 @@ def claim_level_violations(surface: str, text: str) -> list[str]:
     positional: list[str] = []
     positional += _LEVEL_IS_RE.findall(text)
     for inner in _LEVEL_LIST_RE.findall(text):
-        positional += sorted(_list_words(inner))
+        positional += sorted(_list_items(inner))
     positional += _RELAY_BULLET_RE.findall(text)
     positional += _level_table_cells(text)
     coded = [t for t in _CODE_TOKEN_RE.findall(text) if t in LEVELS]
@@ -495,8 +503,8 @@ RELATIVE_EVIDENCE = (
 #: (phrase, surfaces that must carry it).
 REQUIRED_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "Single out a bearing fault type only at claim.level "
-        "'single_spectrum_evidence'; quote overall_assessment.",
+        "Never single out a bearing fault type from one record, at any "
+        "claim.level; quote overall_assessment.",
         (INSTRUCTIONS,),
     ),
     (
@@ -629,7 +637,7 @@ SERVER_ECHOES: tuple[tuple[str, Callable[[], str]], ...] = (
         NOT_HEALTHY,
         lambda: DiagnosisResult.model_fields["evidence_strength"].description,
     ),
-    (ASKS_CONFIRMATION, lambda: BearingClaim.model_fields["level"].description),
+    (ASKS_CONFIRMATION, lambda: surfaces()[INSTRUCTIONS]),
     (NOT_CONFIRMED, lambda: BearingClaim.model_fields["level"].description),
     (assessment._RELATIVE_EVIDENCE, lambda: RELATIVE_EVIDENCE),
 )
@@ -644,7 +652,7 @@ SERVER_ECHOES: tuple[tuple[str, Callable[[], str]], ...] = (
 #: scope passage, and the bullets on declared units, on the ledger record of
 #: load_signal and on text read from files and the ledger.
 CRITICAL_PASSAGES = (
-    "3) Single out",
+    "3) Never single out",
     "4) Neither check_bearing_faults",
     "6) NEVER pass",
     "7) Do not attribute a fault",
@@ -1135,10 +1143,16 @@ MUTATIONS = (
         raw=True,
     ),
     Mutation(
+        "add: an off-list item to the check description's claim.level list",
+        CHECK,
+        claim_level_violations,
+        _swap("(withheld, qualified or", "(withheld, qualified, possible or"),
+    ),
+    Mutation(
         "add: the reserved level supported_claim in the agent",
         AGENT,
         claim_level_violations,
-        _swap("at `single_spectrum_evidence`", "at `supported_claim`"),
+        _swap("whatever the level,", "whatever the level, even at `supported_claim`,"),
         raw=True,
     ),
     Mutation(
@@ -1182,10 +1196,12 @@ MUTATIONS = (
         _swap("not a confirmed fault", "a confirmed fault"),
     ),
     Mutation(
-        "negate: the skill table's 'not a confirmed fault'",
+        "add: a confirmed fault in the skill table",
         SKILL,
         confirm_violations,
-        _swap("it is not a confirmed fault", "it is a confirmed fault"),
+        _swap(
+            "it asks for confirmation, never a replacement", "it is a confirmed fault"
+        ),
     ),
     *(
         Mutation(
@@ -1477,7 +1493,7 @@ MUTATIONS = (
         "relocate: rule 3 past the window",
         INSTRUCTIONS_FULL,
         window_violations,
-        _move_past_window("3) Single out"),
+        _move_past_window("3) Never single out"),
         raw=True,
     ),
     Mutation(

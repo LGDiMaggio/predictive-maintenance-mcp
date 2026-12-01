@@ -236,7 +236,7 @@ _NAMES = {
 }
 
 
-#: Closes every outcome that names a type.
+#: Closes the reason of every outcome that lists a supported line.
 _ONE_SPECTRUM = (
     "Lines of one spectrum are not independent evidence and do not confirm a fault."
 )
@@ -1104,11 +1104,8 @@ def _outcome_text(
             f"above the local noise floor, and {_further_count(hypotheses[n], checks[n])}"
             f"{'' if _combined_only(checks[n]) else ' above the floor'} in the same spectrum."
         )
+        reasons.append(_capital(found))
         if names:
-            reasons.append(
-                f"The envelope evidence of this single spectrum is consistent with "
-                f"{names.defect}: {found}"
-            )
             example = (
                 "generate_diagnostic_report with baseline_signal_id, or the "
                 "measurement point's history through get_asset_history"
@@ -1121,14 +1118,11 @@ def _outcome_text(
                 f"{_FIRST_MEASUREMENT}"
             )
         else:
-            reasons.append(_capital(found))
             steps.append(
                 f"Confirm with {compare}, an independently established reference or "
                 f"other independent evidence before acting on the "
                 f"{hypotheses[n].label} line. {_FIRST_MEASUREMENT}"
             )
-        if len(hypotheses) > 1:
-            reasons.append("No other tested type is supported in this spectrum.")
         reasons.append(_ONE_SPECTRUM)
     elif outcome == "several_types":
         listed = [

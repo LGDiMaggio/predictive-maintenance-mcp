@@ -282,18 +282,18 @@ class TestBearingEvidenceOverTheWire:
         assert bpfo["line_test"]["reference_bins"] >= 16
         assert any(c["counted"] for c in bpfo["corroboration"])
         # A 10 s record tests the cage line and holds no inner-race defect,
-        # so nothing qualifies the indication; the companion declares no
-        # generator, so the acquisition is unknown.
+        # so only the one record qualifies the indication; the companion
+        # declares no generator, so the acquisition is unknown.
         assert summary["claim"] == {
-            "level": "single_spectrum_evidence",
-            "conditions": [],
+            "level": "qualified",
+            "conditions": ["single_record"],
             "limitations": [],
             "acquisition_eligibility": "unknown",
             "basis": "significance_tested",
-            "policy_version": 1,
+            "policy_version": 3,
         }
-        assert summary["most_likely_fault"] == "BPFO"
-        assert summary["most_likely_fault_canonical"] == "outer_race"
+        assert summary["most_likely_fault"] is None
+        assert summary["most_likely_fault_canonical"] is None
 
     @pytest.mark.asyncio
     async def test_check_bearing_faults_returns_every_evidence_field(
@@ -476,14 +476,13 @@ class TestBearingClaimAcquisitionEligibility:
 
     def test_check_description_ties_the_named_type_to_the_claim(self, tools):
         """The model-facing description no longer promises a most likely
-        fault for every check: the type is named only at
-        single_spectrum_evidence."""
+        fault for every check: no check sets it from claim policy 3."""
         doc = " ".join((tools["check_bearing_faults"].__doc__ or "").split())
 
         assert "most likely fault (+ canonical form)" not in doc
         assert (
-            "most_likely_fault and its canonical form, set only when the claim is "
-            "single_spectrum_evidence"
+            "most_likely_fault and its canonical form, which no check sets from "
+            "claim policy 3 (4 under controlled_union_v1)"
         ) in doc
 
     @pytest.mark.asyncio

@@ -23,6 +23,10 @@
     {
       "version": "1.5.1",
       "digest": "0b7519193e724b4d54ec4a24b009c880e7ffed1503edc2e8c367084cb7c9e9cb"
+    },
+    {
+      "version": "1.5.2",
+      "digest": "d4d0426eccc202ecea3c1c95fa6bd0674286722be01c1d5d31cf9bcaf446a5dc"
     }
   ]
 }
