@@ -39,7 +39,12 @@ from ..signal_validation import (
     validate_rpm,
     validate_signal_and_fs,
 )
-from ..diagnostics.bearing_analyzer import check_all_bearing_faults
+from ..diagnostics.bearing_analyzer import (
+    check_all_bearing_faults,
+    check_bearing_faults_from_geometry,
+    designation_with_geometry_message,
+    incomplete_geometry_message,
+)
 from ..diagnostics.bearing_catalog import lookup_bearing
 from ..diagnostics.bearing_claims import (
     UNKNOWN,
@@ -99,8 +104,12 @@ def _not_in_catalog_check(bearing_id: str, rpm: float, signal_id: str) -> dict:
         remedy=(
             f"The bearing check of this diagnosis runs only for a designation "
             f"in the bearing catalog. search_bearing_catalog(bearing_id="
-            f"{bearing_id!r}) lists the designations the catalog holds, in "
-            f"case the bearing is there under another one. Otherwise check "
+            f"{bearing_id!r}) lists the designations the catalog holds, "
+            "in case the same bearing is listed there under an alias of this "
+            "designation; never pass a different bearing's designation. Otherwise pass "
+            "the geometry from the bearing manufacturer's data, never estimated, to "
+            "diagnose_vibration (num_balls=..., ball_diameter_mm=..., "
+            "pitch_diameter_mm=..., contact_angle_deg=...), or check "
             f"the bearing with {call}, num_balls=..., ball_diameter_mm=..., "
             f"pitch_diameter_mm=..., contact_angle_deg=...), taking the "
             f"geometry from the bearing manufacturer's data and never "
@@ -111,12 +120,14 @@ def _not_in_catalog_check(bearing_id: str, rpm: float, signal_id: str) -> dict:
     )
 
 
-def _empty_envelope_band_check(bearing_id: str, fs: float) -> dict:
+def _empty_envelope_band_check(bearing_id: Optional[str], fs: float) -> dict:
     """The check cannot run: its default envelope band is empty at *fs*.
 
     The band is 500 Hz up to just below Nyquist (``resolve_envelope_band``),
     so it is empty at fs <= 1002 Hz and reaches 500-5000 Hz only above
     10 kHz (10002 Hz): the numbers the remedy names, pinned by the tests.
+    A ``bearing_id`` of None is the explicit-geometry route, whose reason
+    names the geometry given instead of a designation.
     """
     return _bearing_check(
         "not_computed",
@@ -125,7 +136,11 @@ def _empty_envelope_band_check(bearing_id: str, fs: float) -> dict:
             f"At fs={fs:g} Hz the envelope band of the bearing check, from "
             f"500 Hz to just below the Nyquist frequency ({fs / 2:g} Hz), "
             f"is empty, so no envelope spectrum could be computed for "
-            f"bearing {bearing_id!r}."
+            + (
+                "the bearing geometry given."
+                if bearing_id is None
+                else f"bearing {bearing_id!r}."
+            )
         ),
         remedy=(
             "Re-acquire the signal at a higher sampling rate, then re-run the "
@@ -320,6 +335,10 @@ def diagnose_vibration(
     anomaly_model_name: str = "bearing_health_model",
     unchecked_bearing: Optional[dict] = None,
     acquisition_eligibility: str = UNKNOWN,
+    num_balls: Optional[int] = None,
+    ball_diameter_mm: Optional[float] = None,
+    pitch_diameter_mm: Optional[float] = None,
+    contact_angle_deg: float = 0.0,
 ) -> dict:
     """Integrated vibration diagnosis pipeline.
 
@@ -353,8 +372,8 @@ def diagnose_vibration(
     too, never turned into a skipped bearing block: a fault frequency that
     rounds to zero at a fraction of 1 rpm, or a signal too short for the
     envelope filter (fewer than 28 samples). ``bearing_check`` is
-    ``"not_requested"`` only without a ``bearing_id`` and without an
-    ``unchecked_bearing``.
+    ``"not_requested"`` only without a ``bearing_id``, without a geometry and
+    without an ``unchecked_bearing``.
 
     Args:
         signal: 1D vibration signal.
@@ -379,6 +398,17 @@ def diagnose_vibration(
             companion metadata declares a generated signal without noise
             (the bearing claim is then withheld), else "unknown"; passed to
             the bearing check.
+        num_balls: Number of rolling elements, for the explicit-geometry route.
+            Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the
+            bearing manufacturer's data for this machine and never estimated.
+            The geometry route and bearing_id are alternatives: passing both is
+            refused.
+        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry
+            route).
+        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry
+            route).
+        contact_angle_deg: Contact angle in degrees (explicit-geometry route;
+            default 0.0).
 
     Returns:
         Dict compatible with DiagnosisResult — ``iso_severity`` is either an
@@ -437,7 +467,42 @@ def diagnose_vibration(
     # 4. Bearing faults. A requested check runs, or bearing_check says why it
     # could not: bearing_faults=None alone reads as "no check requested".
     bearing_faults = None
-    if not bearing_id:
+    if any(p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)):
+        if num_balls is None or ball_diameter_mm is None or pitch_diameter_mm is None:
+            raise ValueError(
+                incomplete_geometry_message(
+                    num_balls, ball_diameter_mm, pitch_diameter_mm
+                )
+            )
+        if bearing_id:
+            raise ValueError(
+                designation_with_geometry_message(
+                    bearing_id,
+                    num_balls,
+                    ball_diameter_mm,
+                    pitch_diameter_mm,
+                    contact_angle_deg,
+                )
+            )
+        try:
+            resolve_envelope_band(fs)
+        except ValueError:
+            bearing_check = _empty_envelope_band_check(None, fs)
+        else:
+            _refuse_signal_too_short_for_the_bearing_check(signal, fs)
+            bearing_faults = check_bearing_faults_from_geometry(
+                signal=signal,
+                fs=fs,
+                rpm=rpm,
+                num_balls=num_balls,
+                ball_diameter_mm=ball_diameter_mm,
+                pitch_diameter_mm=pitch_diameter_mm,
+                contact_angle_deg=contact_angle_deg,
+                signal_id=signal_id,
+                acquisition_eligibility=acquisition_eligibility,
+            )
+            bearing_check = _bearing_check("assessed")
+    elif not bearing_id:
         bearing_check = unchecked_bearing or _bearing_check("not_requested")
     elif (
         unrunnable := _unrunnable_bearing_check(bearing_id, fs, rpm, signal_id)

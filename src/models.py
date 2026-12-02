@@ -906,6 +906,14 @@ class BearingFaultCheckResult(BaseModel):
     )
 
 
+class BearingGeometry(BaseModel):
+    num_balls: int
+    ball_diameter_mm: float
+    pitch_diameter_mm: float
+    contact_angle_deg: float
+    provenance: Literal["catalog", "explicit_geometry"]
+
+
 class BearingFaultsSummary(BaseModel):
     """Summary of all expected-frequency checks for one bearing/machine."""
 
@@ -958,6 +966,17 @@ class BearingFaultsSummary(BaseModel):
             "Provenance of the expected frequencies: the catalog entry's "
             "source citation (bearing_id route), or a note for "
             "user-provided geometry/frequencies"
+        ),
+    )
+    bearing_geometry: Optional[BearingGeometry] = Field(
+        None,
+        description=(
+            "The bearing geometry the expected frequencies were computed from, and its "
+            "provenance: num_balls, ball_diameter_mm, pitch_diameter_mm, "
+            "contact_angle_deg and provenance, 'catalog' (the catalog entry's "
+            "geometry; its citation is in source) or 'explicit_geometry' (the geometry "
+            "given). None for the explicit-frequencies route. The server checked "
+            "neither against the machine."
         ),
     )
     outcome: Optional[BearingCheckOutcomeName] = Field(
@@ -1177,6 +1196,7 @@ DiagnosisParameterSource = Literal[
     "default",
     "not_supported_fault_orders",
     "none",
+    "explicit_geometry",
 ]
 
 
@@ -1190,9 +1210,8 @@ class BearingCheckOutcome(BaseModel):
 
     status: Literal["assessed", "not_requested", "not_computed"] = Field(
         description=(
-            "'assessed' (the check ran: see bearing_faults), 'not_requested' "
-            "(no bearing information from any source: no bearing_id and no "
-            "fault_orders declared on the measurement point) or "
+            "'assessed' (the check ran: see bearing_faults), 'not_requested' (no "
+            "bearing_id, no geometry and no fault_orders anywhere) or "
             "'not_computed' (a bearing check was requested, by a bearing_id "
             "or by fault_orders declared on the measurement point, but could "
             "not run: see reason_code, reason and remedy). Only 'assessed' "
@@ -1306,7 +1325,8 @@ class DiagnosisResult(BaseModel):
             "nominal_rpm, bearing_id, machine_group, support_type) > "
             "'default' (the historical machine_group=2 / "
             "support_type='rigid'; rpm has no default and is refused "
-            "instead). bearing_id only: 'none' (no bearing from any source, "
+            "instead). bearing_id only: 'explicit_geometry' (the geometry given), "
+            "'none' (no bearing from any source, "
             "bearing block skipped) or 'not_supported_fault_orders' (the "
             "point declares fault_orders without a bearing_id: the bearing "
             "block was not computed because frequency sets are not "

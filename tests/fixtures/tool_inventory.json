@@ -948,6 +948,18 @@
       "is_async": true,
       "parameters": {
         "properties": {
+          "ball_diameter_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ball Diameter Mm"
+          },
           "bearing_id": {
             "anyOf": [
               {
@@ -959,6 +971,11 @@
             ],
             "default": null,
             "title": "Bearing Id"
+          },
+          "contact_angle_deg": {
+            "default": 0.0,
+            "title": "Contact Angle Deg",
+            "type": "number"
           },
           "machine_group": {
             "anyOf": [
@@ -975,6 +992,30 @@
             ],
             "default": null,
             "title": "Machine Group"
+          },
+          "num_balls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Num Balls"
+          },
+          "pitch_diameter_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pitch Diameter Mm"
           },
           "rpm": {
             "anyOf": [
