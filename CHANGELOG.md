@@ -400,6 +400,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- **Breaking: the container image starts over stdio.** The image built from
+  the `Dockerfile` sets `MCP_TRANSPORT=stdio`, the transport `server.json`
+  declares: a container started without settings opens no network port. Its
+  `MCP_HOST` and `MCP_PORT` settings take effect only once a network
+  transport is chosen. To run it over SSE as before, set
+  `MCP_TRANSPORT=sse` and `MCP_HOST=0.0.0.0` and publish the port on
+  `127.0.0.1`, for example with `-p 127.0.0.1:8000:8000`; publishing it on
+  every interface makes an unauthenticated server reachable from other
+  machines. `docker-compose.yml` sets both and now publishes port 8000 on
+  `127.0.0.1` only: to reach the server from another machine, put the
+  reverse proxy of the deployment guide in front of it. The health check
+  probes the port only when `MCP_TRANSPORT` selects SSE or streamable HTTP.
+  The server still authenticates no client. This is a behavior change of a
+  documented default: the release that includes it bumps MINOR, per the
+  project's pre-1.0 rule.
 - **A line that supports no fault type is now described by the search window
   it lies in and its offset.** `check_bearing_faults`, the bearing block of
   `diagnose_vibration` and the line-test statement of the diagnostic report
@@ -517,7 +532,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `assess_asset_change(reprocess=True)` and the companion lookup of
   `generate_envelope_report` no longer read files, including files under the
   data directory. Deployments that reach the server over a network, the Docker
-  default among them, must set `PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1` to keep
+  Compose recipe among them, must set `PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1` to keep
   loading signals. The setting is not authentication: use it only where the
   operator controls who can reach the server. With it, network clients reach
   only the data directory: absolute paths outside it, paths that leave it and
