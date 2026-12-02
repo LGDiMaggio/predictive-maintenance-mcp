@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/first_verified_value/`: a launcher that starts the server over stdio, runs it on a seeded synthetic
   signal, writes one evidence record (`evidence.json`, valid against the shipped schema) and a summary rendered
   from it, and re-checks a record against a pinned known answer with `--verify`. Synthetic data only: it is not
-  a field validation and states no fault type.
+  a field validation and states no fault type. A run interrupted with Ctrl+C still writes the record and the
+  summary of the calls already made; that record does not verify.
 - **`estimate_rul` reports how far an estimate extrapolates and, for stored
   recordings, which value came from which recording.** With status
   `estimated`, the new `extrapolation_ratio` is the RUL divided by the

@@ -458,11 +458,15 @@ def run(out: Path) -> int:
 
     record = _new_record()
     started = time.perf_counter()
+    interrupt: BaseException | None = None
     try:
         anyio.run(_drive, record, project)
     except Exception as exc:  # the failure goes into the record and the summary
         record["run"]["failure"] = _failure_text(exc, len(record["calls"]))
         print(f"Run failed: {record['run']['failure']}", file=sys.stderr)
+    except BaseException as exc:
+        record["run"]["failure"] = _failure_text(exc, len(record["calls"]))
+        interrupt = exc
     else:
         record["run"]["completed"] = True
     record["run"]["elapsed_s"] = round(time.perf_counter() - started, 3)
@@ -474,6 +478,8 @@ def run(out: Path) -> int:
     summary = out / SUMMARY_FILE
     summary.write_text(render_summary(written), encoding="utf-8", newline="\n")
     print(f"Evidence: {evidence}\nSummary:  {summary}")
+    if interrupt is not None:
+        raise interrupt
     return _report(verify(evidence))
 
 
