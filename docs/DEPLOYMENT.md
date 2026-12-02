@@ -230,7 +230,7 @@ Then configure IIS, Caddy, or nginx as the reverse proxy (see Option A above).
    cd predictive-maintenance-mcp
    ```
 
-2. **Edit the Caddyfile** — replace `mcp.example.com` with your domain:
+2. **Edit the Caddyfile**: replace `mcp.example.com` with your domain, and add authentication as [Authentication](#authentication) describes, keeping `mcp-server:8000` as the upstream. The Caddyfile as shown forwards every request:
 
    ```
    mcp.yourdomain.com {
@@ -238,7 +238,7 @@ Then configure IIS, Caddy, or nginx as the reverse proxy (see Option A above).
    }
    ```
 
-3. **Uncomment the Caddy service** in `docker-compose.yml` and remove the `ports: - "8000:8000"` from `mcp-server`.
+3. **Uncomment the Caddy service** in `docker-compose.yml` and remove the `ports` entry `"127.0.0.1:8000:8000"` from `mcp-server`. Caddy reaches the server over the compose network, not through that port.
 
 4. **Start the stack**:
 
@@ -253,6 +253,28 @@ Then configure IIS, Caddy, or nginx as the reverse proxy (see Option A above).
    ```
 
 The image contains the server, the project's license and the bearing catalog. It does not contain the signals, trained models or reports of the working copy it is built from, or any machine manuals. `docker-compose.yml` mounts the repository's `data/`, `models/`, `reports/` and `resources/` folders into the container; with `docker run`, mount your own folders at `/app/data/signals`, `/app/models`, `/app/reports` and `/app/resources/machine_manuals`.
+
+The image starts the server over stdio, the transport that `server.json` declares, and opens no port. `docker-compose.yml` runs it over SSE through `MCP_TRANSPORT=sse` and `MCP_HOST=0.0.0.0` and publishes port 8000 on `127.0.0.1`, not on other interfaces. With `docker run`, choose the transport the same way, and mount the folders the server reads and writes:
+
+```bash
+# stdio: an MCP client on this machine starts the container and talks to it over standard input
+docker run -i --rm \
+  -v "$PWD/data/signals:/app/data/signals:ro" \
+  -v "$PWD/models:/app/models" -v "$PWD/reports:/app/reports" \
+  -e PMM_LEDGER_DIR=/app/ledger -v pmm-ledger:/app/ledger \
+  predictive-maintenance-mcp
+
+# SSE, port published on this machine's loopback interface only
+docker run -d -e MCP_TRANSPORT=sse -e MCP_HOST=0.0.0.0 -p 127.0.0.1:8000:8000 \
+  -v "$PWD/data/signals:/app/data/signals:ro" \
+  -v "$PWD/models:/app/models" -v "$PWD/reports:/app/reports" \
+  -e PMM_LEDGER_DIR=/app/ledger -v pmm-ledger:/app/ledger \
+  predictive-maintenance-mcp
+```
+
+When an MCP client starts the container, write absolute paths in place of `$PWD`: the client does not run a shell. Keep the asset health ledger on a volume, as above and in the compose recipe: in a container removed with `--rm`, its history is lost when the container stops. Over SSE the server reads signal files only when the operator sets `PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1` (see [Signal Files over a Network Connection](#signal-files-over-a-network-connection)). Select the transport and the port with `MCP_TRANSPORT` and `MCP_PORT` rather than with `--transport` and `--port`: the image's health check reads them to decide whether to probe, and which port.
+
+The server does not authenticate its clients: anyone who can reach the port can call its tools. That includes a web page open in a browser on this machine, because the server checks the `Host` and `Origin` headers only when it binds a loopback address itself, and in the setups above it binds every interface inside the container. Over stdio the server treats every call as coming from this machine: a bridge or gateway that serves the container's standard input to other machines gives each of its callers every mounted file and the signal import tools. Before you make the server reachable from other machines, add authentication at the reverse proxy as [Authentication](#authentication) describes. Publishing the port on every interface makes the server reachable from other machines with no authentication.
 
 The project's image workflow (`.github/workflows/docker-image.yml`) builds the image with `--build-arg TORCH_VARIANT=cpu`. That build installs the dependencies listed in `docker/requirements-cpu.txt`: the versions pinned in `uv.lock`, each verified against a recorded hash, with PyTorch replaced by its CPU-only build of the same version and without any NVIDIA, CUDA or Triton component. `docker compose` and a plain `docker build` use the default variant, which resolves the dependencies when the image is built; on Linux x86_64 that resolution can include NVIDIA, CUDA and Triton components. To build the CPU-only image yourself, run `docker build --build-arg TORCH_VARIANT=cpu -t predictive-maintenance-mcp .`.
 
@@ -542,7 +564,7 @@ Replace `YOUR_TENANT_ID` and `YOUR_CLIENT_ID` with your actual Azure AD values.
 - **Always use HTTPS** in production — never expose HTTP MCP endpoints directly to the internet
 - Use a **reverse proxy** (Caddy, nginx, IIS, Azure Front Door) for TLS termination
 - Add **authentication** (API key or OAuth) for any server exposed outside your private network
-- The server binds to `127.0.0.1` by default — use `--host 0.0.0.0` only behind a reverse proxy or firewall
+- The server binds to `127.0.0.1` by default; use `--host 0.0.0.0` only behind a reverse proxy or firewall. The container image starts over stdio, and the compose recipe publishes its port on `127.0.0.1` only
 - Signal files are closed to network clients unless the operator opts in: see [Signal Files over a Network Connection](#signal-files-over-a-network-connection). That setting is not authentication
 - In corporate environments, coordinate with your IT security team for network policies and firewall rules
 - Rotate API keys periodically; use OAuth 2.0 for production multi-user environments
@@ -551,7 +573,7 @@ Replace `YOUR_TENANT_ID` and `YOUR_CLIENT_ID` with your actual Azure AD values.
 
 ## Signal Files over a Network Connection
 
-**Breaking default.** Network clients cannot read signal files unless the operator opts in. Over SSE or streamable HTTP, unless a call comes directly from the server's own machine through a loopback bind, `load_signal`, `list_signals` with `scope="disk"`, `assess_asset_change` with `reprocess=True` and the companion lookup of `generate_envelope_report` read no files, including files under the data directory. Every deployment in this guide is affected, the Docker default among them, provided that a reverse proxy in front of a server bound to `127.0.0.1` sends the forwarding header described next.
+**Breaking default.** Network clients cannot read signal files unless the operator opts in. Over SSE or streamable HTTP, unless a call comes directly from the server's own machine through a loopback bind, `load_signal`, `list_signals` with `scope="disk"`, `assess_asset_change` with `reprocess=True` and the companion lookup of `generate_envelope_report` read no files, including files under the data directory. Every deployment in this guide is affected, the Docker Compose recipe among them, provided that a reverse proxy in front of a server bound to `127.0.0.1` sends the forwarding header described next.
 
 A reverse proxy in front of a server bound to `127.0.0.1` must send `X-Forwarded-For` or `Forwarded`. Without one, and with a loopback `Host`, the server cannot tell the call from a direct local one, and this restriction does not apply. A forwarding header only marks a call as proxied: it authenticates nobody.
 
