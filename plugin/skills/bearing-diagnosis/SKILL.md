@@ -217,7 +217,7 @@ re-run the check with another `tolerance_pct` or frequency set to get a
 different outcome: a repeated check is a new test. Change a declared value
 (speed, bearing data) only when the user corrects it.
 
-**Unknown bearing type**: Ask for the designation (e.g. "6205") and call
+**Unknown bearing type**: Ask for the designation documented for this machine (nameplate, drawing or maintenance record) and call
 `search_bearing_catalog(bearing_id="<bearing designation>")`. If it is not in the catalog, the
 result says so with a suggestion — ask the user for geometry; never invent it.
 

@@ -153,6 +153,16 @@ class TestDiagnoseVibration:
             check["remedy"]
         )
         assert "frequencies={'BPFO'" in check["remedy"]
+        # The catalog is searched for the same bearing under an alias only,
+        # and the explicit-geometry route of diagnose_vibration is named.
+        alias = (
+            "in case the same bearing is listed there under an alias of this "
+            "designation; never pass a different bearing's designation."
+        )
+        assert alias in check["remedy"]
+        assert "diagnose_vibration (num_balls=..." in check["remedy"]
+        before = "in case the bearing is there under another one. Otherwise check "
+        assert before not in check["remedy"]
         assert (
             f"Bearing analysis: not computed. {check['reason']}"
             in result["overall_diagnosis"]

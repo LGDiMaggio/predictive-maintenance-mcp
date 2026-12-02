@@ -470,8 +470,7 @@ async def generate_envelope_report(
             the signal's declared speed is malformed.
 
     Example:
-        >>> # Bearing frequencies computed for YOUR bearing/rpm (here: 6205
-        >>> # per CWRU geometry at 1797 RPM)
+        >>> # Bearing frequencies computed for YOUR bearing and rpm (example values at 1797 RPM)
         >>> result = generate_envelope_report(
         ...     "real_train_OuterRaceFault_1",
         ...     bearing_freqs={"BPFO": 107.36, "BPFI": 162.19, "BSF": 70.58, "FTF": 11.93},

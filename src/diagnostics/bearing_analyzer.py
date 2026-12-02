@@ -32,6 +32,7 @@ from .bearing_evidence import (
     Hypothesis,
     evaluate_hypotheses,
 )
+from ..document_reader import calculate_bearing_frequencies
 from ..signal_processing.spectral import (
     envelope_spectrum_arrays,
     resolve_envelope_band,
@@ -62,6 +63,39 @@ FAULT_TYPE_CANONICAL: dict[str, str] = {
     "BSF": "ball",
     "FTF": "cage",
 }
+
+_GEOMETRY_PARAMETERS = ("num_balls", "ball_diameter_mm", "pitch_diameter_mm")
+
+_DIAMETER_TOLERANCE_MM = 0.01
+_ANGLE_TOLERANCE_DEG = 0.1
+#: Absorbs binary rounding of decimal inputs at the bound (for example,
+#: 7.94 - 7.93 evaluates to 0.010000000000000675), so a difference of exactly
+#: one tolerance agrees. It is far below any stated digit and does not widen
+#: the tolerance.
+_ROUNDING_EPSILON = 1e-9
+
+_GEOMETRY_PHRASE = (
+    "{n} rolling elements, ball diameter {bd:.2f} mm, pitch diameter {pd:.2f} mm and "
+    "contact angle {ca:.1f} degrees"
+)
+_DESIGNATION_IN_CATALOG_WITH_GEOMETRY = (
+    "Both a bearing designation and a bearing geometry were given, so the check did "
+    "not run. The catalog geometry for {designation} is {catalog_geometry}; the "
+    "geometry given is {given_geometry}. {agreement} The server verified neither "
+    "against the machine. Pass only the source documented for this machine: bearing_id "
+    "for a designation from its nameplate or records, or num_balls, ball_diameter_mm, "
+    "pitch_diameter_mm and contact_angle_deg from the bearing manufacturer's data."
+)
+_GEOMETRIES_AGREE = "They agree."
+_GEOMETRIES_DIFFER = "They differ."
+_DESIGNATION_NOT_IN_CATALOG_WITH_GEOMETRY = (
+    "Both a bearing designation and a bearing geometry were given, so the check did "
+    "not run. {designation} is not in the bearing catalog, so the server has no "
+    "geometry for it; the geometry given is {given_geometry}. The server verified "
+    "neither against the machine. Pass only the source documented for this machine: "
+    "num_balls, ball_diameter_mm, pitch_diameter_mm and contact_angle_deg from the "
+    "bearing manufacturer's data, or bearing_id for a designation in the catalog."
+)
 
 
 def check_bearing_fault_peak(
@@ -277,7 +311,8 @@ def check_all_bearing_faults(
             the experimental "controlled_union_v1".
 
     Returns:
-        Dict compatible with BearingFaultsSummary, with its ``claim``.
+        Dict compatible with BearingFaultsSummary, with its ``claim`` and,
+        in ``bearing_geometry``, the catalog entry's geometry.
 
     Raises:
         ValueError: If rpm is not a positive finite number, if
@@ -337,6 +372,7 @@ def check_all_bearing_faults(
         # Catalog traceability: every catalog entry carries a mandatory
         # source citation — echo it so results stay auditable.
         "source": (freq_data.get("bearing_info") or {}).get("source"),
+        "bearing_geometry": _catalog_geometry(freq_data["bearing_info"]),
         **_summary_evidence(
             evidence,
             expected,
@@ -395,8 +431,8 @@ def check_frequency_set(
             the experimental "controlled_union_v1".
 
     Returns:
-        Dict compatible with BearingFaultsSummary (bearing_id/source None),
-        with its ``claim``.
+        Dict compatible with BearingFaultsSummary (bearing_id, source and
+        bearing_geometry None), with its ``claim``.
 
     Raises:
         ValueError: If a given rpm is not a positive finite number, if
@@ -454,6 +490,7 @@ def check_frequency_set(
         "bearing_frequencies": freq_echo,
         "fault_checks": checks,
         "source": None,
+        "bearing_geometry": None,
         **_summary_evidence(
             evidence,
             expected,
@@ -462,6 +499,183 @@ def check_frequency_set(
             acquisition_eligibility=acquisition_eligibility,
         ),
     }
+
+
+def check_bearing_faults_from_geometry(
+    signal: np.ndarray,
+    fs: float,
+    rpm: float,
+    num_balls: int,
+    ball_diameter_mm: float,
+    pitch_diameter_mm: float,
+    contact_angle_deg: float = 0.0,
+    signal_id: str = "",
+    tolerance_pct: float = 5.0,
+    *,
+    acquisition_eligibility: str = UNKNOWN,
+    corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
+) -> dict:
+    """Run the four fault checks for a bearing given by its geometry.
+
+    The explicit-geometry route of ``check_bearing_faults`` and of
+    ``diagnose_vibration``: BPFO, BPFI, BSF and FTF are computed from the
+    geometry and the speed with :func:`calculate_bearing_frequencies`, then
+    checked as a frequency set with :func:`check_frequency_set`, so both
+    tools give the same summary for the same geometry.
+
+    Args:
+        signal: 1D vibration signal.
+        fs: Sampling frequency (Hz).
+        rpm: Shaft speed in RPM, positive and finite.
+        num_balls: Number of rolling elements.
+        ball_diameter_mm: Ball or roller diameter in mm.
+        pitch_diameter_mm: Pitch circle diameter in mm.
+        contact_angle_deg: Contact angle in degrees.
+        signal_id: Signal identifier.
+        tolerance_pct: Frequency tolerance in percent.
+        acquisition_eligibility: "known_inapplicable" when the signal's own
+            companion metadata declares a generated signal without noise
+            (the claim is then withheld), else "unknown".
+        corroboration_rule: "any_line" (the released rule, the default) or
+            the experimental "controlled_union_v1".
+
+    Returns:
+        Dict compatible with BearingFaultsSummary (bearing_id None, source
+        "user-provided geometry"), with its ``claim`` and, in
+        ``bearing_geometry``, the geometry given.
+
+    Raises:
+        ValueError: If rpm is not a positive finite number, if a frequency
+            computed from the geometry and rpm is not a positive finite
+            number (a NaN geometry, or a fraction of 1 rpm that rounds FTF
+            to 0.0 Hz), or as :func:`check_frequency_set`.
+    """
+    freqs = calculate_bearing_frequencies(
+        num_balls=num_balls,
+        ball_diameter_mm=ball_diameter_mm,
+        pitch_diameter_mm=pitch_diameter_mm,
+        contact_angle_deg=contact_angle_deg,
+        shaft_speed_rpm=rpm,
+    )
+    computed = {k: freqs[k] for k in ("BPFO", "BPFI", "BSF", "FTF")}
+    # A NaN geometry gives NaN frequencies, and a fraction of 1 rpm rounds
+    # FTF to 0.0 Hz: the refusal names what the caller passed, not a
+    # frequencies argument it never typed.
+    validate_expected_frequencies(
+        computed, name="the frequency set computed from this geometry and rpm"
+    )
+    result = check_frequency_set(
+        signal=signal,
+        fs=fs,
+        frequencies=computed,
+        rpm=rpm,
+        signal_id=signal_id,
+        tolerance_pct=tolerance_pct,
+        acquisition_eligibility=acquisition_eligibility,
+        corroboration_rule=corroboration_rule,
+    )
+    result["source"] = "user-provided geometry"
+    result["bearing_geometry"] = {
+        "num_balls": num_balls,
+        "ball_diameter_mm": ball_diameter_mm,
+        "pitch_diameter_mm": pitch_diameter_mm,
+        "contact_angle_deg": contact_angle_deg,
+        "provenance": "explicit_geometry",
+    }
+    return result
+
+
+def _catalog_geometry(entry: dict) -> dict[str, Any]:
+    """The geometry of a catalog entry, as a bearing summary echoes it."""
+    return {
+        "num_balls": entry["num_balls"],
+        "ball_diameter_mm": entry["ball_diameter_mm"],
+        "pitch_diameter_mm": entry["pitch_diameter_mm"],
+        "contact_angle_deg": entry.get("contact_angle_deg", 0.0),
+        "provenance": "catalog",
+    }
+
+
+def _geometry_phrase(
+    num_balls: int,
+    ball_diameter_mm: float,
+    pitch_diameter_mm: float,
+    contact_angle_deg: float,
+) -> str:
+    return _GEOMETRY_PHRASE.format(
+        n=num_balls, bd=ball_diameter_mm, pd=pitch_diameter_mm, ca=contact_angle_deg
+    )
+
+
+def incomplete_geometry_message(
+    num_balls: Optional[int],
+    ball_diameter_mm: Optional[float],
+    pitch_diameter_mm: Optional[float],
+) -> str:
+    """The refusal of a bearing geometry given in part, naming what is missing.
+
+    One wording for every entry point of the explicit-geometry route
+    (``check_bearing_faults``, ``diagnose_vibration`` and the diagnosis
+    pipeline). Call it only when some but not all of the three are given.
+    """
+    missing = [
+        name
+        for name, value in zip(
+            _GEOMETRY_PARAMETERS, (num_balls, ball_diameter_mm, pitch_diameter_mm)
+        )
+        if value is None
+    ]
+    return (
+        f"Incomplete bearing geometry: missing {', '.join(missing)} — "
+        f"the explicit-geometry route needs num_balls, "
+        f"ball_diameter_mm, and pitch_diameter_mm together."
+    )
+
+
+def designation_with_geometry_message(
+    bearing_id: str,
+    num_balls: int,
+    ball_diameter_mm: float,
+    pitch_diameter_mm: float,
+    contact_angle_deg: float,
+) -> str:
+    """The refusal of a designation passed together with a complete geometry.
+
+    The check never picks one of the two, even when they agree: the server
+    cannot know which source is documented for the machine. When the catalog
+    holds the designation, the refusal names its geometry next to the one
+    given and says whether they agree (see the tolerances above); otherwise
+    it says that the catalog has no geometry for the designation.
+    """
+    given = _geometry_phrase(
+        num_balls, ball_diameter_mm, pitch_diameter_mm, contact_angle_deg
+    )
+    entry = lookup_bearing(bearing_id)
+    if entry is None:
+        return _DESIGNATION_NOT_IN_CATALOG_WITH_GEOMETRY.format(
+            designation=repr(bearing_id), given_geometry=given
+        )
+    catalog = _catalog_geometry(entry)
+    agree = (
+        num_balls == catalog["num_balls"]
+        and abs(ball_diameter_mm - catalog["ball_diameter_mm"])
+        <= _DIAMETER_TOLERANCE_MM + _ROUNDING_EPSILON
+        and abs(pitch_diameter_mm - catalog["pitch_diameter_mm"])
+        <= _DIAMETER_TOLERANCE_MM + _ROUNDING_EPSILON
+        and abs(contact_angle_deg - catalog["contact_angle_deg"])
+        <= _ANGLE_TOLERANCE_DEG + _ROUNDING_EPSILON
+    )
+    return _DESIGNATION_IN_CATALOG_WITH_GEOMETRY.format(
+        designation=repr(bearing_id),
+        catalog_geometry=_geometry_phrase(
+            catalog["num_balls"],
+            catalog["ball_diameter_mm"],
+            catalog["pitch_diameter_mm"],
+            catalog["contact_angle_deg"],
+        ),
+        given_geometry=given,
+        agreement=_GEOMETRIES_AGREE if agree else _GEOMETRIES_DIFFER,
+    )
 
 
 def lookup_bearing_and_compute(
