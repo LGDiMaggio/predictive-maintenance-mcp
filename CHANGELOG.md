@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `diagnose_vibration` accepts a bearing's geometry: the optional `num_balls`,
+  `ball_diameter_mm`, `pitch_diameter_mm` and `contact_angle_deg` run the same
+  geometry check as `check_bearing_faults`, and an explicit geometry takes
+  precedence over the bearing a measurement point declares. Both tools refuse
+  a designation passed together with a complete geometry; when the catalog
+  holds the designation, the refusal names its geometry next to the one given
+  and says whether they agree. Every bearing summary echoes, in the new
+  `bearing_geometry`, the geometry its expected frequencies were computed from
+  and its provenance (`catalog` or `explicit_geometry`; none for explicit
+  frequencies); the server checks neither against the machine. Tool
+  descriptions and plugin skills (plugin 1.5.3) no longer offer an example
+  designation, and the remedy for a designation missing from the catalog no
+  longer suggests that the bearing may be listed under another one. No
+  outcome, state, claim or evidence grade changes.
 - `examples/first_verified_value/`: a launcher that starts the server over stdio, runs it on a seeded synthetic
   signal, writes one evidence record (`evidence.json`, valid against the shipped schema) and a summary rendered
   from it, and re-checks a record against a pinned known answer with `--verify`. Synthetic data only: it is not

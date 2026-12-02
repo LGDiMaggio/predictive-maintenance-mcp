@@ -115,6 +115,12 @@ Fixture history:
 - Optional Chronos-2 backend (2026-11-22): regenerated intentionally:
   ADDITIVE. forecast_asset_indicator's backend enum gains 'chronos2' (default
   still 'naive'). No tool added or removed; counts 44/0/4.
+- Bearing geometry route (2026-12-01): regenerated intentionally: ADDITIVE.
+  diagnose_vibration gains four optional parameters for the explicit-geometry
+  route: num_balls (integer or null), ball_diameter_mm and pitch_diameter_mm
+  (number or null), all three default null, and contact_angle_deg (number,
+  default 0.0). signal_id stays the only required parameter. No tool added or
+  removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\

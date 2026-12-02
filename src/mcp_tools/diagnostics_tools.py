@@ -64,7 +64,10 @@ from ..diagnostics.bearing_catalog import (
 )
 from ..diagnostics.bearing_analyzer import (
     check_all_bearing_faults as _check_all_faults,
+    check_bearing_faults_from_geometry as _check_geometry_faults,
     check_frequency_set as _check_frequency_set,
+    designation_with_geometry_message,
+    incomplete_geometry_message,
 )
 from ..diagnostics.bearing_claims import acquisition_eligibility_from_companion
 from ..diagnostics.shaft_fault_evidence import (
@@ -96,7 +99,6 @@ from ..signal_processing.features import (
 )
 from ..signal_validation import (
     InvalidInputError,
-    validate_expected_frequencies,
     validate_finite_number,
     validate_overlap_ratio,
     validate_pca_variance,
@@ -1197,7 +1199,7 @@ async def extract_manual_specs(
     """
     Extract machine specifications from an equipment manual (PDF).
 
-    Extracts bearing designations (e.g. SKF 6205), operating speeds
+    Extracts bearing designations, operating speeds
     (RPM), power ratings (kW/HP/MW), and a text excerpt. Results are
     cached. If a bearing's geometry is not in the manual, follow up
     with search_bearing_catalog(bearing_id=...); if it is not in the
@@ -1273,7 +1275,7 @@ async def calculate_bearing_characteristic_frequencies(
             would return an all-zero table).
 
     Example:
-        >>> # 6205 geometry (CWRU Bearing Data Center) at 1797 RPM
+        >>> # Geometry from the bearing manufacturer's data (example values) at 1797 RPM
         >>> freqs = calculate_bearing_characteristic_frequencies(
         ...     num_balls=9, ball_diameter_mm=7.94,
         ...     pitch_diameter_mm=39.04, rpm=1797
@@ -1367,7 +1369,8 @@ async def search_bearing_catalog(
     for the geometry; never guess it.
 
     Args:
-        bearing_id: Bearing designation (e.g. "6205", "SKF 6205-2RS")
+        bearing_id: Bearing designation as documented for this machine, with or
+            without a manufacturer prefix (prefixes are resolved)
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
@@ -1436,7 +1439,7 @@ async def search_documentation(
 
     Args:
         query: Natural-language question or keywords
-               (e.g. "bearing 6205 geometry", "maintenance interval pump")
+               (e.g. "bearing geometry", "maintenance interval pump")
         top_k: Number of passages to return (default: 5)
         force_reindex: Rebuild the index even if cache is fresh (default: False)
         ctx: MCP context. Unused — see this module's docstring on logging.
@@ -1527,7 +1530,10 @@ async def check_bearing_faults(
         signal_id: ID of the stored signal.
         rpm: Shaft speed in RPM, positive and finite (the measured speed;
             never estimated).
-        bearing_id: Bearing designation (e.g. '6205', 'SKF 6205-2RS').
+        bearing_id: Bearing designation documented for this machine (nameplate,
+            drawing or maintenance record), for the catalog route. Do not pass
+            an example or a guessed designation: when only the geometry is
+            known, pass num_balls, ball_diameter_mm and pitch_diameter_mm.
         frequencies: Explicit expected frequencies {label: hz}, all positive
             and finite.
         num_balls: Number of rolling elements (explicit-geometry route).
@@ -1577,6 +1583,16 @@ async def check_bearing_faults(
     geometry_given = [
         p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
     ]
+    if bearing_id is not None and frequencies is None and all(geometry_given):
+        raise ValueError(
+            designation_with_geometry_message(
+                bearing_id,
+                num_balls,
+                ball_diameter_mm,
+                pitch_diameter_mm,
+                contact_angle_deg,
+            )
+        )
     routes = sum([bearing_id is not None, frequencies is not None, any(geometry_given)])
     if routes != 1:
         raise ValueError(
@@ -1586,18 +1602,8 @@ async def check_bearing_faults(
             "(num_balls + ball_diameter_mm + pitch_diameter_mm)."
         )
     if any(geometry_given) and not all(geometry_given):
-        missing = [
-            name
-            for name, given in zip(
-                ("num_balls", "ball_diameter_mm", "pitch_diameter_mm"),
-                geometry_given,
-            )
-            if not given
-        ]
         raise ValueError(
-            f"Incomplete bearing geometry: missing {', '.join(missing)} — "
-            f"the explicit-geometry route needs num_balls, "
-            f"ball_diameter_mm, and pitch_diameter_mm together."
+            incomplete_geometry_message(num_balls, ball_diameter_mm, pitch_diameter_mm)
         )
     # Before any lookup and before the geometry route derives frequencies
     # from it: the caller is told about the speed it passed, not about
@@ -1646,31 +1652,19 @@ async def check_bearing_faults(
             f"{ball_diameter_mm} mm, Pd={pitch_diameter_mm} mm) at "
             f"{rpm} RPM"
         )
-        freqs = calculate_bearing_frequencies(
+        result = _check_geometry_faults(
+            signal=signal_data,
+            fs=fs,
+            rpm=rpm,
             num_balls=num_balls,
             ball_diameter_mm=ball_diameter_mm,
             pitch_diameter_mm=pitch_diameter_mm,
             contact_angle_deg=contact_angle_deg,
-            shaft_speed_rpm=rpm,
-        )
-        computed = {k: freqs[k] for k in ("BPFO", "BPFI", "BSF", "FTF")}
-        # A NaN geometry gives NaN frequencies, and a fraction of 1 rpm rounds
-        # FTF to 0.0 Hz: the refusal names what the caller passed, not a
-        # frequencies argument it never typed.
-        validate_expected_frequencies(
-            computed, name="the frequency set computed from this geometry and rpm"
-        )
-        result = _check_frequency_set(
-            signal=signal_data,
-            fs=fs,
-            frequencies=computed,
-            rpm=rpm,
             signal_id=signal_id,
             tolerance_pct=tolerance_pct,
             acquisition_eligibility=eligibility,
             corroboration_rule=corroboration_rule,
         )
-        result["source"] = "user-provided geometry"
 
     logger.info(result["overall_assessment"])
 
@@ -1685,6 +1679,7 @@ async def check_bearing_faults(
         most_likely_fault=result["most_likely_fault"],
         most_likely_fault_canonical=result["most_likely_fault_canonical"],
         source=result["source"],
+        bearing_geometry=result["bearing_geometry"],
         outcome=result["outcome"],
         outcome_reason=result["outcome_reason"],
         next_step=result["next_step"],
@@ -1715,11 +1710,15 @@ class _DiagnosisParameters(NamedTuple):
 
     Attributes:
         rpm: Operating speed (rpm), always resolved (never defaulted).
-        bearing_id: Catalog designation, or None (bearing block skipped).
+        bearing_id: Catalog designation, or None (bearing block skipped, or
+            run on the explicit geometry).
         machine_group: ISO 20816-3 machine group.
         support_type: ISO 20816-3 support type.
         fault_orders: The point's declared ``{label: order}`` set, kept so
             the result can say how to check it when no designation exists.
+        geometry: The explicit bearing geometry as the pipeline's keyword
+            arguments (num_balls, ball_diameter_mm, pitch_diameter_mm,
+            contact_angle_deg), or None when the call gives none.
     """
 
     rpm: float
@@ -1727,6 +1726,7 @@ class _DiagnosisParameters(NamedTuple):
     machine_group: Literal[1, 2]
     support_type: Literal["rigid", "flexible"]
     fault_orders: Optional[dict[str, float]]
+    geometry: Optional[dict[str, Any]]
 
 
 def _point_context_for(
@@ -1880,13 +1880,16 @@ def _resolve_diagnosis_parameters(
     bearing_id: Optional[str],
     machine_group: Optional[Literal[1, 2]],
     support_type: Optional[Literal["rigid", "flexible"]],
+    geometry: Optional[dict[str, Any]],
 ) -> tuple[_DiagnosisParameters, dict[str, DiagnosisParameterSource]]:
     """Apply the diagnostic-parameter precedence and record each origin.
 
     Explicit argument > the measurement's own declaration (rpm) > the
     point's current declaration (nominal_rpm, bearing_id, machine_group,
     support_type) > historical defaults (machine_group 2, support 'rigid').
-    The two declared layers are read by ``asset_ledger.snapshot.
+    For the bearing: an explicit designation, then an explicit geometry,
+    then the point's bearing_id, then the point's fault_orders. The two
+    declared layers are read by ``asset_ledger.snapshot.
     resolve_context``, the function the health snapshot uses, so the tool
     and the snapshot can never disagree on what a declaration means.
 
@@ -1899,6 +1902,9 @@ def _resolve_diagnosis_parameters(
             as not given, as the pipeline treats it).
         machine_group: Explicit ISO machine group, or None.
         support_type: Explicit ISO support type, or None.
+        geometry: Explicit bearing geometry (the pipeline's keyword
+            arguments), or None. The caller refuses it together with an
+            explicit designation before this runs.
 
     Returns:
         The effective parameters and, keyed ``rpm``, ``bearing_id``,
@@ -1930,6 +1936,9 @@ def _resolve_diagnosis_parameters(
     if bearing_id:
         effective_bearing = bearing_id
         sources["bearing_id"] = "explicit"
+    elif geometry is not None:
+        effective_bearing = None
+        sources["bearing_id"] = "explicit_geometry"
     elif context["bearing_id"] is not None:
         effective_bearing = str(context["bearing_id"])
         sources["bearing_id"] = "point"
@@ -1970,6 +1979,7 @@ def _resolve_diagnosis_parameters(
         machine_group=effective_group,
         support_type=effective_support,
         fault_orders=context["fault_orders"],
+        geometry=geometry,
     )
     return parameters, sources
 
@@ -2000,6 +2010,10 @@ async def diagnose_vibration(
     bearing_id: Optional[str] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
+    num_balls: Optional[int] = None,
+    ball_diameter_mm: Optional[float] = None,
+    pitch_diameter_mm: Optional[float] = None,
+    contact_angle_deg: float = 0.0,
 ) -> DiagnosisResult:
     """Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.
 
@@ -2033,7 +2047,7 @@ async def diagnose_vibration(
     before: only the explicit arguments and the historical defaults apply.
 
     The bearing_check block says whether the bearing check ran: 'assessed'
-    (see bearing_faults), 'not_requested' (no bearing_id and no
+    (see bearing_faults), 'not_requested' (no bearing_id, no geometry and no
     fault_orders anywhere) or 'not_computed' (a check was requested, by a
     bearing_id or by the point's fault_orders, but could not run) with
     reason_code, reason and remedy. A sampling rate too low for the
@@ -2049,13 +2063,28 @@ async def diagnose_vibration(
             the measurement's declared rpm, then the point's nominal_rpm. An
             explicit value that is zero, negative or not a finite number is
             refused, never replaced by a declared speed.
-        bearing_id: Bearing designation for fault detection, checked only
-            when it is in the bearing catalog (see bearing_check). Optional:
-            the point's declared bearing_id.
+        bearing_id: Bearing designation documented for this machine (nameplate,
+            drawing or maintenance record), checked only when it is in the
+            bearing catalog (see bearing_check). Optional: the point's declared
+            bearing_id. Do not pass an example or a guessed designation: when
+            only the geometry is known, pass num_balls, ball_diameter_mm and
+            pitch_diameter_mm instead. An explicit geometry takes precedence
+            over the point's declared bearing_id.
         machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).
             Optional: the point's declaration, then 2.
         support_type: 'rigid' or 'flexible'. Optional: the point's
             declaration, then 'rigid'.
+        num_balls: Number of rolling elements, for the explicit-geometry route.
+            Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the
+            bearing manufacturer's data for this machine and never estimated.
+            The geometry route and bearing_id are alternatives: passing both is
+            refused.
+        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry
+            route).
+        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry
+            route).
+        contact_angle_deg: Contact angle in degrees (explicit-geometry route;
+            default 0.0).
 
     Returns:
         DiagnosisResult. overall_diagnosis and recommendations are server
@@ -2086,6 +2115,34 @@ async def diagnose_vibration(
             expected frequency computed from rpm that rounds to zero, a
             signal too short for the envelope filter).
     """
+    geometry_given = [
+        p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
+    ]
+    if any(geometry_given) and not all(geometry_given):
+        raise ValueError(
+            incomplete_geometry_message(num_balls, ball_diameter_mm, pitch_diameter_mm)
+        )
+    if bearing_id and all(geometry_given):
+        raise ValueError(
+            designation_with_geometry_message(
+                bearing_id,
+                num_balls,
+                ball_diameter_mm,
+                pitch_diameter_mm,
+                contact_angle_deg,
+            )
+        )
+    geometry = (
+        {
+            "num_balls": num_balls,
+            "ball_diameter_mm": ball_diameter_mm,
+            "pitch_diameter_mm": pitch_diameter_mm,
+            "contact_angle_deg": contact_angle_deg,
+        }
+        if any(geometry_given)
+        else None
+    )
+
     # Before any lookup, and outside the declared-context wrapper below, so
     # the caller is told about the speed it passed.
     if rpm is not None:
@@ -2106,6 +2163,7 @@ async def diagnose_vibration(
         bearing_id=bearing_id,
         machine_group=machine_group,
         support_type=support_type,
+        geometry=geometry,
     )
 
     # None = undeclared: pipeline degrades to a refused ISO block while
@@ -2121,6 +2179,8 @@ async def diagnose_vibration(
         logger.info(
             f"Bearing analysis: {parameters.bearing_id} ({sources['bearing_id']})"
         )
+    elif parameters.geometry is not None:
+        logger.info(f"Bearing analysis: the geometry given ({sources['bearing_id']})")
     elif sources["bearing_id"] == "not_supported_fault_orders":
         logger.info(
             f"Bearing analysis: not computed — the point declares fault_orders "
@@ -2156,6 +2216,7 @@ async def diagnose_vibration(
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata
         ),
+        **(parameters.geometry or {}),
     )
 
     overall_diagnosis: str = result["overall_diagnosis"]
@@ -2177,6 +2238,7 @@ async def diagnose_vibration(
             most_likely_fault=bf["most_likely_fault"],
             most_likely_fault_canonical=bf.get("most_likely_fault_canonical"),
             source=bf.get("source"),
+            bearing_geometry=bf.get("bearing_geometry"),
             outcome=bf.get("outcome"),
             outcome_reason=bf.get("outcome_reason"),
             next_step=bf.get("next_step"),

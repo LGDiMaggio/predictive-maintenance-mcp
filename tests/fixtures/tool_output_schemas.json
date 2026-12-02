@@ -3050,6 +3050,43 @@
         "title": "BearingFaultCheckResult",
         "type": "object"
       },
+      "BearingGeometry": {
+        "properties": {
+          "ball_diameter_mm": {
+            "title": "Ball Diameter Mm",
+            "type": "number"
+          },
+          "contact_angle_deg": {
+            "title": "Contact Angle Deg",
+            "type": "number"
+          },
+          "num_balls": {
+            "title": "Num Balls",
+            "type": "integer"
+          },
+          "pitch_diameter_mm": {
+            "title": "Pitch Diameter Mm",
+            "type": "number"
+          },
+          "provenance": {
+            "enum": [
+              "catalog",
+              "explicit_geometry"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "num_balls",
+          "ball_diameter_mm",
+          "pitch_diameter_mm",
+          "contact_angle_deg",
+          "provenance"
+        ],
+        "title": "BearingGeometry",
+        "type": "object"
+      },
       "BearingLineTest": {
         "description": "How the line of one hypothesis was tested against the noise floor.",
         "properties": {
@@ -3093,6 +3130,18 @@
         "description": "Expected frequencies checked (Hz), plus shaft_freq_hz",
         "title": "Bearing Frequencies",
         "type": "object"
+      },
+      "bearing_geometry": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BearingGeometry"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The bearing geometry the expected frequencies were computed from, and its provenance: num_balls, ball_diameter_mm, pitch_diameter_mm, contact_angle_deg and provenance, 'catalog' (the catalog entry's geometry; its citation is in source) or 'explicit_geometry' (the geometry given). None for the explicit-frequencies route. The server checked neither against the machine."
       },
       "bearing_id": {
         "anyOf": [
@@ -3944,7 +3993,7 @@
             "title": "Remedy"
           },
           "status": {
-            "description": "'assessed' (the check ran: see bearing_faults), 'not_requested' (no bearing information from any source: no bearing_id and no fault_orders declared on the measurement point) or 'not_computed' (a bearing check was requested, by a bearing_id or by fault_orders declared on the measurement point, but could not run: see reason_code, reason and remedy). Only 'assessed' says anything about the bearing.",
+            "description": "'assessed' (the check ran: see bearing_faults), 'not_requested' (no bearing_id, no geometry and no fault_orders anywhere) or 'not_computed' (a bearing check was requested, by a bearing_id or by fault_orders declared on the measurement point, but could not run: see reason_code, reason and remedy). Only 'assessed' says anything about the bearing.",
             "enum": [
               "assessed",
               "not_requested",
@@ -4588,6 +4637,18 @@
             "title": "Bearing Frequencies",
             "type": "object"
           },
+          "bearing_geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BearingGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The bearing geometry the expected frequencies were computed from, and its provenance: num_balls, ball_diameter_mm, pitch_diameter_mm, contact_angle_deg and provenance, 'catalog' (the catalog entry's geometry; its citation is in source) or 'explicit_geometry' (the geometry given). None for the explicit-frequencies route. The server checked neither against the machine."
+          },
           "bearing_id": {
             "anyOf": [
               {
@@ -4761,6 +4822,43 @@
           "overall_assessment"
         ],
         "title": "BearingFaultsSummary",
+        "type": "object"
+      },
+      "BearingGeometry": {
+        "properties": {
+          "ball_diameter_mm": {
+            "title": "Ball Diameter Mm",
+            "type": "number"
+          },
+          "contact_angle_deg": {
+            "title": "Contact Angle Deg",
+            "type": "number"
+          },
+          "num_balls": {
+            "title": "Num Balls",
+            "type": "integer"
+          },
+          "pitch_diameter_mm": {
+            "title": "Pitch Diameter Mm",
+            "type": "number"
+          },
+          "provenance": {
+            "enum": [
+              "catalog",
+              "explicit_geometry"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "num_balls",
+          "ball_diameter_mm",
+          "pitch_diameter_mm",
+          "contact_angle_deg",
+          "provenance"
+        ],
+        "title": "BearingGeometry",
         "type": "object"
       },
       "BearingLineTest": {
@@ -5104,7 +5202,8 @@
                 "point",
                 "default",
                 "not_supported_fault_orders",
-                "none"
+                "none",
+                "explicit_geometry"
               ],
               "type": "string"
             },
@@ -5115,7 +5214,7 @@
           }
         ],
         "default": null,
-        "description": "Origin of each diagnostic parameter, keyed rpm, bearing_id, machine_group and support_type. Precedence: 'explicit' (passed to the call) > 'measurement' (the rpm declared in the companion's \"measurement\" object) > 'point' (the current declaration of the measurement point in the asset ledger: nominal_rpm, bearing_id, machine_group, support_type) > 'default' (the historical machine_group=2 / support_type='rigid'; rpm has no default and is refused instead). bearing_id only: 'none' (no bearing from any source, bearing block skipped) or 'not_supported_fault_orders' (the point declares fault_orders without a bearing_id: the bearing block was not computed because frequency sets are not supported by diagnose_vibration in this stage; use check_bearing_faults(frequencies=...)).",
+        "description": "Origin of each diagnostic parameter, keyed rpm, bearing_id, machine_group and support_type. Precedence: 'explicit' (passed to the call) > 'measurement' (the rpm declared in the companion's \"measurement\" object) > 'point' (the current declaration of the measurement point in the asset ledger: nominal_rpm, bearing_id, machine_group, support_type) > 'default' (the historical machine_group=2 / support_type='rigid'; rpm has no default and is refused instead). bearing_id only: 'explicit_geometry' (the geometry given), 'none' (no bearing from any source, bearing block skipped) or 'not_supported_fault_orders' (the point declares fault_orders without a bearing_id: the bearing block was not computed because frequency sets are not supported by diagnose_vibration in this stage; use check_bearing_faults(frequencies=...)).",
         "title": "Parameter Sources"
       },
       "psd_summary": {

@@ -287,6 +287,16 @@ Fixture history:
   rank one hypothesis against another) and state (supports_fault_type is among
   the fields derived from it).
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Bearing geometry echo (2026-12-01): regenerated intentionally: ADDITIVE,
+  one property added, none removed and no type changed. BearingFaultsSummary
+  gains bearing_geometry (a BearingGeometry or null, not required), listed
+  after source, on check_bearing_faults and diagnose_vibration, with the new
+  BearingGeometry definition: num_balls, ball_diameter_mm, pitch_diameter_mm,
+  contact_angle_deg and provenance ('catalog' or 'explicit_geometry'). On
+  diagnose_vibration the parameter_sources enum gains explicit_geometry, and
+  the parameter_sources and bearing_check status descriptions name it and the
+  geometry.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

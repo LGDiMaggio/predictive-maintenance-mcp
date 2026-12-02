@@ -52,7 +52,7 @@ structured data from a manual:
 
 Call `search_bearing_catalog(bearing_id="<bearing designation>")`.
 
-- Accepts designations like "6205" or "SKF 6205-2RS" (prefixes resolved)
+- Accepts a designation with or without a manufacturer prefix (prefixes resolved)
 - Returns verified geometry (number of balls, ball diameter, pitch diameter,
   contact angle) WITH its source citation, plus fault-frequency multipliers
   (BPFO/BPFI/BSF/FTF per unit of shaft speed)
