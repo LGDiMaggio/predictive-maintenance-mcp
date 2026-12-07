@@ -31,6 +31,10 @@
     {
       "version": "1.5.3",
       "digest": "d81885f9f85d22887b2153a1e665893573ef12cc4edcee58fab1a665849f36cf"
+    },
+    {
+      "version": "1.5.4",
+      "digest": "4574a8fa4bd49082027ade461ec2d314806340a622d04853173408ba40f3e3bc"
     }
   ]
 }

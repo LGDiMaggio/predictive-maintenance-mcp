@@ -88,9 +88,22 @@ from ..diagnostics.iso20816 import (
 from ..decision_support.alerts import check_custom_alert as _check_custom_alert
 from ..decision_support.anomaly_labels import health_label
 from ..decision_support.diagnosis_pipeline import (
+    EARLIER_VERSION,
+    FEATURE_VERSION_MISMATCH,
+    HASH_MISMATCH,
+    NOT_LOADABLE,
+    ModelNotLoadable,
+    SavedModelCheck,
+    build_model_manifest,
+    check_saved_model,
+    content_sha256,
     diagnose_vibration as _diagnose_vibration,
+    installed_library_versions,
+    library_version_differences,
+    load_checked_model,
 )
 
+from ..signal_processing import features as _features
 from ..signal_processing.features import (
     MODEL_SEGMENT_REMEDY,
     plan_segments,
@@ -106,6 +119,7 @@ from ..signal_validation import (
     validate_segment_duration,
 )
 from ._utils import (
+    ModelPaths,
     refusal_boundary,
     resolve_signal,
     safe_resolve,
@@ -218,6 +232,255 @@ def _signals_with_windows_in(window_counts: list[int], start: int, stop: int) ->
             contributing += 1
         first = last
     return contributing
+
+
+# ------------------------------------------------------------------
+# Anomaly-model compatibility: what training records and every
+# prediction checks before anything is un-pickled
+# ------------------------------------------------------------------
+
+_NO_STORED_RATE = (
+    "Signal '{signal_id}' has no stored sampling rate. Model '{model_name}' was "
+    "trained at {training_rates}, and a prediction needs a signal at one of those "
+    "rates. Re-load the signal with the rate it was actually recorded at, "
+    "load_signal(filepath=..., sampling_rate=..., signal_unit=..., overwrite=True), "
+    "passing its unit again because a re-load replaces the stored entry, or add a "
+    "'sampling_rate' field to the companion _metadata.json."
+)
+_UNTRAINED_RATE = (
+    "Signal '{signal_id}' is stored at {signal_rate:g} Hz, but model '{model_name}' "
+    "was trained at {training_rates}. Its features depend on the sampling rate, so a "
+    "prediction at another rate is refused. Use a signal recorded at a training rate, "
+    "or train a separate model with train_anomaly_model on healthy signals at "
+    "{signal_rate:g} Hz under another model_name."
+)
+_NO_DECLARED_UNIT = (
+    "Signal '{signal_id}' declares no unit, and model '{model_name}' was trained on "
+    "signals in '{training_unit}'. The unit is never guessed from amplitude. Declare "
+    "the signal's actual unit with load_signal(filepath=..., sampling_rate=..., "
+    "signal_unit='g'|'m/s2'|'mm/s'|'m/s', overwrite=True), passing its sampling rate "
+    "again because a re-load replaces the stored entry, or a 'signal_unit' field in "
+    "the companion _metadata.json."
+)
+_OTHER_UNIT = (
+    "Signal '{signal_id}' is in '{signal_unit}', but model '{model_name}' was trained "
+    "on signals in '{training_unit}'. Its features depend on the unit, so a prediction "
+    "across units is refused. Use another recording made in '{training_unit}', or "
+    "train a separate model with train_anomaly_model on healthy signals in "
+    "'{signal_unit}' under another model_name."
+)
+_EARLIER_VERSION = (
+    "Model '{model_name}' was saved by an earlier version: it has no manifest and "
+    "records no unit, so it cannot be checked before loading. Retrain it with "
+    "train_anomaly_model on healthy signals from this machine, passing overwrite=True "
+    "to replace it under the same name."
+)
+_NOT_LOADABLE = (
+    "Model '{model_name}' is on disk but could not be loaded: its files may be "
+    "incomplete, or it needs library versions other than the installed ones. Retrain "
+    "it with train_anomaly_model on healthy signals from this machine, passing "
+    "overwrite=True to replace it under the same name."
+)
+_HASH_MISMATCH = (
+    "The files of model '{model_name}' do not match the hashes in its manifest, so the "
+    "model is not loaded. Retrain it with train_anomaly_model on healthy signals from "
+    "this machine, passing overwrite=True to replace it under the same name."
+)
+_FEATURE_VERSION_MISMATCH = (
+    "Model '{model_name}' was built with feature version {model_feature_version}, and "
+    "this server computes feature version {server_feature_version}, so its features "
+    "would not match. Retrain it with train_anomaly_model on healthy signals from this "
+    "machine, passing overwrite=True to replace it under the same name."
+)
+
+_TRAINING_UNIT_UNDECLARED = (
+    "Signal '{signal_id}' declares no unit, so a model trained on it could not check "
+    "the unit of the signals it is later used on. Declare its actual unit with "
+    "load_signal(filepath=..., sampling_rate=..., signal_unit='g'|'m/s2'|'mm/s'|'m/s', "
+    "overwrite=True), passing its sampling rate again because a re-load replaces the "
+    "stored entry, or a 'signal_unit' field in the companion _metadata.json, then "
+    "train again."
+)
+_TRAINING_UNITS_DIFFER = (
+    "The training signals declare different units: {first_signal} in '{first_unit}', "
+    "{other_signal} in '{other_unit}'. A model is trained on one unit. Train on "
+    "signals that declare the same unit."
+)
+_MODEL_EXISTS = (
+    "A model named '{model_name}' already exists. Pass overwrite=True to replace it, "
+    "or choose another model_name."
+)
+
+_MODEL_REFUSALS = {
+    EARLIER_VERSION: _EARLIER_VERSION,
+    NOT_LOADABLE: _NOT_LOADABLE,
+    HASH_MISMATCH: _HASH_MISMATCH,
+}
+
+
+def _rates_text(rates: list[float]) -> str:
+    """Rates as a refusal names them: "A Hz", "A Hz and B Hz", "A Hz, B Hz and C Hz"."""
+    parts = [f"{float(rate):g} Hz" for rate in rates]
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def checked_anomaly_model(paths: ModelPaths, model_name: str) -> SavedModelCheck:
+    """Check a saved model's files against its manifest, or refuse it.
+
+    Nothing is un-pickled. The checks run in order: a model saved by an
+    earlier version, files that cannot be read, a hash mismatch, a feature
+    version this server does not compute.
+
+    Args:
+        paths: The model's paths; its model file exists.
+        model_name: The name the refusal gives.
+
+    Returns:
+        The outcome of the checks, with the bytes to un-pickle.
+
+    Raises:
+        ValueError: The refusal of the first check that failed.
+    """
+    saved = check_saved_model(paths)
+    if saved.problem == FEATURE_VERSION_MISMATCH:
+        raise ValueError(
+            _FEATURE_VERSION_MISMATCH.format(
+                model_name=model_name,
+                model_feature_version=saved.manifest["feature_version"],
+                server_feature_version=_features.FEATURE_VERSION,
+            )
+        )
+    if saved.problem is not None:
+        raise ValueError(_MODEL_REFUSALS[saved.problem].format(model_name=model_name))
+    return saved
+
+
+def refuse_incompatible_signal(
+    signal_id: str,
+    info: StoredSignalInfo,
+    manifest: dict[str, Any],
+    model_name: str,
+) -> float:
+    """Refuse a stored signal whose rate or unit the model was not trained on.
+
+    The rate comes first: it must be stored and be one of the model's training
+    rates, compared exactly. Then the unit: it must be declared and be the
+    model's.
+
+    Args:
+        signal_id: The stored signal's id.
+        info: Its stored metadata.
+        manifest: The checked manifest of the model.
+        model_name: The model's name.
+
+    Returns:
+        The signal's stored sampling rate, at which it is segmented.
+
+    Raises:
+        ValueError: If the rate or the unit is missing or not the model's.
+    """
+    rates = [float(rate) for rate in manifest["sampling_rates"]]
+    training_unit = manifest["signal_unit"]
+    if info.sampling_rate is None:
+        raise ValueError(
+            _NO_STORED_RATE.format(
+                signal_id=signal_id,
+                model_name=model_name,
+                training_rates=_rates_text(rates),
+            )
+        )
+    signal_rate = float(info.sampling_rate)
+    if signal_rate not in rates:
+        raise ValueError(
+            _UNTRAINED_RATE.format(
+                signal_id=signal_id,
+                signal_rate=signal_rate,
+                model_name=model_name,
+                training_rates=_rates_text(rates),
+            )
+        )
+    if info.signal_unit is None:
+        raise ValueError(
+            _NO_DECLARED_UNIT.format(
+                signal_id=signal_id, model_name=model_name, training_unit=training_unit
+            )
+        )
+    if info.signal_unit != training_unit:
+        raise ValueError(
+            _OTHER_UNIT.format(
+                signal_id=signal_id,
+                signal_unit=info.signal_unit,
+                model_name=model_name,
+                training_unit=training_unit,
+            )
+        )
+    return signal_rate
+
+
+def load_anomaly_model(saved: SavedModelCheck, model_name: str) -> tuple[Any, Any, Any]:
+    """Un-pickle a checked model's model, scaler and PCA, or refuse it.
+
+    Raises:
+        ValueError: If un-pickling fails, for example under other library
+            versions; never the library's own error.
+    """
+    try:
+        return load_checked_model(saved)
+    except ModelNotLoadable as exc:
+        raise ValueError(_NOT_LOADABLE.format(model_name=model_name)) from exc
+
+
+def _training_signals(
+    lists: dict[str, list[str]],
+) -> tuple[dict[str, list[dict[str, str]]], Optional[str]]:
+    """Resolve every training signal and check that all declare one unit.
+
+    The healthy, fault and validation lists are checked together, before any
+    feature is extracted.
+
+    Args:
+        lists: Each list of signal ids, by its name in the manifest.
+
+    Returns:
+        Each list as entries with ``signal_id`` and ``content_sha256``, and
+        the unit they declare (None when no signal was given).
+
+    Raises:
+        ValueError: If a signal is not loaded, has no sampling rate or
+            declares no unit, or two signals declare different units.
+    """
+    resolved = [
+        (name, signal_id, *resolve_signal(signal_id))
+        for name, ids in lists.items()
+        for signal_id in ids
+    ]
+    for _, signal_id, _, info in resolved:
+        if info.signal_unit is None:
+            raise ValueError(_TRAINING_UNIT_UNDECLARED.format(signal_id=signal_id))
+    if not resolved:
+        return {name: [] for name in lists}, None
+    _, first_signal, _, first_info = resolved[0]
+    for _, other_signal, _, info in resolved[1:]:
+        if info.signal_unit != first_info.signal_unit:
+            raise ValueError(
+                _TRAINING_UNITS_DIFFER.format(
+                    first_signal=first_signal,
+                    first_unit=first_info.signal_unit,
+                    other_signal=other_signal,
+                    other_unit=info.signal_unit,
+                )
+            )
+    records = {
+        name: [
+            {"signal_id": signal_id, "content_sha256": content_sha256(data)}
+            for owner, signal_id, data, _ in resolved
+            if owner == name
+        ]
+        for name in lists
+    }
+    return records, first_info.signal_unit
 
 
 # ------------------------------------------------------------------
@@ -461,6 +724,7 @@ async def train_anomaly_model(
     fault_signal_ids: Optional[list[str]] = None,
     healthy_validation_ids: Optional[list[str]] = None,
     model_name: str = "anomaly_model",
+    overwrite: bool = False,
     ctx: Context = None,
 ) -> AnomalyModelResult:
     """
@@ -516,17 +780,20 @@ async def train_anomaly_model(
                                   If not provided and fault_signal_ids are given, the last 20% of
                                   the training windows will be used.
         model_name: Name for saved model files (default: 'anomaly_model')
+        overwrite: Replace an existing model of the same name (default: False,
+            which refuses to replace it)
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
         AnomalyModelResult with model paths and performance metrics
 
     Raises:
-        ValueError: If a signal_id is not loaded or has no sampling rate,
-            model_name/model_type is invalid, overlap_ratio is not at
-            least 0 and below 1, segment_duration is not above 0 or holds
-            no samples at a signal's rate, or pca_variance is not above 0
-            and below 1.
+        ValueError: If a signal_id is not loaded, has no sampling rate or
+            declares no unit, the signals declare different units, a model of
+            that name exists and overwrite is False, model_name/model_type is
+            invalid, overlap_ratio is not at least 0 and below 1,
+            segment_duration is not above 0 or holds no samples at a signal's
+            rate, or pca_variance is not above 0 and below 1.
     """
     # Fail fast on an unsafe model_name or an invalid parameter before doing
     # any expensive work or touching the filesystem (the write happens in step 6).
@@ -534,6 +801,16 @@ async def train_anomaly_model(
     overlap_ratio = validate_overlap_ratio(overlap_ratio)
     segment_duration = validate_segment_duration(segment_duration)
     pca_variance = validate_pca_variance(pca_variance)
+    if resolve_model_paths(MODELS_DIR, model_name).model.exists() and not overwrite:
+        raise ValueError(_MODEL_EXISTS.format(model_name=model_name))
+
+    training_signals, signal_unit = _training_signals(
+        {
+            "healthy": healthy_signal_ids,
+            "fault": fault_signal_ids or [],
+            "healthy_validation": healthy_validation_ids or [],
+        }
+    )
 
     logger.info(
         f"Training {model_type} model on {len(healthy_signal_ids)} healthy signals..."
@@ -960,11 +1237,24 @@ async def train_anomaly_model(
         "multi_rate_training": len(unique_rates) > 1,
         "validation_with_faults": fault_signal_ids is not None,
         "num_validation_files": len(fault_signal_ids) if fault_signal_ids else 0,
+        "signal_unit": signal_unit,
+        "feature_version": _features.FEATURE_VERSION,
+        "library_versions": installed_library_versions(),
     }
 
     metadata_path = _model_paths.metadata
     with open(metadata_path, "w") as f:
         json.dump(metadata, f, indent=2)
+
+    manifest = build_model_manifest(
+        _model_paths,
+        signal_unit=signal_unit,
+        sampling_rates=unique_rates,
+        segment_duration=segment_duration,
+        overlap_ratio=overlap_ratio,
+        training_signals=training_signals,
+    )
+    _model_paths.manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     logger.info(f"Model saved to {model_path}")
     logger.info(f"Scaler saved to {scaler_path}")
@@ -1019,9 +1309,11 @@ async def predict_anomalies(
     Raises:
         FileNotFoundError: If the model does not exist (the message
             lists the models actually on disk).
-        ValueError: If the signal_id is not loaded, the model was trained
-            with per-file sampling rates and the signal has no stored rate,
-            a segment of the model holds no samples at the rate used, or the
+        ValueError: If the signal_id is not loaded; the signal has no stored
+            sampling rate or one the model was not trained at; it declares no
+            unit or another unit than the model's; the model was saved by an
+            earlier version, cannot be read, or does not match its manifest; a
+            segment of the model holds no samples at the signal's rate; or the
             signal is shorter than one segment.
     """
     logger.info(f"Predicting anomalies in '{signal_id}'...")
@@ -1030,9 +1322,6 @@ async def predict_anomalies(
     # truth shared with the training/PCA/pipeline model-load sites).
     _model_paths = resolve_model_paths(MODELS_DIR, model_name)
     model_path = _model_paths.model
-    scaler_path = _model_paths.scaler
-    pca_path = _model_paths.pca
-    metadata_path = _model_paths.metadata
 
     if not model_path.exists():
         available = (
@@ -1046,34 +1335,13 @@ async def predict_anomalies(
             f"train_anomaly_model(model_name=...) first."
         )
 
-    with open(model_path, "rb") as f:
-        model = pickle.load(f)
-    with open(scaler_path, "rb") as f:
-        scaler = pickle.load(f)
-    with open(pca_path, "rb") as f:
-        pca = pickle.load(f)
-    with open(metadata_path, "r") as f:
-        metadata = json.load(f)
-
-    # Resolve the stored signal (fail fast with the standard message).
-    # The stored rate is only REQUIRED when the model was trained with
-    # per-file rates; a uniform-rate model segments at its training rate.
+    saved = checked_anomaly_model(_model_paths, model_name)
     signal_data, info = resolve_signal(signal_id, require_sampling_rate=False)
-
-    # Extract features
-    sampling_rate_val = metadata["sampling_rate"]
-    if isinstance(sampling_rate_val, str):
-        # Model was trained with per-file rates: use the stored signal's rate.
-        if info.sampling_rate is None:
-            raise ValueError(
-                f"Model '{model_name}' was trained with per-file sampling "
-                f"rates, but signal '{signal_id}' has no stored rate — "
-                f"re-load it with load_signal(filepath=..., "
-                f"sampling_rate=..., overwrite=True) or add a "
-                f"'sampling_rate' field to the companion _metadata.json."
-            )
-        sampling_rate_val = info.sampling_rate
-    sampling_rate_val = float(sampling_rate_val)
+    sampling_rate_val = refuse_incompatible_signal(
+        signal_id, info, saved.manifest, model_name
+    )
+    model, scaler, pca = load_anomaly_model(saved, model_name)
+    metadata = saved.metadata
     segment_duration = metadata["segment_duration"]
     overlap_ratio = metadata["overlap_ratio"]
 
@@ -1153,6 +1421,7 @@ async def predict_anomalies(
         score_percentiles=score_percentiles,
         worst_segments=worst_segments,
         overall_health=overall_health,
+        library_version_differences=library_version_differences(saved.manifest),
     )
 
 

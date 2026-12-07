@@ -46,12 +46,15 @@ __all__ = [
 
 
 class ModelPaths(NamedTuple):
-    """The four contained filesystem paths that make up a saved ML model."""
+    """The five contained filesystem paths that make up a saved ML model."""
 
     model: Path
     scaler: Path
     pca: Path
     metadata: Path
+    #: Library and feature versions, unit, rates, segmentation and the hashes
+    #: of the four files above, written last at training.
+    manifest: Path
 
 
 def safe_resolve(base_dir: Path, user_input: str) -> Path:
@@ -171,8 +174,8 @@ def resolve_model_paths(models_dir: Path, model_name: str) -> ModelPaths:
 
     Returns:
         A :class:`ModelPaths` named tuple (``.model``, ``.scaler``, ``.pca``,
-        ``.metadata``) of resolved, contained paths — attribute access is
-        statically checkable, unlike a stringly-keyed dict.
+        ``.metadata``, ``.manifest``) of resolved, contained paths; attribute
+        access is statically checkable, unlike a stringly-keyed dict.
 
     Raises:
         ValueError: If *model_name* is not a safe single path component.
@@ -183,6 +186,7 @@ def resolve_model_paths(models_dir: Path, model_name: str) -> ModelPaths:
         scaler=safe_resolve(models_dir, f"{safe}_scaler.pkl"),
         pca=safe_resolve(models_dir, f"{safe}_pca.pkl"),
         metadata=safe_resolve(models_dir, f"{safe}_metadata.json"),
+        manifest=safe_resolve(models_dir, f"{safe}_manifest.json"),
     )
 
 

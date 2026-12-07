@@ -30,6 +30,7 @@ from _bearing_scenarios import (
     defect,
     white,
 )
+from test_anomaly_manifest import resave_manifest, write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
 from test_diagnosis_shaft_order_line import assert_no_fault_attribution
 from predictive_maintenance_mcp.mcp_tools.diagnostics_tools import check_bearing_faults
@@ -1381,13 +1382,14 @@ class TestGeneratePCAReport:
                 },
                 f,
             )
+        write_manifest(md, model_name, signal_unit="g", sampling_rates=(10000.0,))
 
         return md
 
     @staticmethod
     def _variant(models_dir, name: str, **segmentation) -> str:
         """The fixture model under *name*, recording another segmentation."""
-        for suffix in ("_model.pkl", "_scaler.pkl", "_pca.pkl"):
+        for suffix in ("_model.pkl", "_scaler.pkl", "_pca.pkl", "_manifest.json"):
             (models_dir / f"{name}{suffix}").write_bytes(
                 (models_dir / f"test_pca_model{suffix}").read_bytes()
             )
@@ -1397,6 +1399,7 @@ class TestGeneratePCAReport:
         (models_dir / f"{name}_metadata.json").write_text(
             json.dumps({**metadata, **segmentation}), encoding="utf-8"
         )
+        resave_manifest(models_dir, name)
         return name
 
     @pytest.mark.asyncio

@@ -1,20 +1,21 @@
 """predict_anomalies advances at least one sample between segment starts.
 
 A model's metadata can carry an overlap ratio that leaves less than one sample
-between segment starts: a ratio just below 1 on a short segment, or, in a
-model saved before the ratio was checked, a ratio of 1 or above.
+between segment starts: a ratio just below 1 on a short segment.
 predict_anomalies then advances one sample at a time, as training does,
 instead of failing with a Python error. A ratio that already leaves at least
-one sample between segment starts segments the signal exactly as before, and
-a segment of no samples is refused with the project's own message.
+one sample between segment starts segments the signal exactly as before. A
+model saved before the ratio was checked can carry a ratio of 1 or above, or a
+segment of no samples; it has no manifest, so it is refused as a model saved
+by an earlier version, before anything is un-pickled.
 
 Everything runs in a sandbox on seeded synthetic signals (tones plus Gaussian
 noise, 10 kHz, unit g): signals and models live under a temporary directory,
 and every by-value import of the model directory is patched, so nothing is
 read from or written to the checkout. Models other than the trained one are
-written directly as metadata variants of it, the way a model saved by an
-earlier version looks on disk; the trainer itself refuses a ratio of 1 or
-above.
+written directly as metadata variants of it: without a manifest, the way a
+model saved by an earlier version looks on disk, or with its manifest re-saved
+to match; the trainer itself refuses a ratio of 1 or above.
 """
 
 from __future__ import annotations
@@ -34,6 +35,14 @@ from conftest import patch_data_dir
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.mcp_tools import diagnostics_tools, report_tools
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
+from test_anomaly_manifest import refusal_of, resave_manifest, unpickling_recorded
+
+EARLIER_VERSION = (
+    "Model '{model_name}' was saved by an earlier version: it has no manifest and "
+    "records no unit, so it cannot be checked before loading. Retrain it with "
+    "train_anomaly_model on healthy signals from this machine, passing overwrite=True "
+    "to replace it under the same name."
+)
 
 FS = 10_000.0
 SEGMENT_S = 0.1
@@ -119,13 +128,24 @@ def metadata(models_dir: Path, name: str) -> dict:
     )
 
 
-def variant(models_dir: Path, base: str, name: str, **changes) -> str:
-    """Copy *base*'s model files to *name*, writing *changes* into its metadata."""
+def variant(
+    models_dir: Path, base: str, name: str, *, manifest: bool = False, **changes
+) -> str:
+    """Copy *base*'s model files to *name*, writing *changes* into its metadata.
+
+    Without its manifest the copy is a model saved by an earlier version; with
+    ``manifest=True`` the manifest is copied and re-saved to match the metadata.
+    """
     for suffix in ("_model.pkl", "_scaler.pkl", "_pca.pkl"):
         shutil.copyfile(models_dir / f"{base}{suffix}", models_dir / f"{name}{suffix}")
     (models_dir / f"{name}_metadata.json").write_text(
         json.dumps({**metadata(models_dir, base), **changes}), encoding="utf-8"
     )
+    if manifest:
+        shutil.copyfile(
+            models_dir / f"{base}_manifest.json", models_dir / f"{name}_manifest.json"
+        )
+        resave_manifest(models_dir, name)
     return name
 
 
@@ -171,12 +191,12 @@ class TestHopBelowOneSample:
         assert_one_sample_hop(result)
 
     @pytest.mark.parametrize("ratio", [1.0, 1.5])
-    def test_saved_ratio_of_one_or_above_advances_one_sample(
+    def test_a_saved_ratio_of_one_or_above_is_refused_as_an_earlier_version(
         self, sandbox, trained, probe, ratio
     ):
-        """A model saved before the ratio was checked can carry 1 or above,
-        which leaves zero or a negative number of samples between segment
-        starts. The prediction advances one sample at a time."""
+        """A model saved before the ratio was checked can carry 1 or above. No
+        current trainer writes one, and without a manifest it is refused as a
+        model saved by an earlier version, before anything is un-pickled."""
         name = variant(
             sandbox.models,
             trained,
@@ -184,9 +204,11 @@ class TestHopBelowOneSample:
             overlap_ratio=ratio,
         )
 
-        result = predict(probe, name)
+        with unpickling_recorded() as calls:
+            message = refusal_of(lambda: predict(probe, name))
 
-        assert_one_sample_hop(result)
+        assert message == EARLIER_VERSION.format(model_name=name)
+        assert calls == []
 
 
 class TestHopOfAtLeastOneSample:
@@ -213,6 +235,7 @@ class TestHopOfAtLeastOneSample:
             sandbox.models,
             trained,
             f"hop_valid_{ratio:g}".replace(".", "_"),
+            manifest=True,
             overlap_ratio=ratio,
         )
 
@@ -231,9 +254,10 @@ class TestSegmentOfNoSamples:
 
     @pytest.mark.parametrize("ratio", [0.5, HIGH_OVERLAP, 1.0])
     def test_zero_length_segment_is_refused(self, sandbox, trained, probe, ratio):
-        """A segment duration of 0.00005 s at 10 kHz is int(0.5) = 0 samples.
-        The one-sample hop applies only to a segment of at least one sample;
-        a segment of no samples is refused, whatever the ratio."""
+        """A segment duration of 0.00005 s at 10 kHz is int(0.5) = 0 samples. No
+        current trainer writes such a model; without a manifest it is refused as
+        a model saved by an earlier version, whatever the ratio, before anything
+        is un-pickled."""
         assert int(0.00005 * FS) == 0
         name = variant(
             sandbox.models,
@@ -243,14 +267,11 @@ class TestSegmentOfNoSamples:
             overlap_ratio=ratio,
         )
 
-        with pytest.raises(ValueError) as caught:
-            predict(probe, name)
+        with unpickling_recorded() as calls:
+            message = refusal_of(lambda: predict(probe, name))
 
-        assert str(caught.value) == (
-            "A segment of 5e-05 s holds no samples at 10000 Hz, so no features "
-            "can be computed from it. Retrain the model with a segment_duration "
-            "of at least one sample period, 0.0001 s at this rate."
-        )
+        assert message == EARLIER_VERSION.format(model_name=name)
+        assert calls == []
 
     def test_negative_length_segment_is_refused(self, sandbox, trained, probe):
         """A negative segment duration is a segment of no samples too."""
@@ -262,11 +283,8 @@ class TestSegmentOfNoSamples:
             overlap_ratio=0.5,
         )
 
-        with pytest.raises(ValueError) as caught:
-            predict(probe, name)
+        with unpickling_recorded() as calls:
+            message = refusal_of(lambda: predict(probe, name))
 
-        assert str(caught.value) == (
-            "A segment of -0.1 s holds no samples at 10000 Hz, so no features "
-            "can be computed from it. Retrain the model with a segment_duration "
-            "of at least one sample period, 0.0001 s at this rate."
-        )
+        assert message == EARLIER_VERSION.format(model_name=name)
+        assert calls == []

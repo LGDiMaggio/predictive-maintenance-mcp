@@ -17,7 +17,6 @@ notifications; any fact a caller needs is carried by the return value.
 
 import logging
 import json
-import pickle
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -70,7 +69,13 @@ from ._utils import refusal_boundary, resolve_model_paths, resolve_signal
 
 # Canonical modular twin of the ISO evaluation tool (module-level function
 # since U6) — replaces the former runtime import from the deprecated monolith.
-from .diagnostics_tools import assess_severity, declared_rpm
+from .diagnostics_tools import (
+    assess_severity,
+    checked_anomaly_model,
+    declared_rpm,
+    load_anomaly_model,
+    refuse_incompatible_signal,
+)
 from ..signal_processing.spectral import (
     amplitude_spectrum,
     envelope_analysis_arrays,
@@ -731,11 +736,14 @@ async def generate_pca_visualization_report(
 
     Raises:
         FileNotFoundError: If the model does not exist.
-        ValueError: If a signal_id is not loaded or has no sampling rate,
-            overlap_ratio is not at least 0 and below 1, segment_duration is
-            not above 0, segment_duration or overlap_ratio differs from the
-            model's training values, a true label is not one of the accepted
-            labels, or the model kept only one PCA component.
+        ValueError: If a signal_id is not loaded; a test signal has no stored
+            sampling rate or one the model was not trained at, or declares no
+            unit or another unit than the model's; the model was saved by an
+            earlier version, cannot be read, or does not match its manifest;
+            overlap_ratio is not at least 0 and below 1; segment_duration is
+            not above 0; segment_duration or overlap_ratio differs from the
+            model's training values; a true label is not one of the accepted
+            labels; or the model kept only one PCA component.
 
     Example (with validation):
         >>> generate_pca_visualization_report(
@@ -749,9 +757,11 @@ async def generate_pca_visualization_report(
     try:
         overlap_ratio = validate_overlap_ratio(overlap_ratio)
     except InvalidInputError as refusal:
-        # A ratio of 1 or above can still be the one a model saved before the
-        # ratio was checked recorded; that is decided once its metadata is
-        # read. Every other value is refused here, before any read.
+        # A ratio of 1 or above is decided once the model's files are checked,
+        # so a model saved by an earlier version, which can record one, gets
+        # its own refusal; a checked model keeps it only if its metadata
+        # records exactly that ratio. Every other value is refused here,
+        # before any read.
         if not (
             isinstance(overlap_ratio, (int, float))
             and not isinstance(overlap_ratio, bool)
@@ -766,34 +776,32 @@ async def generate_pca_visualization_report(
     }
     logger.info(f"Generating PCA visualization for model '{model_name}'...")
 
-    # Load model, scaler, PCA — validate the name and contain every derived
-    # path before un-pickling (single source of truth in path_safety).
+    # Validate the name and contain every derived path before reading
+    # (single source of truth in path_safety).
     _model_paths = resolve_model_paths(MODELS_DIR, model_name)
     model_path = _model_paths.model
-    scaler_path = _model_paths.scaler
-    pca_path = _model_paths.pca
-    metadata_path = _model_paths.metadata
 
     if not model_path.exists():
         if overlap_refusal is not None:
             raise overlap_refusal
         raise FileNotFoundError(f"Model not found: {model_path}")
 
-    with open(metadata_path, "r") as f:
-        model_metadata = json.load(f)
+    saved = checked_anomaly_model(_model_paths, model_name)
+    model_metadata = saved.metadata
     if overlap_refusal is not None:
-        # Only exactly the recorded legacy ratio is accepted; the model is then
+        # Only exactly the recorded ratio is accepted; the model is then
         # scored one sample apart, as predict_anomalies scores it.
         if float(overlap_ratio) != float(model_metadata["overlap_ratio"]):
             raise overlap_refusal
         overlap_ratio = float(overlap_ratio)
 
-    with open(model_path, "rb") as f:
-        model = pickle.load(f)
-    with open(scaler_path, "rb") as f:
-        scaler = pickle.load(f)
-    with open(pca_path, "rb") as f:
-        pca = pickle.load(f)
+    test_signals = []
+    for sid in test_signal_ids or []:
+        signal_data, sig_info = resolve_signal(sid, require_sampling_rate=False)
+        fs = refuse_incompatible_signal(sid, sig_info, saved.manifest, model_name)
+        test_signals.append((sid, signal_data, fs))
+
+    model, scaler, pca = load_anomaly_model(saved, model_name)
 
     if pca.n_components_ < 2:
         raise InvalidInputError(
@@ -824,10 +832,8 @@ async def generate_pca_visualization_report(
     test_data_list = []
     last_sampling_rate: Optional[float] = None
 
-    if test_signal_ids:
-        for sid in test_signal_ids:
-            signal_data, sig_info = resolve_signal(sid)
-            fs = sig_info.sampling_rate
+    if test_signals:
+        for sid, signal_data, fs in test_signals:
             last_sampling_rate = fs
 
             # Segment and extract features (per-signal sampling rate) by the

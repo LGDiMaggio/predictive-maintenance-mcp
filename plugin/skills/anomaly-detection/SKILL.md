@@ -28,7 +28,7 @@ Gather signals representing NORMAL machine operation. Check what is loaded
 with `list_signals(scope="memory")`; browse files with
 `list_signals(scope="disk")`. Load the training set in one atomic batch:
 
-Call `load_signal(filepath=["real_train/baseline_1.csv", "real_train/baseline_2.csv"], signal_unit="g")`
+Call `load_signal(filepath=["real_train/baseline_1.csv", "real_train/baseline_2.csv"], signal_unit="<unit>")`, where `<unit>` is the unit the sensor recorded in (g, m/s2, mm/s or m/s). Ask the user for it; never assume it.
 
 The batch is fail-fast: if any file is missing or an id collides, ONE error
 names the offending entries and nothing is loaded. For raw binary files
@@ -78,7 +78,7 @@ ratio). If too many are flagged, review the baseline data with the user.
 
 #### Step 1 — Load the Target Signal
 
-Call `load_signal(filepath="<file>", signal_unit="g")`.
+Call `load_signal(filepath="<file>", signal_unit="<unit>")` with the unit the sensor recorded in (g, m/s2, mm/s or m/s). Ask the user for it; never assume it.
 
 #### Step 2 — Run Prediction
 
@@ -117,7 +117,7 @@ a healthy signal and faulty, fault, anomaly or anomalous for a faulty one.
 
 - Training requires signals from the SAME machine under normal conditions —
   mixing machines produces unreliable models
-- A model trained at one sampling rate applies to signals at that rate
+- predict_anomalies and generate_pca_visualization_report refuse a signal whose sampling rate or unit does not match the model, and a model saved by an earlier version; declare each signal's unit and rate when you load it
 - Retraining is needed when operating conditions change significantly
 - The anomaly model supplements, but does NOT replace, physics-based
   diagnosis and expert judgment

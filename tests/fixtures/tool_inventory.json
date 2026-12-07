@@ -3220,6 +3220,11 @@
             "title": "Overlap Ratio",
             "type": "number"
           },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
           "pca_variance": {
             "default": 0.95,
             "title": "Pca Variance",

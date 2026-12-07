@@ -339,7 +339,7 @@ class TestTrainingIsDeterministic:
         first_result = train(**kwargs)
         first_files = artefacts(sandbox.models, name)
         first_prediction = predict(probe, name)
-        second_result = train(**kwargs)
+        second_result = train(**kwargs, overwrite=True)
         second_files = artefacts(sandbox.models, name)
         second_prediction = predict(probe, name)
 

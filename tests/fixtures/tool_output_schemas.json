@@ -5127,7 +5127,7 @@
           }
         ],
         "default": null,
-        "description": "Anomaly detection results (health, ratio, score)",
+        "description": "Anomaly detection results (health, ratio, score) when a model gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was found. A section that is not computed adds no evidence.",
         "title": "Anomaly Detection"
       },
       "bearing_check": {
@@ -8615,6 +8615,25 @@
         "description": "Ratio of anomalies (0-1)",
         "title": "Anomaly Ratio",
         "type": "number"
+      },
+      "library_version_differences": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Libraries whose installed version differs from the version the model was trained with, as {library: {\"trained\": version, \"installed\": version}}; None when every version matches. A difference does not stop the prediction; retraining under the installed versions removes it.",
+        "title": "Library Version Differences"
       },
       "model_name": {
         "description": "Name of the trained model used",
