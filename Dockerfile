@@ -62,19 +62,30 @@ RUN mkdir -p /app/data /app/models /app/reports /app/resources/cache /app/resour
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
-# Default: SSE transport on 0.0.0.0:8000 (override via env or CLI)
-ENV MCP_TRANSPORT=sse
+# Default: the stdio transport, as server.json declares; no port is opened.
+# SSE or streamable HTTP run only through an explicit MCP_TRANSPORT setting.
+# MCP_HOST and MCP_PORT take effect only then: the server binds every
+# container interface, so that a published port reaches it
+# (docs/DEPLOYMENT.md, Option C). Over stdio they are ignored, and the
+# server says so in its log.
+ENV MCP_TRANSPORT=stdio
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 
+# The port the server listens on when MCP_TRANSPORT selects SSE or
+# streamable HTTP. EXPOSE publishes nothing by itself.
 EXPOSE 8000
 
 # Build-time check: the installed package must import cleanly
 RUN python -c "from predictive_maintenance_mcp.server import mcp; print('Server imports OK')"
 
-# Runtime health check: the SSE/HTTP port must accept connections
-# (shell form so $MCP_PORT is expanded; irrelevant for stdio deployments)
+# Runtime health check. Over SSE or streamable HTTP the port must accept
+# connections. Over stdio no socket is opened, so there is nothing to probe
+# and the check passes while the container runs. Select the transport and the
+# port with MCP_TRANSPORT and MCP_PORT, not with --transport and --port, so
+# that this check probes the port the server listens on. Empty variables
+# count as unset, as they do for the server.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import os, socket; socket.create_connection(('127.0.0.1', int(os.environ.get('MCP_PORT', '8000'))), timeout=3)" || exit 1
+    CMD python -c "import os, socket; t = (os.environ.get('MCP_TRANSPORT') or '').strip() or 'stdio'; p = (os.environ.get('MCP_PORT') or '').strip() or '8000'; t == 'stdio' or socket.create_connection(('127.0.0.1', int(p)), timeout=3)" || exit 1
 
 ENTRYPOINT ["predictive-maintenance-mcp"]

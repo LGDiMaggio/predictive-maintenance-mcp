@@ -1,20 +1,34 @@
-# Docker Compose for HTTPS deployment (e.g. Microsoft Copilot Studio)
+# Docker Compose for an HTTPS deployment behind a reverse proxy
+#
+# The image starts over stdio by default. This recipe runs the server over SSE
+# through the settings below and publishes its port on 127.0.0.1, not on other
+# interfaces. The server does not authenticate its clients.
 #
 # Usage:
 #   1. Edit Caddyfile: replace mcp.example.com with your domain
-#   2. docker compose up -d
-#   3. Caddy auto-provisions a TLS certificate via Let's Encrypt
-#   4. Connect Copilot Studio to: https://mcp.example.com/sse
+#   2. Add authentication to the Caddyfile, as the Authentication section of
+#      docs/DEPLOYMENT.md describes, keeping mcp-server:8000 as the upstream.
+#      The Caddyfile as shipped forwards every request.
+#   3. Uncomment the caddy service below and remove the ports entry of
+#      mcp-server
+#   4. docker compose up -d
+#   5. Caddy obtains a TLS certificate for your domain
+#   6. Connect your MCP client to: https://mcp.example.com/sse
+#      (for streamable HTTP, set MCP_TRANSPORT=streamable-http and connect to
+#      https://mcp.example.com/mcp)
 #
-# For local testing (no TLS):
+# For local testing on this machine (no TLS):
 #   docker compose up mcp-server
-#   → http://localhost:8000/sse
+#   then connect to http://127.0.0.1:8000/sse
 
 services:
   mcp-server:
     build: .
     restart: unless-stopped
     environment:
+      # SSE through explicit settings (the image default is stdio). Inside the
+      # container the server binds every interface, so that the published port
+      # and the caddy service can reach it; `ports` below limits the host side.
       - MCP_TRANSPORT=sse
       - MCP_HOST=0.0.0.0
       - MCP_PORT=8000
@@ -27,7 +41,9 @@ services:
       # authentication. See docs/DEPLOYMENT.md.
       # - PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1
     ports:
-      - "8000:8000"   # remove this line when using caddy
+      # This machine's loopback interface only. Remove this entry when the
+      # caddy service serves the port.
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/app/data:ro
       - ./resources:/app/resources:ro
