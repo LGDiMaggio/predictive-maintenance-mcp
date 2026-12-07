@@ -32,6 +32,7 @@ import json
 import os
 import platform
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -221,6 +222,65 @@ def test_a_failed_run_still_writes_a_record_that_does_not_verify(
     summary = (tmp_path / "failed" / "summary.md").read_text("utf-8")
     assert f"- Failure: {record['run']['failure']}" in summary
     assert "FAIL calls" in capsys.readouterr().out
+
+
+def _first_ctrl_c():
+    # The runner's own SIGINT handler cancels the run, which then ends in a bare
+    # KeyboardInterrupt.
+    signal.raise_signal(signal.SIGINT)
+
+
+def _ctrl_c_inside_a_call():
+    # Raised inside the client session, it leaves the task groups wrapped in
+    # exception groups.
+    raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize(
+    "ctrl_c",
+    [_first_ctrl_c, _ctrl_c_inside_a_call],
+    ids=["first-ctrl-c", "ctrl-c-inside-a-call"],
+)
+def test_an_interrupted_run_writes_the_calls_it_made_then_stops(
+    server_is_this_checkout, tmp_path, monkeypatch, ctrl_c
+):
+    """Ctrl+C during a call still leaves a record of the calls already made, which
+    does not verify, and the interrupt still stops the launcher."""
+    real_call = launcher._call
+    made = []
+
+    async def interrupted_at_the_third_call(client, step, *rest):
+        if len(made) == 2:
+            ctrl_c()
+        made.append(step)
+        return await real_call(client, step, *rest)
+
+    monkeypatch.setattr(launcher, "_call", interrupted_at_the_third_call)
+
+    with pytest.raises(BaseException) as raised:
+        launcher.run(tmp_path / "interrupted")
+
+    escaped = raised.value
+    while isinstance(escaped, BaseExceptionGroup) and len(escaped.exceptions) == 1:
+        escaped = escaped.exceptions[0]
+    assert type(escaped) is KeyboardInterrupt
+    evidence = tmp_path / "interrupted" / "evidence.json"
+    assert evidence.is_file(), "the interrupted run wrote no record"
+    record = json.loads(evidence.read_text("utf-8"))
+    assert record["run"]["completed"] is False
+    assert record["run"]["failure"] == (
+        f"KeyboardInterrupt:  (calls recorded: 2 of {len(PLANNED_CALLS)})"
+    )
+    assert [(call["step"], call["status"]) for call in record["calls"]] == [
+        ("generate", "ok"),
+        ("load_declared", "ok"),
+    ]
+    results = {
+        name: (outcome, detail) for name, outcome, detail in launcher.verify(evidence)
+    }
+    assert results["calls"][0] == "FAIL"
+    assert "the run did not complete" in results["calls"][1]
+    assert results["summary"] == ("PASS", "")
 
 
 def test_the_server_sees_no_local_pmm_or_pdm_setting(tmp_path, monkeypatch):

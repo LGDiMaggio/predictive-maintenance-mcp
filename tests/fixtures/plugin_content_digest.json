@@ -34,7 +34,11 @@
     },
     {
       "version": "1.5.4",
-      "digest": "4574a8fa4bd49082027ade461ec2d314806340a622d04853173408ba40f3e3bc"
+      "digest": "2706ffadb9a87c8f6a2f9a4fcdb41d38416f05d3455c2e07b5203adfd79bdcb7"
+    },
+    {
+      "version": "1.5.5",
+      "digest": "acc45477256da6a391220dbe514517a0f651c9b284c2808ca1b0ba9c8d296586"
     }
   ]
 }

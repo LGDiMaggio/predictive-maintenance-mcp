@@ -86,10 +86,12 @@ jobs:
         docker run --rm --entrypoint pip pmm-image-check freeze --all > results/pip-freeze.txt
         python -m tools.cpu_requirements check-freeze --freeze results/pip-freeze.txt --base results/base-freeze.txt
 
-    # Blocking. The server starts and its health check passes (F1).
-    - name: Start the container and wait for its health check
+    # Blocking. Started over SSE through explicit settings, as the compose
+    # recipe starts it, the server binds its port and its health check passes.
+    # The image default is stdio, which opens no port.
+    - name: Start the container over SSE and wait for its health check
       run: |
-        docker run -d --name pmm-f1 pmm-image-check
+        docker run -d --name pmm-f1 -e MCP_TRANSPORT=sse -e MCP_HOST=0.0.0.0 pmm-image-check
         status=starting
         for _ in $(seq 1 30); do
           status=$(docker inspect --format '{{.State.Health.Status}}' pmm-f1)
@@ -100,6 +102,15 @@ jobs:
         docker rm -f pmm-f1
         echo "health: $status"
         test "$status" = healthy
+
+    # Blocking. Started with no settings, the server runs over stdio and
+    # answers an MCP initialize request on its standard input; its standard
+    # output carries nothing before the answer.
+    - name: Start the container over stdio and read its initialize answer
+      run: |
+        { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"image-check","version":"0"}}}'; sleep 20; } \
+          | timeout 120 docker run -i --rm pmm-image-check > results/stdio-initialize.txt 2> results/stdio-start.log || true
+        python -c "import json; m = json.loads(open('results/stdio-initialize.txt').readline()); assert m.get('id') == 1 and 'result' in m, m; print('stdio initialize: ok')"
 
     # Recorded. A second build without cache installs the same packages. Equal
     # pip freeze output alone proves neither reproducibility nor equivalence.
