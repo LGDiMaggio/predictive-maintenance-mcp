@@ -24,6 +24,34 @@ An open-source [MCP](https://modelcontextprotocol.io/) server that turns LLMs in
 
 ---
 
+## What a Result Looks Like
+
+This is a saved result of a server run on 7 December 2026 (main branch, commit f1aa029). **The signal is synthetic.** The server generated it from a fixed seed; it is not a measurement from a machine.
+
+| You ask | The server answers |
+|---------|--------------------|
+| What is the main frequency? | 25.0 Hz |
+| How severe is the vibration? | 44.10 mm/s RMS, zone D on a scale from A to D |
+| How severe is it, if nobody declared the unit? | Refused: it never guesses a unit from the amplitude |
+| What is the diagnosis, if nobody gave the shaft speed? | Refused: it names the ways to give the speed |
+
+Zone D is the expected answer for the amplitude the generator uses. It says nothing about a real machine, and no bearing check was run. The zone boundaries come from ISO 10816-3:2009, with the server's default machine group and support type.
+
+### Check the setup without an MCP client
+
+You can reproduce this result on your computer. You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/). If a command is still not found after you install them, close the terminal and open a new one.
+
+```bash
+git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+cd predictive-maintenance-mcp
+uv sync --locked
+uv run python examples/first_verified_value/first_value.py
+```
+
+The last command starts the server, runs it on the seeded synthetic signal and checks the result against a known answer ([details](examples/first_verified_value/README.md)). Two of its eight calls are meant to be refused; the log shows them as `refused, as expected`. The run passed if its last line starts with `VERIFIED`. This shows that the local chain works, not that a diagnosis is right for your machine.
+
+---
+
 ## Choose Your Path
 
 | You are | Start here |
@@ -112,8 +140,6 @@ The file name carries the fault label, but the server never reads names. Ask whi
 **Use your own data.** Put a single-column CSV without a header row where the server can read it (a folder of yours under `data/signals/`, or an absolute path), add a `<name>_metadata.json` next to it with `sampling_rate` and `signal_unit` (for example `"g"`), and ask for the analysis stating the shaft speed. Details and traps: [Use Your Own Data](docs/QUICKSTART_ENGINEER.md#use-your-own-data). An export with a header, a units row, a preamble or several channels goes through the signal import instead, which reads the file as it is and asks you for every value it cannot verify (on the main branch, not yet in a published release): [Signal Import Guide](docs/IMPORT_GUIDE.md).
 
 > **Other clients**: the [manual setup in INSTALL.md](INSTALL.md#manual-setup-windows--macos--linux) shows the server entry that Claude Desktop uses. For Claude Code, see the [plugin](#claude-code-plugin). VS Code, Cursor and other MCP clients have not been verified with this server.
-
-**Check the setup without an MCP client.** `uv sync --locked`, then `uv run python examples/first_verified_value/first_value.py`, runs the server on a seeded synthetic signal and checks the result against a known answer ([details](examples/first_verified_value/README.md)). Synthetic data only: it shows that the local chain works, not that a diagnosis is right for your machine.
 
 ---
 
