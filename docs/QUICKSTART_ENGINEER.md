@@ -100,14 +100,15 @@ What differences do you see?
 
 ## Anomaly Detection
 
-Train on healthy references, then score the rest:
+Train on healthy references, then score signals recorded at the same sampling rate:
 
 ```
 Train an anomaly detection model using real_train/baseline_1.csv and real_train/baseline_2.csv
-as healthy references. Then evaluate all the fault signals in real_train against it.
+as healthy references. Then evaluate real_train/OuterRaceFault_1.csv and
+real_train/OuterRaceFault_2.csv against it.
 ```
 
-The model learns the normal pattern from the baselines; each scored signal returns the share of segments outside that pattern. With your own data, train on acquisitions you know to be healthy and keep them in a folder of their own.
+The model learns the normal pattern from the baselines; each scored signal returns the share of segments outside that pattern. Score a signal only with a model trained at its sampling rate: the baselines and these two fault signals are at 97,656 Hz, and the other fault signals in `real_train/` are at 48,828 Hz. With your own data, train on acquisitions you know to be healthy and keep them in a folder of their own.
 
 ---
 
