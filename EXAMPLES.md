@@ -715,12 +715,13 @@ You have vibration data from bearing tests. Some signals are from healthy bearin
 
 **Validation Data** (Mix of healthy and faulty):
 - `real_train/baseline_1.csv` (portion) - Should classify as healthy
-- `real_train/InnerRaceFault_vload_1.csv` - Should detect as anomaly
+- `real_train/OuterRaceFault_1.csv` - Outer race fault, used to tune the model
 
 **Test Data** (Real-world testing):
 - `real_test/baseline_3.csv` - Healthy baseline test
-- `real_test/InnerRaceFault_vload_6.csv` - Inner race fault test
-- `real_test/OuterRaceFault_vload_6.csv` - Outer race fault test
+- `real_test/OuterRaceFault_3.csv` - Outer race fault test
+
+All of these signals are at 97656 Hz, the rate of the healthy baselines. The inner race fault files and the `OuterRaceFault_vload` files are at 48828 Hz, so they are not used to tune or test the model.
 
 ### Step-by-Step
 
@@ -736,14 +737,14 @@ Use parameters:
 - Model type: OneClassSVM
 - PCA variance: 0.95
 - Segment duration: 0.1 seconds (ML default, not 1.0s!)
-- Model name: "bearing_health_model"
+- Model name: "baseline_97656_model"
 
 For validation, include:
-- Faulty: real_train/InnerRaceFault_vload_1.csv
+- Faulty: real_train/OuterRaceFault_1.csv
 
 Note: LLM will auto-detect sampling rates from metadata files.
 The tool automatically reads {filename}_metadata.json for each signal.
-Different files may have different sampling rates (97656 Hz vs 48828 Hz).
+Use validation and fault signals recorded at the sampling rate of the healthy signals (97656 Hz here).
 If metadata is missing, tool will raise an error requesting sampling_rate.
 0.1s segments with 50% overlap → many segments for statistical representation.
 
@@ -763,7 +764,7 @@ The tool supports TWO validation strategies for healthy data:
 ```
 Provide healthy_validation_files explicitly:
 - healthy_validation_files: ["real_test/baseline_3.csv"]
-- fault_signal_files: ["real_train/InnerRaceFault_vload_1.csv"]
+- fault_signal_files: ["real_train/OuterRaceFault_1.csv"]
 ```
 - **Behavior**: Uses provided validation files AS-IS (no splitting)
 - **Model**: Trains on 100% of training data (baseline_1.csv, baseline_2.csv)
@@ -774,7 +775,7 @@ Provide healthy_validation_files explicitly:
 **Validation Strategy 2: AUTO-SPLIT (80/20)** - Default if no validation files
 ```
 Do NOT provide healthy_validation_files:
-- fault_signal_files: ["real_train/InnerRaceFault_vload_1.csv"]
+- fault_signal_files: ["real_train/OuterRaceFault_1.csv"]
 ```
 - **Behavior**: Automatically splits training data 80/20
 - **Model**: Retrains on 80% of training data
@@ -784,23 +785,25 @@ Do NOT provide healthy_validation_files:
 
 **LLM Prompt Examples:**
 
+These prompts are alternatives to the Step 1 prompt, not further steps. Send only one of them.
+
 Option 1 (Explicit validation files):
 ```
 Train anomaly detection model:
 - Training: real_train/baseline_1.csv, real_train/baseline_2.csv
 - Validation (healthy): real_test/baseline_3.csv
-- Validation (fault): real_train/InnerRaceFault_vload_1.csv
+- Validation (fault): real_train/OuterRaceFault_1.csv
 - Model: OneClassSVM
-- Model name: "bearing_health_model"
+- Model name: "baseline_97656_model"
 ```
 
 Option 2 (Auto-split):
 ```
 Train anomaly detection model:
 - Training: real_train/baseline_1.csv, real_train/baseline_2.csv
-- Validation (fault): real_train/InnerRaceFault_vload_1.csv
+- Validation (fault): real_train/OuterRaceFault_1.csv
 - Model: OneClassSVM
-- Model name: "bearing_health_model"
+- Model name: "baseline_97656_model"
 
 Note: The tool will automatically split training data 80/20 for validation.
 ```
@@ -859,41 +862,27 @@ The tool will return different information based on training mode:
 **SEMI-SUPERVISED Mode Output (with fault validation):**
 ```json
 {
-  "model_path": "models/bearing_health_model_model.pkl",
-  "scaler_path": "models/bearing_health_model_scaler.pkl",
-  "pca_path": "models/bearing_health_model_pca.pkl",
+  "model_path": "models/baseline_97656_model_model.pkl",
+  "scaler_path": "models/baseline_97656_model_scaler.pkl",
+  "pca_path": "models/baseline_97656_model_pca.pkl",
   "training_mode": "semi-supervised",
   "training_samples": 190,
   "features_per_sample": 17,
   "pca_components": 8,
   "pca_variance_explained": 0.956,
   "segment_duration": 0.1,
-  "overlap_ratio": 0.5,
-  "best_params": {
-    "kernel": "rbf",
-    "nu": 0.05,
-    "gamma": 0.01
-  },
-  "validation_accuracy": 0.93,
-  "validation_details": "Healthy: 46/48 correct (95.8%), Fault: 54/59 detected (91.5%)",
-  "validation_metrics": {
-    "healthy_correct": 46,
-    "healthy_total": 48,
-    "healthy_accuracy": 0.958,
-    "fault_detected": 54,
-    "fault_total": 59,
-    "fault_accuracy": 0.915,
-    "overall_accuracy": 0.93
-  }
+  "overlap_ratio": 0.5
 }
 ```
+
+This mode also returns the tuned parameters and the validation results (`validation_accuracy`, `validation_details` and `validation_metrics`). Read them from your own run.
 
 **UNSUPERVISED Mode Output (no fault validation):**
 ```json
 {
-  "model_path": "models/bearing_health_model_model.pkl",
-  "scaler_path": "models/bearing_health_model_scaler.pkl",
-  "pca_path": "models/bearing_health_model_pca.pkl",
+  "model_path": "models/baseline_97656_model_model.pkl",
+  "scaler_path": "models/baseline_97656_model_scaler.pkl",
+  "pca_path": "models/baseline_97656_model_pca.pkl",
   "training_mode": "unsupervised",
   "training_samples": 120,
   "features_per_sample": 17,
@@ -914,12 +903,9 @@ The tool will return different information based on training mode:
 - ✅ Model trained on 190 segments (80% used, 20% reserved for validation)
 - ✅ 17 time-domain features extracted per segment
 - ✅ PCA reduced to 8 components (95.6% variance retained)
-- ✅ **SUPERVISED**: Parameters optimized via grid search → nu=0.05, gamma=0.01
+- ✅ **SUPERVISED**: Parameters optimized via grid search
 - ✅ **UNSUPERVISED**: Parameters auto-calculated → nu=0.0913 (based on √n), gamma='scale'
-- ✅ **Validation (supervised only)**: 
-  - **Healthy validation**: 46/48 correct (95.8%) - Low false positive rate ✓
-  - **Fault detection**: 54/59 detected (91.5%) - High sensitivity ✓
-  - **Overall balanced accuracy**: 93% (combines both metrics)
+- ✅ **Validation (supervised only)**: healthy segments classified correctly, fault segments detected, and the balanced accuracy that combines both
 
 **Important**: LLM must inform user about:
 - **Training mode**: "Training in SUPERVISED mode with GridSearchCV" or "Training in UNSUPERVISED mode with automatic parameters"
@@ -928,7 +914,7 @@ The tool will return different information based on training mode:
 - Number of training files vs number of segments
 - Segment duration used (0.1s for ML, not 1.0s for FFT!)
 - Signal durations (baseline_1: 6.0s, baseline_2: 6.0s → total 12.0s → 238 segments → 190 training + 48 validation)
-- **Parameter optimization**: "Tested 20 parameter combinations, best: nu=0.05, gamma=0.01" (supervised) or "Auto-calculated nu=0.0913 based on sample size" (unsupervised)
+- **Parameter optimization**: "Tested 20 parameter combinations, best: nu=X, gamma=Y" (supervised) or "Auto-calculated nu=0.0913 based on sample size" (unsupervised)
 - **Balanced validation**: "Tested on BOTH healthy (specificity) and fault (sensitivity) data"
 - If metadata missing: "ERROR: No metadata found - please provide sampling_rate or create metadata file"
 
@@ -936,70 +922,26 @@ The tool will return different information based on training mode:
 
 Test the model on unseen data:
 ```
-Predict anomalies in real_test/baseline_3.csv using bearing_health_model
+Predict anomalies in real_test/baseline_3.csv using baseline_97656_model
 
 Expected: Should classify as healthy (low anomaly ratio)
 ```
 
 **Step 4: Review predictions for healthy test signal**
 
-Results:
-```json
-{
-  "num_segments": 30,
-  "anomaly_count": 2,
-  "anomaly_ratio": 0.067,
-  "overall_health": "Healthy",
-  "confidence": "High",
-  "signal_duration": 6.0,
-  "segment_duration": 0.2,
-  "predictions": [1, 1, 1, 1, 1, 1, 1, -1, 1, 1, ...],
-  "anomaly_scores": [-0.23, -0.18, -0.15, ..., 0.82, -0.12, ...]
-}
-```
-
-**Interpretation:**
-- ✅ 30 segments analyzed (6.0s signal / 0.2s segments)
-- ✅ 2 anomalous segments detected (6.7% of signal)
-- ✅ **Overall: Healthy** (< 10% anomalies)
-- � **Action**: Continue normal operation
+Read `anomaly_ratio` and `overall_health` from your own run. A ratio below 0.1 is labelled "Healthy": few segments fall outside the pattern of the baselines.
 
 **Step 5: Test on faulty bearing**
 
 ```
-Predict anomalies in real_test/InnerRaceFault_vload_6.csv using bearing_health_model
-
-Expected: Should detect high anomaly ratio
+Predict anomalies in real_test/OuterRaceFault_3.csv using baseline_97656_model
 ```
 
-Results:
-```json
-{
-  "num_segments": 30,
-  "anomaly_count": 24,
-  "anomaly_ratio": 0.80,
-  "overall_health": "Faulty",
-  "confidence": "High",
-  "signal_duration": 6.0,
-  "segment_duration": 0.2
-}
-```
+**Interpretation:** read `anomaly_ratio`, the share of segments outside the pattern of the healthy baselines. `overall_health` is "Healthy" below 0.1, "Suspicious" below 0.3 and "Faulty" from 0.3. A high ratio says that the signal differs from the baselines. It does not show that there is a fault, or which one: follow up with the envelope analysis before planning any work.
 
-**Interpretation:**
-- ✅ 30 segments analyzed
-- ⚠️ 24 anomalous segments (80% of signal)
-- 🔴 **Overall: FAULTY** (> 30% anomalies)
-- 🔴 **Action**: Immediate inspection and bearing replacement
+**Step 6: Stay at the training sampling rate**
 
-**Step 6: Test on different fault type**
-
-```
-Predict anomalies in real_test/OuterRaceFault_vload_6.csv using bearing_health_model
-
-Expected: Should also detect as faulty
-```
-
-Results show high anomaly ratio → Model generalizes to different fault types!
+This model is trained at 97656 Hz, so use it only on signals recorded at 97656 Hz. A signal at another rate needs a model trained on healthy signals at that rate, and this dataset has no healthy signal at 48828 Hz.
 
 **Step 7: Visualize PCA Space (NEW TOOL!)**
 
@@ -1007,22 +949,19 @@ To understand how the model separates healthy from faulty bearings in 2D space:
 
 **Option A - Predictions Only (No Ground Truth):**
 ```
-Generate PCA visualization report for bearing_health_model with test signals:
+Generate PCA visualization report for baseline_97656_model with test signals:
 - real_test/baseline_3.csv
-- real_test/InnerRaceFault_vload_6.csv
-- real_test/OuterRaceFault_vload_6.csv
+- real_test/OuterRaceFault_3.csv
 ```
 
 **Option B - With Validation (Ground Truth Provided):**
 ```
-Generate PCA visualization report for bearing_health_model with test signals:
+Generate PCA visualization report for baseline_97656_model with test signals:
 - real_test/baseline_3.csv
-- real_test/InnerRaceFault_vload_6.csv
-- real_test/OuterRaceFault_vload_6.csv
+- real_test/OuterRaceFault_3.csv
 And true labels:
 - baseline_3.csv: healthy
-- InnerRaceFault_vload_6.csv: faulty
-- OuterRaceFault_vload_6.csv: faulty
+- OuterRaceFault_3.csv: faulty
 ```
 
 This creates an interactive HTML report showing:
@@ -1043,7 +982,7 @@ This creates an interactive HTML report showing:
 - Per-file accuracy breakdown
 - Shows which files had prediction errors
 
-The report is saved to `reports/pca_visualization_bearing_health_model.html`
+The report is saved to `reports/pca_visualization_baseline_97656_model.html`
 
 **Step 8: Compare Features with Violin Plots (NEW TOOL!)**
 
@@ -1076,18 +1015,14 @@ The report is saved to `reports/feature_comparison_Healthy_vs_Inner_Fault_vs_Out
 ✅ **Automated monitoring system** that:
 - Detects anomalies using only healthy baseline training data
 - Provides early warning (detects faults before failure)
-- Generalizes to different fault types (inner race, outer race)
 - Uses real experimental bearing data
-- **Supports multiple sampling rates** (each file auto-detected)
 - Works without specifying sampling rate (metadata required)
 - Analyzes signals in 0.1s segments (ML default)
 
 ✅ **Model Performance**:
 - Training: 2 healthy baselines (baseline_1, baseline_2)
 - **Balanced validation**: Tests BOTH healthy (specificity) and fault (sensitivity) data
-- Validation accuracy: ~93% overall (95.8% healthy correct, 91.5% fault detected)
-- Testing: Correctly identifies healthy and faulty test bearings
-- Low false positive rate: 95.8% of healthy segments correctly classified
+- Validation accuracy: reported by the training run
 
 ✅ **Visualization Tools**:
 - **PCA scatter plots**: See how model separates healthy from faulty in 2D space
@@ -1096,10 +1031,9 @@ The report is saved to `reports/feature_comparison_Healthy_vs_Inner_Fault_vs_Out
 
 ✅ **LLM Communication**:
 - Informed user about sampling rate detection per file
-- Explained training data size (190 training + 48 healthy validation + 59 fault validation)
+- Explained training data size (190 training + 48 healthy validation, plus the fault validation segments)
 - **Clarified validation strategy**: "80/20 split + fault validation for balanced metrics"
 - Reported both specificity (healthy accuracy) and sensitivity (fault detection)
-- Handled multi-rate training automatically
 
 ### When to Use ML Approach
 
@@ -1118,17 +1052,16 @@ The report is saved to `reports/feature_comparison_Healthy_vs_Inner_Fault_vs_Out
 
 1. **Always handle sampling rate correctly (CRITICAL UPDATE!):**
    - ML tools (train_anomaly_model, extract_features_from_signal): **Auto-detect PER FILE** from metadata
-   - **Each training/validation file** can have different sampling rate!
+   - **Keep validation, fault and test signals at a sampling rate the healthy training signals have**
    - FFT/Envelope/ISO: Auto-detect from signal's own metadata
    - If metadata exists → "Auto-detected sampling rate: 97656 Hz from baseline_1_metadata.json"
    - **If metadata missing → RAISE ERROR** requesting user to provide sampling_rate or create metadata
    - **NEVER use silent default** - always inform or error
-   - User can override by providing explicit sampling_rate parameter (applies to all files)
+   - An explicit sampling_rate in load_signal applies to every file of that load and must be the rate they were recorded at
 
-2. **Multi-rate training communication:**
-   - "Auto-detected sampling rates: baseline_1 (97656 Hz), baseline_2 (97656 Hz), InnerFault (48828 Hz)"
-   - "Training model with files at different sampling rates - features extracted correctly per file"
-   - "Model saved with 'multi_rate_training': true in metadata"
+2. **Sampling rate communication:**
+   - "Auto-detected sampling rates: baseline_1 (97656 Hz), baseline_2 (97656 Hz), OuterRaceFault_1 (97656 Hz)"
+   - "This signal is at 48828 Hz and the model was trained at 97656 Hz, so this model does not apply to it"
 
 3. **Training mode selection (NEW - CRITICAL!):**
    - **Ask user if they have fault data**: "Do you have any fault signal examples? Including them enables supervised optimization for better accuracy."
@@ -1139,7 +1072,7 @@ The report is saved to `reports/feature_comparison_Healthy_vs_Inner_Fault_vs_Out
    - If user provides healthy + fault signals:
      - "Training in SUPERVISED mode with GridSearchCV optimization"
      - "Testing 20 parameter combinations to find the best for your data..."
-     - "Best parameters found: nu=0.05, gamma=0.01 (validation accuracy: 95%)"
+     - "Best parameters found: nu=X, gamma=Y (validation accuracy: Z%)"
    - **Always inform about training mode** before starting
 
 4. **Parameter optimization communication:**
