@@ -67,6 +67,11 @@ ASSESSED = "assessed"
 REFUSED = "refused"
 ABSENT = "absent"
 
+#: Status of the diagnosis's anomaly section when the model it loads gave no
+#: verdict, with a ``reason`` and a ``remedy``. Such a section adds no
+#: evidence; the report states it as a refused block.
+NOT_COMPUTED = "not_computed"
+
 #: Always rendered next to ``evidence_strength``. The categorical value on its
 #: own invites a reader, or a model, to hear a probability; this sentence is
 #: what stops that reading.
@@ -251,12 +256,21 @@ def _build_bearing_block(
 
 
 def _build_anomaly_block(anomaly: Optional[dict]) -> dict:
-    """Author the anomaly block, or state that no model verdict exists."""
+    """Author the anomaly block, or state that no model verdict exists and why."""
     if not anomaly:
         return {
             "status": ABSENT,
             "statement": STATEMENTS["report_anomaly_absent"],
             "remedy": STATEMENTS["report_anomaly_absent_remedy"],
+        }
+    if anomaly.get("status") == NOT_COMPUTED:
+        return {
+            "status": REFUSED,
+            "statement": STATEMENTS["report_anomaly_not_computed"].format(
+                reason=anomaly["reason"]
+            ),
+            "reason": anomaly["reason"],
+            "remedy": anomaly["remedy"],
         }
 
     health = anomaly["overall_health"]
@@ -338,7 +352,8 @@ def score_evidence_strength(
       qualified from an indicated or several-types outcome); a withheld claim
       and one held back as inconclusive add nothing. A bearing check that was
       not computed adds nothing.
-    - Anomaly model: a "Faulty" or "Suspicious" verdict adds its points.
+    - Anomaly model: a "Faulty" or "Suspicious" verdict adds its points. A
+      section that is not computed (no verdict, with its reason) adds nothing.
     - A strongest spectral line at 1x or 2x shaft speed adds nothing: a
       shaft-rate line is expected on a rotating machine and identifies no
       fault.
@@ -354,8 +369,8 @@ def score_evidence_strength(
             refused (``status: "refused"``).
         bearing_faults: The bearing check result with its ``claim``, or None
             when no check ran.
-        anomaly: The anomaly model's result with ``overall_health``, or None
-            when no verdict exists.
+        anomaly: The anomaly model's result with ``overall_health``, a
+            not-computed section, or None when no model was found.
 
     Returns:
         The categorical grade.
@@ -369,7 +384,7 @@ def score_evidence_strength(
             points += EVIDENCE_POINTS["iso_zone_d"]
     if bearing_faults and counts_as_finding(bearing_faults["claim"]):
         points += EVIDENCE_POINTS["bearing_finding"]
-    if anomaly:
+    if anomaly and anomaly.get("status") != NOT_COMPUTED:
         health = anomaly["overall_health"]
         if health == "Faulty":
             points += EVIDENCE_POINTS["anomaly_faulty"]
@@ -634,12 +649,17 @@ def _build_recommendations(
             )
         )
 
-    if anomaly_block["status"] == ABSENT:
+    if anomaly_block["status"] in (ABSENT, REFUSED):
+        description_key = (
+            "report_description_anomaly_absent"
+            if anomaly_block["status"] == ABSENT
+            else "report_description_anomaly_not_computed"
+        )
         recommendations.append(
             {
                 "action": anomaly_block["remedy"],
                 "urgency": "low",
-                "description": STATEMENTS["report_description_anomaly_absent"],
+                "description": STATEMENTS[description_key],
                 "motivation": anomaly_block["statement"],
                 "evidence": [anomaly_block["statement"]],
             }
@@ -793,6 +813,8 @@ def _anomaly_delta(diagnosis: dict, baseline: dict) -> Optional[dict]:
     signal_anomaly = diagnosis.get("anomaly_detection")
     baseline_anomaly = baseline.get("anomaly_detection")
     if not signal_anomaly or not baseline_anomaly:
+        return None
+    if NOT_COMPUTED in (signal_anomaly.get("status"), baseline_anomaly.get("status")):
         return None
 
     now = signal_anomaly["anomaly_ratio"] * 100

@@ -12,16 +12,20 @@ Severity alone grades it "weak" (zone C) or "moderate" (zone D), never
 a fault type.
 """
 
+import hashlib
 import json
 import logging
 import pickle
-from typing import Any, Literal, Optional
+from typing import Any, Literal, NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
+import scipy
+import sklearn
 
 from ..config import MODELS_DIR
-from ..path_safety import resolve_model_paths
+from ..path_safety import ModelPaths, resolve_model_paths
+from ..signal_processing import features as _features
 from ..signal_processing.spectral import (
     amplitude_spectrum,
     compute_psd,
@@ -53,7 +57,7 @@ from ..diagnostics.bearing_claims import (
     pipeline_statement,
 )
 from ..diagnostics.iso20816 import assess_severity_with_axis
-from .advisory import ACCEPTABLE_ZONES, score_evidence_strength
+from .advisory import ACCEPTABLE_ZONES, NOT_COMPUTED, score_evidence_strength
 from .anomaly_labels import health_label
 from .statements import STATEMENTS
 
@@ -240,6 +244,227 @@ def _compute_fft_summary(
     }
 
 
+# ---------------------------------------------------------------------------
+# Saved anomaly models: the manifest, and the checks made before loading
+# ---------------------------------------------------------------------------
+
+#: The libraries whose versions a manifest records and a prediction compares.
+MANIFEST_LIBRARIES = ("numpy", "scipy", "scikit-learn", "pandas")
+_HASHED_PARTS = ("model", "scaler", "pca", "metadata")
+_PICKLED_PARTS = ("model", "scaler", "pca")
+
+EARLIER_VERSION = "earlier_version"
+NOT_LOADABLE = "not_loadable"
+HASH_MISMATCH = "hash_mismatch"
+FEATURE_VERSION_MISMATCH = "feature_version_mismatch"
+
+
+class SavedModelCheck(NamedTuple):
+    """The outcome of the checks on a saved model's files, made without
+    un-pickling anything."""
+
+    #: None when every check passed, otherwise the first one that failed.
+    problem: Optional[str]
+    #: The parsed metadata and manifest, once they could be read.
+    metadata: Optional[dict[str, Any]] = None
+    manifest: Optional[dict[str, Any]] = None
+    #: The bytes of the pickled files, exactly as hashed, when every check passed.
+    artefacts: Optional[dict[str, bytes]] = None
+
+
+class ModelNotLoadable(Exception):
+    """A saved model passed every check but could not be un-pickled."""
+
+
+def installed_library_versions() -> dict[str, str]:
+    """The installed versions of the libraries a manifest records."""
+    return {
+        "numpy": np.__version__,
+        "scipy": scipy.__version__,
+        "scikit-learn": sklearn.__version__,
+        "pandas": pd.__version__,
+    }
+
+
+def content_sha256(values: np.ndarray) -> str:
+    """The SHA-256 of a signal's samples, as little-endian float64."""
+    return hashlib.sha256(
+        np.ascontiguousarray(values, dtype="<f8").tobytes()
+    ).hexdigest()
+
+
+def build_model_manifest(
+    paths: ModelPaths,
+    *,
+    signal_unit: Optional[str],
+    sampling_rates: list[float],
+    segment_duration: float,
+    overlap_ratio: float,
+    training_signals: dict[str, list[dict[str, str]]],
+) -> dict[str, Any]:
+    """The manifest of a model whose model, scaler, PCA and metadata files were
+    just written: the versions it was built with, what it was trained on, and
+    the hash of each of those files.
+
+    Args:
+        paths: The model's paths; the four hashed files must exist.
+        signal_unit: The unit every training signal declares.
+        sampling_rates: The rates of the signals the model was fit on.
+        segment_duration: The training segment duration in seconds.
+        overlap_ratio: The training overlap ratio.
+        training_signals: Each list of training signals, as entries with
+            ``signal_id`` and ``content_sha256``.
+
+    Returns:
+        The manifest, ready to be written as JSON.
+    """
+    return {
+        "manifest_version": 1,
+        "library_versions": installed_library_versions(),
+        "feature_version": _features.FEATURE_VERSION,
+        "signal_unit": signal_unit,
+        "sampling_rates": sorted({float(rate) for rate in sampling_rates}),
+        "segmentation": {
+            "segment_duration": segment_duration,
+            "overlap_ratio": overlap_ratio,
+        },
+        "training_signals": training_signals,
+        "artefact_sha256": {
+            part: hashlib.sha256(getattr(paths, part).read_bytes()).hexdigest()
+            for part in _HASHED_PARTS
+        },
+    }
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _well_formed(manifest: Any) -> bool:
+    """Whether a parsed manifest holds every entry the checks read."""
+    if not isinstance(manifest, dict):
+        return False
+    hashes = manifest.get("artefact_sha256")
+    versions = manifest.get("library_versions")
+    rates = manifest.get("sampling_rates")
+    return (
+        isinstance(hashes, dict)
+        and all(isinstance(hashes.get(part), str) for part in _HASHED_PARTS)
+        and isinstance(versions, dict)
+        and all(isinstance(versions.get(lib), str) for lib in MANIFEST_LIBRARIES)
+        and isinstance(rates, list)
+        and bool(rates)
+        and all(_is_number(rate) for rate in rates)
+        and isinstance(manifest.get("signal_unit"), str)
+        and isinstance(manifest.get("feature_version"), int)
+        and not isinstance(manifest.get("feature_version"), bool)
+    )
+
+
+def check_saved_model(paths: ModelPaths) -> SavedModelCheck:
+    """Check a saved model's files, in order, before anything is un-pickled.
+
+    1. A model without a manifest was saved by an earlier version.
+    2. Every file can be read, and the metadata and manifest parse. A
+       truncated or corrupt model file still reads, so it fails the next check.
+    3. The model, scaler, PCA and metadata files match the manifest's hashes.
+    4. The model's feature version is the one this server computes.
+
+    The model file itself is taken to exist: a missing one is a model that was
+    not found, which each caller reports in its own way.
+
+    Args:
+        paths: The model's paths.
+
+    Returns:
+        The outcome; when every check passed it carries the hashed bytes the
+        model must be un-pickled from.
+    """
+    if not paths.manifest.exists():
+        return SavedModelCheck(EARLIER_VERSION)
+    try:
+        raw = {
+            part: getattr(paths, part).read_bytes()
+            for part in (*_HASHED_PARTS, "manifest")
+        }
+        metadata = json.loads(raw["metadata"])
+        manifest = json.loads(raw["manifest"])
+    except (OSError, ValueError):
+        # ValueError covers JSON that does not parse and bytes that do not decode.
+        return SavedModelCheck(NOT_LOADABLE)
+    if not isinstance(metadata, dict) or not _well_formed(manifest):
+        return SavedModelCheck(NOT_LOADABLE)
+    hashes = manifest["artefact_sha256"]
+    if any(
+        hashlib.sha256(raw[part]).hexdigest() != hashes[part] for part in _HASHED_PARTS
+    ):
+        return SavedModelCheck(HASH_MISMATCH, metadata, manifest)
+    if manifest["feature_version"] != _features.FEATURE_VERSION:
+        return SavedModelCheck(FEATURE_VERSION_MISMATCH, metadata, manifest)
+    return SavedModelCheck(
+        None, metadata, manifest, {part: raw[part] for part in _PICKLED_PARTS}
+    )
+
+
+def load_checked_model(saved: SavedModelCheck) -> tuple[Any, Any, Any]:
+    """Un-pickle the model, scaler and PCA of a model that passed every check,
+    from the bytes that were hashed.
+
+    Raises:
+        ModelNotLoadable: If any of them cannot be un-pickled, for example
+            under library versions other than the ones it was saved with.
+    """
+    try:
+        model, scaler, pca = (
+            pickle.loads(saved.artefacts[part]) for part in _PICKLED_PARTS
+        )
+    except Exception as exc:  # every failure of the un-pickling itself
+        raise ModelNotLoadable(str(exc)) from exc
+    return model, scaler, pca
+
+
+def library_version_differences(
+    manifest: dict[str, Any],
+) -> Optional[dict[str, dict[str, str]]]:
+    """The libraries whose installed version differs from the one the model was
+    trained with, or None when every version matches."""
+    trained = manifest["library_versions"]
+    installed = installed_library_versions()
+    differences = {
+        library: {"trained": trained[library], "installed": installed[library]}
+        for library in MANIFEST_LIBRARIES
+        if trained[library] != installed[library]
+    }
+    return differences or None
+
+
+_NOT_COMPUTED_REASONS = {
+    EARLIER_VERSION: "diagnosis_anomaly_reason_earlier_version",
+    NOT_LOADABLE: "diagnosis_anomaly_reason_not_loadable",
+    HASH_MISMATCH: "diagnosis_anomaly_reason_hash_mismatch",
+    FEATURE_VERSION_MISMATCH: "diagnosis_anomaly_reason_feature_version",
+}
+
+
+def _anomaly_not_computed(reason: str, remedy: str) -> dict:
+    """The anomaly section of a model that gave no verdict, with why and what to do."""
+    return {"status": NOT_COMPUTED, "reason": reason, "remedy": remedy}
+
+
+def _model_not_computed(
+    problem: str, model_name: str, manifest: Optional[dict[str, Any]]
+) -> dict:
+    """The not-computed section for a model a check refused."""
+    values: dict[str, Any] = {"model_name": model_name}
+    if problem == FEATURE_VERSION_MISMATCH and manifest is not None:
+        values["model_feature_version"] = manifest["feature_version"]
+        values["server_feature_version"] = _features.FEATURE_VERSION
+    return _anomaly_not_computed(
+        reason=STATEMENTS[_NOT_COMPUTED_REASONS[problem]].format(**values),
+        remedy=STATEMENTS["diagnosis_anomaly_remedy_retrain"],
+    )
+
+
 def _run_anomaly_detection(
     signal: np.ndarray,
     fs: float,
@@ -247,14 +472,22 @@ def _run_anomaly_detection(
 ) -> Optional[dict]:
     """Run anomaly detection using a pre-trained OneClassSVM model.
 
+    The model's files are checked against its manifest before anything is
+    un-pickled (:func:`check_saved_model`). No sampling-rate or unit check
+    is made here.
+
     Args:
         signal: 1D vibration signal.
         fs: Sampling frequency (Hz).
-        model_name: Name prefix for model/scaler/pca/metadata files.
+        model_name: Name prefix for the model's files.
 
     Returns:
-        Dict with anomaly_ratio, overall_health, anomaly_score, num_segments,
-        or None if model not found or prediction fails.
+        Dict with anomaly_ratio, overall_health, anomaly_score, num_segments;
+        a not-computed section (``status``, ``reason``, ``remedy``) when the
+        model was saved by an earlier version, cannot be loaded, does not match
+        its manifest or was built with another feature version, or when the
+        signal is shorter than one of its segments, in that order; or None if
+        the model was not found or the prediction fails for another reason.
     """
     try:
         # Defense in depth: model_name is currently a constant, but route it
@@ -268,31 +501,39 @@ def _run_anomaly_detection(
             logger.info(f"Anomaly model not found at {model_path}, skipping.")
             return None
 
-        with open(model_path, "rb") as f:
-            model = pickle.load(f)
-        with open(_model_paths.scaler, "rb") as f:
-            scaler = pickle.load(f)
-        with open(_model_paths.pca, "rb") as f:
-            pca = pickle.load(f)
-        with open(_model_paths.metadata, "r") as f:
-            meta = json.load(f)
+        saved = check_saved_model(_model_paths)
+        if saved.problem is not None:
+            logger.info(f"Anomaly model '{model_name}' not used: {saved.problem}")
+            return _model_not_computed(saved.problem, model_name, saved.manifest)
+        try:
+            model, scaler, pca = load_checked_model(saved)
+        except ModelNotLoadable as exc:
+            logger.warning(f"Anomaly model '{model_name}' could not be loaded: {exc}")
+            return _model_not_computed(NOT_LOADABLE, model_name, saved.manifest)
+        meta = saved.metadata or {}
 
         # Segment with the model's training parameters, by the rule every
         # anomaly consumer shares (one-sample minimum between segment starts).
+        segment_duration = meta.get("segment_duration", 0.1)
         plan = plan_segments(
             fs,
-            meta.get("segment_duration", 0.1),
+            segment_duration,
             meta.get("overlap_ratio", 0.5),
             remedy=MODEL_SEGMENT_REMEDY,
         )
 
         if plan.length > len(signal):
-            plan = plan._replace(length=len(signal), hop=len(signal))
+            return _anomaly_not_computed(
+                reason=STATEMENTS["diagnosis_anomaly_reason_short_record"].format(
+                    n=len(signal),
+                    segment_duration=segment_duration,
+                    model_name=model_name,
+                    fs=fs,
+                ),
+                remedy=STATEMENTS["diagnosis_anomaly_remedy_short_record"],
+            )
 
         features_list = segment_features(signal, plan)
-
-        if not features_list:
-            return None
 
         X = pd.DataFrame(features_list).values
         X_scaled = scaler.transform(X)
@@ -664,7 +905,8 @@ def _synthesize_diagnosis(
       computed (``bearing_check``) states why and recommends its remedy, as a
       refused ISO block does.
     - Anomaly model: its verdict line, and an action for "Faulty" or
-      "Suspicious".
+      "Suspicious". A section that is not computed states why and recommends
+      its remedy, as a refused ISO block does, with no verdict and no action.
     - The aggregate sentence that reports the grade says it counts findings,
       is not a probability and identifies no fault type; the routine
       monitoring action applies when no other action does.
@@ -736,7 +978,14 @@ def _synthesize_diagnosis(
         recommendations.append(bearing_check["remedy"])
 
     # Anomaly detection
-    if anomaly:
+    if anomaly and anomaly.get("status") == NOT_COMPUTED:
+        lines.append(
+            STATEMENTS["diagnosis_anomaly_not_computed"].format(
+                reason=anomaly["reason"]
+            )
+        )
+        recommendations.append(anomaly["remedy"])
+    elif anomaly:
         health = anomaly["overall_health"]
         ratio = anomaly["anomaly_ratio"]
         lines.append(

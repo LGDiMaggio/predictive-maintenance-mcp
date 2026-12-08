@@ -297,6 +297,15 @@ Fixture history:
   the parameter_sources and bearing_check status descriptions name it and the
   geometry.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly model compatibility (2026-12-02): regenerated intentionally:
+  ADDITIVE, one property added, none removed and no type changed.
+  AnomalyPredictionResult gains library_version_differences (an object whose
+  values are objects of strings, or null, not required), listed after
+  overall_health, on predict_anomalies: each library whose installed version
+  differs from the one the model was trained with. On diagnose_vibration the
+  anomaly_detection description names the section that is not computed
+  (status 'not_computed', a reason and a remedy).
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

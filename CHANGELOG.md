@@ -415,6 +415,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- **Anomaly predictions check the signal's sampling rate and unit against the
+  model.** `predict_anomalies` and `generate_pca_visualization_report` now
+  refuse a signal whose stored sampling rate or declared unit is missing or
+  differs from the model's, with a reason and a remedy, before the model is
+  loaded. A model trained at one rate needs exactly that rate; a model trained
+  at several rates predicts only at one of the rates it was trained on.
+  `train_anomaly_model` records the unit, rate and segmentation of its
+  training signals and refuses signals with different or undeclared units. A
+  model saved by an earlier version records no unit and is refused, with a
+  remedy to retrain it. In `diagnose_vibration` and
+  `generate_diagnostic_report`, a record shorter than one model segment now
+  gets an anomaly section marked as not computed, with its reason, instead of
+  a verdict from one window; a section that is not computed adds no evidence.
+  Before 1.0 this is a behavior change of published fields: the next release
+  bumps MINOR, per the project's pre-1.0 rule. To keep using anomaly models,
+  declare each signal's unit and sampling rate when you load it
+  (`load_signal(signal_unit=..., sampling_rate=...)` or the companion
+  metadata), retrain existing models with `train_anomaly_model` on signals
+  that declare one unit, and train on every sampling rate you will predict at.
+- **Saved anomaly models carry a manifest that is checked before loading.**
+  `train_anomaly_model` writes, beside the model files, the library and
+  feature versions, the unit, rate and segmentation, content hashes of the
+  training signals and hashes of the saved files. `predict_anomalies`,
+  `generate_pca_visualization_report`, `diagnose_vibration` and
+  `generate_diagnostic_report` check it before loading a model: a model file
+  that does not match its hash, or a model built with a different feature
+  version, is refused. A model file that cannot be read is reported as
+  unreadable, not as missing. In `diagnose_vibration` and
+  `generate_diagnostic_report` a refused or unreadable model does not stop the
+  diagnosis: the anomaly section is marked as not computed, with its reason,
+  and adds no evidence, so where the models folder holds a model saved by an
+  earlier version the evidence strength can be lower than before until that
+  model is retrained. A different library version is reported in the new
+  optional `library_version_differences` field of the `predict_anomalies`
+  result and does not stop the prediction. `train_anomaly_model` now refuses
+  to replace an existing model of the same name unless the new optional
+  `overwrite=True` is passed. The manifest detects accidental damage or a
+  swapped file; it does not protect against someone who can write to the
+  models folder. Before 1.0 this is a behavior change of published fields: the
+  next release bumps MINOR, per the project's pre-1.0 rule. To migrate,
+  retrain models saved by an earlier version, and pass `overwrite=True`, or
+  choose a new `model_name`, when you mean to replace a model.
 - **Breaking: the container image starts over stdio.** The image built from
   the `Dockerfile` sets `MCP_TRANSPORT=stdio`, the transport `server.json`
   declares: a container started without settings opens no network port. Its

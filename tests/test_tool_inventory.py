@@ -121,6 +121,10 @@ Fixture history:
   (number or null), all three default null, and contact_angle_deg (number,
   default 0.0). signal_id stays the only required parameter. No tool added or
   removed; counts 44/0/4.
+- Anomaly model compatibility (2026-12-02): regenerated intentionally:
+  ADDITIVE. train_anomaly_model gains the optional overwrite (boolean, default
+  false), which replacing an existing model of the same name needs. No tool
+  added or removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\

@@ -200,16 +200,6 @@ def resampled(sandbox, trained):
 
 class TestOneModelTwoConsumers:
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "B1-F3-duration",
-            "predict_anomalies reports segment_duration_s 0.1 for windows cut "
-            "at the training rate, which last 39 ms on a signal stored at "
-            "25.6 kHz",
-        ),
-    )
     def test_reported_segment_duration_matches_the_segments(self, sandbox, resampled):
         outcome = predict(resampled.signal_id, DIAGNOSIS_MODEL)
         no_foreign_error(outcome, "predict_anomalies")
@@ -219,16 +209,6 @@ class TestOneModelTwoConsumers:
             or f"segment_duration_s={outcome.result.segment_duration_s}, num_segments={outcome.result.num_segments}"
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "B1-F3-consumers",
-            "predict_anomalies and the diagnosis segment one signal "
-            "differently with the same model (training rate versus stored "
-            "rate), so they disagree on the same signal",
-        ),
-    )
     def test_predict_and_diagnosis_count_the_same_segments(self, resampled):
         prediction, diagnosis = predict(resampled.signal_id, DIAGNOSIS_MODEL), diagnose(
             resampled.signal_id
@@ -243,15 +223,6 @@ class TestOneModelTwoConsumers:
             ),
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "B1-F2e",
-            "the diagnosis returns an anomaly verdict from a record shorter "
-            "than one training window, which predict_anomalies refuses",
-        ),
-    )
     def test_diagnosis_gives_no_verdict_where_predict_refuses(self, sandbox, trained):
         short = sandbox.load("rc0_short", healthy(101, seconds=0.08))
         prediction = predict(short, DIAGNOSIS_MODEL)
@@ -265,6 +236,25 @@ class TestOneModelTwoConsumers:
             return  # a project-authored refusal is an admissible correction
         block = diagnosis.result.anomaly_detection
         assert block is None or "overall_health" not in block, block
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason=known_defect(
+            "diagnosis-anomaly-rate-unit-unchecked",
+            "the diagnosis gives an anomaly verdict on a record stored at another "
+            "sampling rate, or declared in another unit, than the model it loads",
+        ),
+    )
+    def test_diagnosis_gives_no_verdict_at_another_rate_or_unit(
+        self, sandbox, trained, resampled
+    ):
+        other_unit = sandbox.load("rc0_t6", healthy(105), unit="mm/s")
+        for signal_id in (resampled.signal_id, other_unit):
+            diagnosis = diagnose(signal_id)
+            no_foreign_error(diagnosis, "diagnose_vibration")
+            block = diagnosis.result.anomaly_detection
+            assert block is None or "overall_health" not in block, (signal_id, block)
 
     def test_controls_for_the_consumer_predicates(self):
         good = SimpleNamespace(
@@ -302,15 +292,6 @@ def damaged_differs_from_absent(damaged: Outcome, absent_result: dict) -> bool:
 
 
 class TestDamagedModel:
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "B1-F2c",
-            "a model file that exists but cannot be read is reported as 'no "
-            "trained model was found'",
-        ),
-    )
     def test_a_damaged_model_is_not_reported_as_absent(
         self, sandbox, trained, tmp_path, monkeypatch
     ):
@@ -425,15 +406,6 @@ class TestTrainingReport:
             or outcome.result.validation_metrics is not None
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "B1-F8",
-            "model metadata records no library or feature versions, so a "
-            "verdict cannot be traced to the code that produced it",
-        ),
-    )
     def test_metadata_records_library_versions(self, sandbox, trained):
         recorded = json.dumps(metadata(sandbox.models, DIAGNOSIS_MODEL))
         assert sklearn.__version__ in recorded, recorded[:400]

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from _bearing_scenarios import AE5_RECORDINGS
+from test_anomaly_manifest import write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
@@ -508,6 +509,7 @@ class TestAnomalyDetection:
             json.dumps({"segment_duration": 0.1, "overlap_ratio": 0.5}),
             encoding="utf-8",
         )
+        write_manifest(tmp_path, "sandbox_model", sampling_rates=(fs,))
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", tmp_path)
 
         result = _run_anomaly_detection(signal, fs, model_name="sandbox_model")

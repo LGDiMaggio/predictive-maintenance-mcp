@@ -529,7 +529,7 @@ class TestAnomalyDetection:
                 data_dir / f"train_{i}.csv", index=False, header=False
             )
             with open(data_dir / f"train_{i}_metadata.json", "w") as f:
-                json.dump({"sampling_rate": fs}, f)
+                json.dump({"sampling_rate": fs, "signal_unit": "g"}, f)
             files.append(f"train_{i}.csv")
         infos = repo.load_signals(files)
         return [info["signal_id"] for info in infos]
@@ -1097,7 +1097,7 @@ class TestAnomalyDetectionExtended:
                 data_dir / f"train_{i}.csv", index=False, header=False
             )
             with open(data_dir / f"train_{i}_metadata.json", "w") as f:
-                json.dump({"sampling_rate": fs}, f)
+                json.dump({"sampling_rate": fs, "signal_unit": "g"}, f)
             files.append(f"train_{i}.csv")
         infos = repo.load_signals(files)
         return [info["signal_id"] for info in infos]
@@ -1117,7 +1117,7 @@ class TestAnomalyDetectionExtended:
                 data_dir / f"fault_{i}.csv", index=False, header=False
             )
             with open(data_dir / f"fault_{i}_metadata.json", "w") as f:
-                json.dump({"sampling_rate": fs}, f)
+                json.dump({"sampling_rate": fs, "signal_unit": "g"}, f)
             files.append(f"fault_{i}.csv")
         infos = repo.load_signals(files)
         return [info["signal_id"] for info in infos]

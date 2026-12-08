@@ -41,6 +41,14 @@ from predictive_maintenance_mcp.signal_acquisition.repository import get_reposit
 from predictive_maintenance_mcp.signal_processing.features import (
     extract_time_domain_features,
 )
+from test_anomaly_manifest import refusal_of, unpickling_recorded
+
+EARLIER_VERSION = (
+    "Model '{model_name}' was saved by an earlier version: it has no manifest and "
+    "records no unit, so it cannot be checked before loading. Retrain it with "
+    "train_anomaly_model on healthy signals from this machine, passing overwrite=True "
+    "to replace it under the same name."
+)
 
 FS = 10_000.0
 WINDOW, HOP = 1000, 500  # the default 0.1 s segments with overlap 0.5 at 10 kHz
@@ -577,49 +585,58 @@ class TestPcaReport:
         assert report_files(sandbox.reports) == before
 
     @pytest.mark.parametrize("ratio", [1.0, 1.5])
-    def test_a_legacy_model_scores_with_its_recorded_overlap(
+    def test_a_legacy_model_with_its_recorded_overlap_is_refused(
         self, sandbox, half_second, ratio
     ):
-        """A model saved before the ratio was checked can record 1 or above.
-        Passing exactly that value scores one sample apart, as predict_anomalies
-        does: 5200 samples and 5000-sample segments give 201 segments."""
+        """A model saved before the ratio was checked can record 1 or above. No
+        current trainer writes one, and without a manifest the report and
+        predict_anomalies refuse it as a model saved by an earlier version, even
+        when exactly that ratio is passed, before anything is un-pickled."""
         tag = f"{ratio:g}".replace(".", "_")
         name = legacy_variant(
             sandbox.models, half_second.model, f"pca_legacy_{tag}", ratio
         )
         probe = sandbox.load(f"pca_legacy_probe_{tag}", bursts(35, 5_200))
-        report = pca_report(
-            name, test_signal_ids=[probe], segment_duration=0.5, overlap_ratio=ratio
-        )
-        prediction = asyncio.run(
-            diagnostics_tools.predict_anomalies(probe, name, ctx=AsyncMock())
-        )
-        assert report["summary"]["total_segments"] == 5_200 - 5_000 + 1
-        assert report["summary"]["total_segments"] == prediction.num_segments
-        assert report["summary"]["total_anomalies"] == prediction.anomaly_count
+        with unpickling_recorded() as calls:
+            report = refusal_of(
+                lambda: pca_report(
+                    name,
+                    test_signal_ids=[probe],
+                    segment_duration=0.5,
+                    overlap_ratio=ratio,
+                )
+            )
+            prediction = refusal_of(
+                lambda: asyncio.run(
+                    diagnostics_tools.predict_anomalies(probe, name, ctx=AsyncMock())
+                )
+            )
+        assert report == EARLIER_VERSION.format(model_name=name)
+        assert prediction == EARLIER_VERSION.format(model_name=name)
+        assert calls == []
 
     def test_a_legacy_model_refuses_another_overlap(self, sandbox, half_second):
         name = legacy_variant(
             sandbox.models, half_second.model, "pca_legacy_mismatch", 1.0
         )
         before = report_files(sandbox.reports)
-        with pytest.raises(ValueError) as with_default:
-            pca_report(name, test_signal_ids=[half_second.probe], segment_duration=0.5)
-        with pytest.raises(ValueError) as with_other:
-            pca_report(
-                name,
-                test_signal_ids=[half_second.probe],
-                segment_duration=0.5,
-                overlap_ratio=1.5,
+        with unpickling_recorded() as calls:
+            with_default = refusal_of(
+                lambda: pca_report(
+                    name, test_signal_ids=[half_second.probe], segment_duration=0.5
+                )
             )
-        assert str(with_default.value) == (
-            "Model 'pca_legacy_mismatch' was trained on segments of 0.5 s with "
-            "overlap_ratio 1, and this call passed segment_duration=0.5 and "
-            "overlap_ratio=0.5. The report scores a signal only with the "
-            "segmentation the model was trained on: pass segment_duration=0.5 "
-            "and overlap_ratio=1."
-        )
-        assert str(with_other.value) == OVERLAP_REFUSAL.format(1.5)
+            with_other = refusal_of(
+                lambda: pca_report(
+                    name,
+                    test_signal_ids=[half_second.probe],
+                    segment_duration=0.5,
+                    overlap_ratio=1.5,
+                )
+            )
+        assert with_default == EARLIER_VERSION.format(model_name=name)
+        assert with_other == EARLIER_VERSION.format(model_name=name)
+        assert calls == []
         assert report_files(sandbox.reports) == before
 
     def test_an_overlap_of_one_is_refused_for_a_current_model(

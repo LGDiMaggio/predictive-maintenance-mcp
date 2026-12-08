@@ -19,7 +19,7 @@ table entry or a composition rule changes. It is internal: no tool output,
 report or rendering carries it.
 """
 
-INTERPRETATION_POLICY_VERSION = 1
+INTERPRETATION_POLICY_VERSION = 2
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -82,6 +82,35 @@ STATEMENTS: dict[str, str] = {
     "diagnosis_anomaly": (
         "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments)."
     ),
+    "diagnosis_anomaly_not_computed": ("Anomaly detection was not computed: {reason}."),
+    # diagnose_vibration: the reason and the remedy of an anomaly section that
+    # is not computed. The pipeline writes them into the section; the report
+    # reads them from it.
+    "diagnosis_anomaly_reason_short_record": (
+        "the signal holds {n} samples, fewer than one {segment_duration}s segment of "
+        "model '{model_name}' at {fs:g} Hz"
+    ),
+    "diagnosis_anomaly_reason_not_loadable": (
+        "model '{model_name}' is on disk but could not be loaded"
+    ),
+    "diagnosis_anomaly_reason_earlier_version": (
+        "model '{model_name}' was saved by an earlier version and has no manifest"
+    ),
+    "diagnosis_anomaly_reason_hash_mismatch": (
+        "the files of model '{model_name}' do not match the hashes in its manifest"
+    ),
+    "diagnosis_anomaly_reason_feature_version": (
+        "model '{model_name}' was built with feature version {model_feature_version}, "
+        "and this server computes feature version {server_feature_version}"
+    ),
+    "diagnosis_anomaly_remedy_short_record": (
+        "Provide a recording at least one segment long, or retrain the model with a "
+        "smaller segment_duration."
+    ),
+    "diagnosis_anomaly_remedy_retrain": (
+        "Retrain the model with train_anomaly_model on healthy signals from this "
+        "machine, passing overwrite=True to replace it under the same name."
+    ),
     # diagnose_vibration: recommendations
     "diagnosis_action_zone_c": "Schedule maintenance within next planned shutdown.",
     "diagnosis_action_zone_d": "IMMEDIATE ACTION: Stop machine and inspect.",
@@ -126,6 +155,10 @@ STATEMENTS: dict[str, str] = {
     "report_anomaly_absent_remedy": (
         "Train an anomaly model on healthy signals from this machine, then "
         "re-run the diagnosis."
+    ),
+    "report_anomaly_not_computed": (
+        "No anomaly-model verdict is available for this signal: {reason}. Without a "
+        "verdict, this section says nothing about the machine's condition."
     ),
     "report_anomaly": (
         "Anomaly model verdict: {health} — {counted} ({ratio_pct:.1f}%) fall "
@@ -192,6 +225,10 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_description_anomaly_absent": (
         "Pattern-level corroboration is unavailable without a trained model."
+    ),
+    "report_description_anomaly_not_computed": (
+        "The anomaly model gave no verdict for this signal, so it adds nothing to this "
+        "assessment."
     ),
     "report_motivation_zone_severity": "ISO Zone {zone} is classified as {severity}.",
     "report_motivation_zone": "ISO Zone {zone}.",

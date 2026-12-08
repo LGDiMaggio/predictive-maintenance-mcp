@@ -184,6 +184,15 @@ class AnomalyPredictionResult(BaseModel):
     overall_health: str = Field(
         description="Overall health status: 'Healthy', 'Suspicious', 'Faulty' (thresholded on anomaly_ratio: <0.1, <0.3, >=0.3)"
     )
+    library_version_differences: Optional[dict[str, dict[str, str]]] = Field(
+        None,
+        description=(
+            "Libraries whose installed version differs from the version the model was "
+            'trained with, as {library: {"trained": version, "installed": '
+            "version}}; None when every version matches. A difference does not stop "
+            "the prediction; retraining under the installed versions removes it."
+        ),
+    )
 
 
 # ============================================================================
@@ -1291,7 +1300,13 @@ class DiagnosisResult(BaseModel):
         )
     )
     anomaly_detection: Optional[dict[str, Any]] = Field(
-        None, description="Anomaly detection results (health, ratio, score)"
+        None,
+        description=(
+            "Anomaly detection results (health, ratio, score) when a model gave a "
+            "verdict; with status 'not_computed', a reason and a remedy when it could "
+            "not; None when no model was found. A section that is not computed adds no "
+            "evidence."
+        ),
     )
     overall_diagnosis: str = Field(description="Combined diagnostic text")
     evidence_strength: str = Field(

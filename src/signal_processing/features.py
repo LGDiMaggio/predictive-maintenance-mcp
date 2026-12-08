@@ -19,6 +19,14 @@ from ..signal_validation import InvalidInputError
 
 logger = logging.getLogger(__name__)
 
+#: Version of the window features an anomaly model is trained on: the 17
+#: features of :func:`extract_time_domain_features`, in that order, on the
+#: windows of :func:`plan_segments`. Training records it in the model's
+#: metadata and manifest, and a model recorded with another version is refused
+#: before it is loaded. Raise it whenever a feature, their order or the
+#: segmentation changes.
+FEATURE_VERSION = 1
+
 
 def extract_time_domain_features(segment: np.ndarray) -> dict[str, float]:
     """

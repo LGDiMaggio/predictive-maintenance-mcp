@@ -178,7 +178,7 @@ class TestPathSafetyHelpers:
         base = tmp_path / "models"
         base.mkdir()
         paths = resolve_model_paths(base, "bearing_health")
-        assert paths._fields == ("model", "scaler", "pca", "metadata")
+        assert paths._fields == ("model", "scaler", "pca", "metadata", "manifest")
         for p in paths:
             assert p.parent == base.resolve()
         assert paths.model.name == "bearing_health_model.pkl"
