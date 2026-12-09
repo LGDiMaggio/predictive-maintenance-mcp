@@ -14,16 +14,6 @@ An open-source [MCP](https://modelcontextprotocol.io/) server that turns LLMs in
 
 ---
 
-## See It in Action
-
-<p align="center">
-  <img src="assets/claude_gif.gif" alt="Predictive Maintenance MCP — diagnostic workflow in Claude Desktop" width="720">
-</p>
-
-<p align="center"><em>Full diagnostic workflow: load signal → spectral analysis → fault detection → severity assessment → report generation</em></p>
-
----
-
 ## Choose Your Path
 
 | You are | Start here |
@@ -155,9 +145,11 @@ All analysis tools generate **interactive HTML reports** you can open in any bro
 <details>
 <summary><b>Report examples</b></summary>
 
-![Envelope Analysis Report](assets/envelope_analysis.png)
+![Example envelope analysis report, generated from a synthetic test signal](assets/envelope_analysis.png)
 
-![ISO Severity Assessment](assets/iso.png)
+![Example ISO 20816-3 severity report, generated from a synthetic test signal](assets/iso.png)
+
+*Both examples were generated from a synthetic test signal with the `generate_test_signal` tool. They show what the reports contain; the Zone A result does not describe a real machine.*
 
 | Report Type | What it shows |
 |-------------|---------------|
@@ -172,9 +164,9 @@ All analysis tools generate **interactive HTML reports** you can open in any bro
 
 ---
 
-## Sample Data Included
+## Sample Data
 
-The project ships with **20 real bearing vibration signals** from production machinery tests — ready to use out of the box: a training set (2 healthy baselines + 12 fault signals, inner and outer race) and a test set (1 healthy baseline + 5 fault signals).
+The 20 sample signals come with the clone, not with the PyPI package or with the source ZIP and tarball archives generated from this revision: real bearing measurements from the MathWorks rolling-element bearing dataset, healthy baselines plus inner and outer race faults, each with its companion metadata ([data/README.md](data/README.md)).
 
 Try: *"Load real_train/OuterRaceFault_1.csv and diagnose the bearing fault."*
 
@@ -303,11 +295,11 @@ Contributions welcome from **everyone** — not just programmers. Domain experts
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Sample data is CC BY-NC-SA 4.0 (non-commercial); for commercial use, replace with your own machinery data.
+MIT, see [LICENSE](LICENSE). The sample data in `data/` is licensed separately under CC BY-NC-SA 4.0 (non-commercial); its attribution and terms are in [data/LICENSE](data/LICENSE). For commercial use, replace it with your own machinery data.
 
 ## Acknowledgments
 
-[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (descended from [FastMCP](https://github.com/jlowin/fastmcp)) · [Model Context Protocol](https://modelcontextprotocol.io/) by Anthropic · Sample data from [MathWorks](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data) · Core development assisted by [Claude](https://claude.ai)
+[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (descended from [FastMCP](https://github.com/jlowin/fastmcp)) · [Model Context Protocol](https://modelcontextprotocol.io/) by Anthropic · Sample data by Eric Bechhoefer, redistributed by [MathWorks](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data) · Core development assisted by [Claude](https://claude.ai)
 
 ---
 
