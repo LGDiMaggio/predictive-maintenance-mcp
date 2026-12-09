@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 - `diagnose_vibration` accepts a bearing's geometry: the optional `num_balls`,
   `ball_diameter_mm`, `pitch_diameter_mm` and `contact_angle_deg` run the same
   geometry check as `check_bearing_faults`, and an explicit geometry takes
