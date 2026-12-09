@@ -48,6 +48,32 @@ class ModelPaths(NamedTuple):
     metadata: Path
 
 
+_SHARE_OR_DEVICE_REFUSAL = (
+    "Invalid path (a network share or device name is not resolved): {}"
+)
+
+
+def _is_share_or_device_name(name: str, base: Path | str) -> bool:
+    """Whether *name* is a network share or device-namespace name off *base*'s share.
+
+    Pure string work, the same on every operating system, so it can run
+    before anything is resolved: on Windows, ``Path.resolve`` opens a path to
+    read its final name, and resolving ``\\\\host\\share\\...`` contacts that
+    host before containment can refuse it. With ``/`` read as ``\\``, a name
+    starting with ``\\\\`` (a share, ``\\\\?\\`` or ``\\\\.\\``) or ``\\??\\``
+    counts, unless *base* is on a plain ``\\\\server\\share`` and the name lies
+    on that same share: the operator chose that share (a data directory on a
+    share). The namespace forms never count as that share.
+    """
+    text = str(name).replace("/", "\\")
+    if not text.startswith(("\\\\", "\\??\\")):
+        return False
+    share = ntpath.splitdrive(str(base).replace("/", "\\"))[0]
+    if not share.startswith("\\\\") or share.startswith(("\\\\?\\", "\\\\.\\")):
+        return True
+    return ntpath.splitdrive(text)[0].lower() != share.lower()
+
+
 def safe_resolve(base_dir: Path, user_input: str) -> Path:
     """Resolve *user_input* under *base_dir* and verify containment.
 
@@ -62,8 +88,12 @@ def safe_resolve(base_dir: Path, user_input: str) -> Path:
         The resolved, validated :class:`Path`.
 
     Raises:
-        ValueError: If the resolved path escapes *base_dir*.
+        ValueError: If *user_input* is a network-share or device name off the
+            base directory's own share, or the resolved path escapes
+            *base_dir*.
     """
+    if _is_share_or_device_name(user_input, base_dir):
+        raise ValueError(_SHARE_OR_DEVICE_REFUSAL.format(user_input))
     candidate = (Path(base_dir) / user_input).resolve()
     allowed = Path(base_dir).resolve()
     # Path.is_relative_to (Python 3.9+) avoids the sibling-directory bypass:

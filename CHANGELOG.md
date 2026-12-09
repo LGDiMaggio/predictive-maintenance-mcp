@@ -33,6 +33,11 @@ or install into a new environment.
   only the data directory: absolute paths outside it, paths that leave it and
   links out of it are refused. Stdio and direct loopback connections keep every
   path they had.
+- **Network share and device names are refused before any path is
+  resolved.** A file name given to `read_manual_excerpt`,
+  `extract_manual_specs` or `list_html_reports` that names a network share or
+  a device namespace is refused as text, unless it lies on the share of the
+  folder the file is read from.
 
 ### Fixed
 - **Reverse-proxy examples for a server bound to `127.0.0.1`.** The Caddy and
