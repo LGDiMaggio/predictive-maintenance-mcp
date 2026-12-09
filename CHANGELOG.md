@@ -903,6 +903,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bearing-diagnosis skill. Plugin version 1.5.1.
 
 ### Fixed
+- **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
+  `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
+  refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
+  `\??\`. A name on the base directory's own share, relative names and local absolute paths under the base are
+  unchanged.
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
   default envelope band, from 500 Hz to just below the Nyquist frequency, is empty, and three tools refused with a
   message asking the caller to re-specify band edges it had not passed. `generate_diagnostic_report` now produces
