@@ -77,7 +77,7 @@ Skills activate automatically when Claude detects relevant context.
 | Skill | Trigger Examples | Description |
 |---|---|---|
 | **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Full bearing fault diagnostic workflow |
-| **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear fault detection via spectral analysis |
+| **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear spectrum inspection (experimental) |
 | **quick-screening** | "quick check", "is this machine healthy" | Fast health screening (<30s) |
 | **report-generation** | "generate report", "create PDF", "compare these signals" | Server-written diagnostic report (HTML, PDF), report files and multi-signal comparison |
 | **anomaly-detection** | "train model", "detect anomalies" | ML-based anomaly detection (SVM, LOF) |
@@ -85,6 +85,8 @@ Skills activate automatically when Claude detects relevant context.
 | **documentation-search** | "search manual", "look up bearing" | RAG search across manuals and catalogs |
 | **prognostics** | "trend analysis", "remaining useful life" | Within-recording screening + multi-measurement RUL |
 | **shaft-order-evidence** | "is this unbalance", "misalignment or looseness" | Experimental shaft-order evidence; attributes no fault (unreleased tool) |
+
+**gear-diagnosis**: Experimental. This workflow helps inspect a spectrum around the gear mesh frequency. The server has no gear fault test, so it cannot confirm or rule out a gear fault.
 
 ### Agents (2)
 

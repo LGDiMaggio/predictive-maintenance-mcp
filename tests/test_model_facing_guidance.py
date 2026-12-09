@@ -83,6 +83,9 @@ REPORT_SKILL = "plugin:skills/report-generation/SKILL.md"
 REPORT_COMMAND = "plugin:commands/pm-report.md"
 SCREEN_SKILL = "plugin:skills/quick-screening/SKILL.md"
 SCREEN_COMMAND = "plugin:commands/pm-screen.md"
+GEAR_MIN = "prompt:diagnose_gear[minimal]"
+GEAR_FULL = "prompt:diagnose_gear[full]"
+GEAR_SKILL = "plugin:skills/gear-diagnosis/SKILL.md"
 
 PROMPTS = (PROMPT_MIN, PROMPT_FULL)
 #: The plugin files that run the bearing check themselves.
@@ -108,6 +111,9 @@ SCANNED = (
     SKILL,
     AGENT,
     SCREEN_SKILL,
+    GEAR_MIN,
+    GEAR_FULL,
+    GEAR_SKILL,
     *THIN_COMMANDS,
 )
 #: Surfaces that name the check's outcome, so they must name all four.
@@ -122,22 +128,6 @@ NAMES_OUTCOMES = (
 )
 #: Surfaces that relay the claim level by level, so they name all three.
 RELAYS_CLAIM = (PROMPT_MIN, PROMPT_FULL, CHECK, SKILL)
-
-#: Surfaces that relay bearing results but are not held to these rules yet,
-#: with the reason. Remove an entry once its surface is corrected: the
-#: stale-entry test insists on it.
-EXEMPT: dict[str, str] = {
-    "prompt:diagnose_gear[minimal]": (
-        "Gear workflow: its 'CONFIRMED' gear-tooth wording is gear text. A "
-        "bearing claim relayed there still follows the server instructions."
-    ),
-    "prompt:diagnose_gear[full]": (
-        "Gear workflow, rendered with every argument: same gear wording."
-    ),
-    "plugin:skills/gear-diagnosis/SKILL.md": (
-        "Gear skill: its 'strong evidence' scale grades gear findings."
-    ),
-}
 
 
 @functools.lru_cache(maxsize=None)
@@ -185,12 +175,18 @@ def surfaces() -> dict[str, str]:
         DIAGNOSIS: tools["diagnose_vibration"],
         RECOMMENDATIONS: tools["generate_maintenance_recommendations"],
         LEDGER: tools["assess_asset_change"],
-        "prompt:diagnose_gear[minimal]": renders["prompts.diagnose_gear[minimal]"],
-        "prompt:diagnose_gear[full]": renders["prompts.diagnose_gear[full]"],
+        GEAR_MIN: renders["prompts.diagnose_gear[minimal]"],
+        GEAR_FULL: renders["prompts.diagnose_gear[full]"],
     }
-    for key in (SKILL, AGENT, SCREEN_SKILL, *THIN_COMMANDS, *REPORT_SURFACES, *EXEMPT):
-        if key.startswith("plugin:"):
-            texts[key] = _plugin(key.removeprefix("plugin:"))
+    for key in (
+        SKILL,
+        AGENT,
+        SCREEN_SKILL,
+        GEAR_SKILL,
+        *THIN_COMMANDS,
+        *REPORT_SURFACES,
+    ):
+        texts[key] = _plugin(key.removeprefix("plugin:"))
     return texts
 
 
@@ -390,6 +386,12 @@ CONFIRM_FORMS = (
     "Confirm with the user; pass machine_power_kw",
     "Confirm the unit with the user",
     "confirm this to the user if they ask",
+    "it cannot confirm or rule out a gear fault",
+    "None of them confirms or rules out a gear fault",
+    "Pattern consistent with a gear tooth fault, not confirmed",
+    "Never write that a gear fault is present, confirmed, absent or ruled out",
+    "Once all parameters confirmed",
+    "confirm the unit with the user",
 )
 _CONFIRM_RE = re.compile(r"\bconfirm(?:s|ed)?\b", re.I)
 
@@ -1041,24 +1043,8 @@ def test_zone_sentence_is_the_servers(surface):
 
 
 # ---------------------------------------------------------------------------
-# Exemptions and listed forms stay current
+# Listed forms stay current
 # ---------------------------------------------------------------------------
-
-_TEXT_GUARDS = (retired_phrase_violations, confirm_violations, healthy_violations)
-
-
-def test_exemptions_are_not_scanned_surfaces():
-    assert not set(EXEMPT) & set(SCANNED)
-    assert all(reason.strip() for reason in EXEMPT.values())
-
-
-@pytest.mark.parametrize("surface", sorted(EXEMPT))
-def test_every_exemption_still_excuses_something(surface):
-    """An exemption for a surface that no longer drifts excuses nothing."""
-    text = surfaces()[surface]
-    assert any(
-        guard(surface, text) for guard in _TEXT_GUARDS
-    ), f"{surface} no longer drifts: scan it instead of exempting it"
 
 
 @pytest.mark.parametrize(
@@ -1559,6 +1545,31 @@ MUTATIONS = (
             "    - Keep responses brief (<=300 words, bullet points)\n",
         ),
         raw=True,
+    ),
+    # gear verdicts
+    Mutation(
+        "restore: the confirmed gear tooth fault in the prompt",
+        GEAR_FULL,
+        confirm_violations,
+        _swap(
+            "Pattern consistent with a gear tooth fault, not confirmed",
+            "Gear tooth fault CONFIRMED",
+        ),
+    ),
+    Mutation(
+        "restore: the confirmed-fault action in the prompt",
+        GEAR_MIN,
+        confirm_violations,
+        _swap("- Consistent pattern:", "- Confirmed fault:"),
+    ),
+    Mutation(
+        "restore: the strong-evidence gear fault in the skill",
+        GEAR_SKILL,
+        retired_phrase_violations,
+        _swap(
+            "Pattern consistent with a gear tooth fault, not confirmed",
+            "Gear tooth fault: strong evidence",
+        ),
     ),
     # workflow calls
     *(
