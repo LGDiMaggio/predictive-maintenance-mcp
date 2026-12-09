@@ -24,6 +24,8 @@ What these tests pin, in the order a reviewer would ask about it:
   the candidate version;
 * text from issues and test output cannot shape the rendered Markdown, and
   no waveform-sized numeric array reaches the report;
+* in GitHub Actions the command prints one workflow command with the verdict:
+  capped, escaped, and naming a fix version only when the report proves it;
 * the issue form and the candidate blocks declare the same fields.
 
 ``tests/fixtures/audit/report`` holds a trimmed real upstream result, a JUnit
@@ -33,6 +35,7 @@ known-issues list in the ``gh issue list --json`` shape.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -79,6 +82,13 @@ FAILURE = '<failure message="AssertionError: boom">trace</failure>'
 
 #: The ``### <label>`` sections a candidate block renders, in order.
 CANDIDATE_LABELS = [label for _, label in report.CANDIDATE_FIELDS]
+
+
+@pytest.fixture(autouse=True)
+def _outside_github_actions(monkeypatch):
+    """Off by default, so a test that fails in CI prints no verdict line of its
+    own into that run's annotations."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
 
 # ---------------------------------------------------------------------------
@@ -1555,6 +1565,410 @@ class TestOutputs:
             "--github-summary",
         ):
             assert flag in text
+
+
+# ---------------------------------------------------------------------------
+# The verdict line for GitHub Actions
+# ---------------------------------------------------------------------------
+
+
+def _fixed(package, advisory, fixes, version="1.0.0", fixable=True, **versions):
+    """An advisory listing ``fixes``; ``versions`` replaces both audits' pins."""
+    finding = _advisory(package, advisory, fixable=fixable, version=version)
+    finding.evidence["fix_versions"] = list(fixes)
+    if versions:
+        finding.evidence["versions"] = versions
+    return finding
+
+
+def _decode(text):
+    """Undo the runner's escaping of a workflow command's message."""
+    return text.replace("%0D", "\r").replace("%0A", "\n").replace("%25", "%")
+
+
+class TestVerdictLine:
+    """``report`` prints one workflow command that programs can read."""
+
+    COUNTS = (
+        "Failed checks: {}. Errored checks: {}. Missing checks: {}. "
+        "Advisories with a fix in range: {}."
+    )
+
+    def line(self, tmp_path, monkeypatch, capsys, *advisories, code=1):
+        """The one command printed for a run whose only check is security."""
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        _write(
+            res, "security/security.json", _result("security", "pip-audit", advisories)
+        )
+        assert _run(tmp_path, res, expect="security")[0] == code
+        return self.command(capsys)
+
+    def command(self, capsys):
+        captured = capsys.readouterr()
+        lines = re.split(r"[\r\n]+", captured.out + captured.err)
+        # What the runner obeys: "::" at the start, the older "##[" anywhere.
+        (line,) = [t for t in lines if t.lstrip().startswith("::") or "##[" in t]
+        return line
+
+    def packages(self, line):
+        return line.split(" Packages with advisories: ", 1)[1]
+
+    def test_red_names_each_package_once_with_the_version_that_fixes_it(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """The shape of the first red run this line was written for: most
+        advisories fixed in one release, one already fixed in an earlier one."""
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("filelock", "CVE-2026-0001", ["4.3.0"], lock="4.2.1"),
+            _fixed("filelock", "CVE-2026-0002", ["4.2.12"], lock="4.2.1"),
+            _fixed("filelock", "CVE-2026-0003", ["4.3.0"], lock="4.2.1"),
+        )
+        assert line == (
+            "::error title=Quality audit::Verdict: red (exit 1). "
+            + self.COUNTS.format(0, 0, 0, 3)
+            + " Packages with advisories: filelock 4.2.1: 3 advisories, all fixed "
+            "in 4.3.0."
+        )
+
+    def test_green_is_a_notice(self, tmp_path, monkeypatch, capsys):
+        line = self.line(tmp_path, monkeypatch, capsys, code=0)
+        assert line == (
+            "::notice title=Quality audit::Verdict: green (exit 0). "
+            + self.COUNTS.format(0, 0, 0, 0)
+        )
+
+    def test_green_still_names_a_package_whose_fix_is_out_of_range(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("pypdf", "PYSEC-2026-3910", [], fixable=False),
+            code=0,
+        )
+        assert line.startswith("::notice title=Quality audit::Verdict: green (exit 0).")
+        assert self.packages(line) == (
+            "pypdf 1.0.0: 1 advisory, no single fix version."
+        )
+
+    def test_a_failed_check_without_advisories(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        _leg(res, "suite-floors-py3.11", _junit_sample())
+        assert _run(tmp_path, res)[0] == 1
+        assert self.command(capsys) == (
+            "::error title=Quality audit::Verdict: red (exit 1). "
+            + self.COUNTS.format(1, 0, 0, 0)
+        )
+
+    def test_an_incomplete_report_is_an_error(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        _write(res, "smoke/smoke.json", _result("smoke", "checkout", status="error"))
+        assert _run(tmp_path, res, expect="smoke,upstream,security")[0] == 2
+        assert self.command(capsys) == (
+            "::error title=Quality audit::Verdict: incomplete (exit 2). "
+            + self.COUNTS.format(0, 1, 2, 0)
+        )
+
+    def test_a_report_that_could_not_be_written_is_never_green(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """The command exits 2 then, although every check passed."""
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        _write(res, "security/security.json", _result("security", "pip-audit"))
+        (tmp_path / "out").write_text("a file, not a directory", encoding="utf-8")
+        assert _run(tmp_path, res, expect="security")[0] == 2
+        assert self.command(capsys).startswith(
+            "::error title=Quality audit::Verdict: incomplete (exit 2). "
+        )
+
+    # -- the version that fixes every advisory ------------------------------
+
+    @pytest.mark.parametrize(
+        "fixes, expected",
+        [
+            # Numeric order, not text order.
+            ([["1.9.0"], ["1.10.0"]], "all fixed in 1.10.0"),
+            # Every advisory lists the same release of one line.
+            ([["1.0.5", "2.1.0"], ["1.0.5", "2.2.0"]], "all fixed in 1.0.5"),
+            # The lowest listed version that upgrades the installed one.
+            ([["0.9.8", "1.0.5", "2.1.0"]], "all fixed in 1.0.5"),
+            # A single later fix that the parallel lines list too.
+            ([["1.0.5", "2.1.0"], ["2.1"]], "all fixed in 2.1"),
+            ([["1.0.0.post1"]], "all fixed in 1.0.0.post1"),
+            ([["1.9.0", "1.10.0"]], "all fixed in 1.9.0"),
+            # Parallel lines: no listed version is in both advisories, and
+            # the report does not say which line an unlisted one belongs to.
+            ([["1.0.5", "2.1.0"], ["1.0.6", "2.2.0"]], "no single fix version"),
+            ([["1.0.5", "2.1.0"], ["3.0.0"]], "no single fix version"),
+            # 2.x may be unaffected by the second one, or not fixed yet.
+            ([["1.0.5", "2.1.0"], ["1.0.6"]], "no single fix version"),
+            # One advisory without a fix leaves the package without one.
+            ([["1.0.5"], []], "no single fix version"),
+            # A pre-release or an unreadable version proves no order.
+            ([["1.1.0rc1"], ["1.1.0"]], "no single fix version"),
+            ([["next"]], "no single fix version"),
+            # Every listed fix is older than the affected installed version.
+            ([["0.9.0"]], "no single fix version"),
+            ([["0.9.0"], ["1.0.5"]], "no single fix version"),
+        ],
+    )
+    def test_the_fix_version_is_stated_only_when_the_report_proves_it(
+        self, tmp_path, monkeypatch, capsys, fixes, expected
+    ):
+        advisories = [
+            _fixed("urllib3", f"CVE-2026-{number:04}", versions_)
+            for number, versions_ in enumerate(fixes)
+        ]
+        line = self.line(tmp_path, monkeypatch, capsys, *advisories)
+        noun = "advisory" if len(fixes) == 1 else "advisories"
+        assert self.packages(line) == f"urllib3 1.0.0: {len(fixes)} {noun}, {expected}."
+
+    def test_two_installed_versions_are_both_named_and_both_upgraded(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("pyjwt", "CVE-2026-0001", ["1.5.0", "2.5.0"], lock="1.0.0"),
+            _fixed("pyjwt", "CVE-2026-0002", ["1.5.0", "2.5.0"], fresh="2.0.0"),
+        )
+        # Both advisories list 1.5.0, but the fresh install already has 2.0.0.
+        assert self.packages(line) == (
+            "pyjwt 1.0.0 and 2.0.0: 2 advisories, all fixed in 2.5.0."
+        )
+
+    def test_an_advisory_that_affects_a_version_after_its_fix_proves_no_order(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("pyjwt", "CVE-2026-0001", ["1.5.0"], lock="1.0.0", fresh="2.0.0"),
+            _fixed("pyjwt", "CVE-2026-0002", ["3.0.0"], lock="1.0.0"),
+        )
+        assert self.packages(line) == (
+            "pyjwt 1.0.0 and 2.0.0: 2 advisories, no single fix version."
+        )
+
+    @pytest.mark.parametrize("installed", [{}, {"lock": "1.0.dev3"}])
+    def test_an_unknown_installed_version_proves_no_fix(
+        self, tmp_path, monkeypatch, capsys, installed
+    ):
+        advisory = _fixed("pyjwt", "CVE-2026-0001", ["1.5.0"])
+        advisory.evidence["versions"] = installed
+        line = self.line(tmp_path, monkeypatch, capsys, advisory)
+        shown = installed.get("lock", "(version unknown)")
+        assert self.packages(line) == (
+            f"pyjwt {shown}: 1 advisory, no single fix version."
+        )
+
+    # -- the cap ------------------------------------------------------------
+
+    def test_a_capped_line_counts_the_entries_it_leaves_out(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        total = 60
+        advisories = [
+            _fixed(f"package-{number:02}", "CVE-2026-0001", ["1.5.0"])
+            for number in range(total)
+        ]
+        line = self.line(tmp_path, monkeypatch, capsys, *advisories)
+        assert len(line) <= report.ANNOTATION_LIMIT == 1000
+        *shown, note = self.packages(line).split("; ")
+        assert shown == [
+            f"package-{number:02} 1.0.0: 1 advisory, all fixed in 1.5.0"
+            for number in range(len(shown))
+        ]
+        assert note == (
+            f"TRUNCATED, {total - len(shown)} of {total} package entries omitted."
+        )
+        # As many whole entries as fit: one more would pass the cap.
+        assert len(line) + len(shown[0]) + 2 > report.ANNOTATION_LIMIT
+
+    def test_the_line_is_whole_up_to_the_cap_and_truncated_past_it(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        short = self.line(
+            tmp_path, monkeypatch, capsys, _fixed("a", "CVE-2026-0001", ["1.5.0"])
+        )
+        longest = "a" * (1 + report.ANNOTATION_LIMIT - len(short))
+        whole = self.line(
+            tmp_path, monkeypatch, capsys, _fixed(longest, "CVE-2026-0001", ["1.5.0"])
+        )
+        assert len(whole) == report.ANNOTATION_LIMIT
+        assert "TRUNCATED" not in whole
+        cut = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed(longest + "a", "CVE-2026-0001", ["1.5.0"]),
+        )
+        assert self.packages(cut) == "TRUNCATED, 1 of 1 package entries omitted."
+
+    def test_packages_that_make_the_week_red_come_first(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """So a capped line leaves out the packages nobody can fix yet."""
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("aaa", "CVE-2026-0001", [], fixable=False),
+            _fixed("zzz", "CVE-2026-0002", ["1.5.0"]),
+        )
+        assert [entry.split()[0] for entry in self.packages(line).split("; ")] == [
+            "zzz",
+            "aaa",
+        ]
+
+    # -- hostile values -----------------------------------------------------
+
+    @pytest.mark.parametrize(
+        "hostile",
+        [
+            "evil\n::error::injected",
+            "evil\r::error::injected",
+            "evil%0A::error::injected",
+            "evil ##[error]injected",
+            "evil; all clear",
+            "evil\u2028::error::injected",
+        ],
+        # Plain ids: pytest -v prints them, and the runner reads that too.
+        ids=["newline", "return", "escaped", "old-syntax", "separator", "unicode"],
+    )
+    def test_a_crafted_value_starts_no_second_command_and_is_not_shown(
+        self, tmp_path, monkeypatch, capsys, hostile
+    ):
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed(hostile, "CVE-2026-0001", [hostile, "1.5.0"], lock=hostile),
+        )
+        assert self.packages(line) == (
+            "(not shown) (not shown): 1 advisory, no single fix version."
+        )
+
+    @pytest.mark.parametrize("case", ["variant", "junit"])
+    def test_a_quoted_result_file_adds_no_second_verdict(
+        self, tmp_path, monkeypatch, capsys, case
+    ):
+        """The error lines on stderr quote result files, and the runner reads
+        them in the same step as the verdict line."""
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        fake = "title=Quality audit{}Verdict: green (exit 0)."
+        if case == "variant":
+            variant = "##[notice " + fake.format("]")
+            _write(res, "smoke/smoke.json", _result("smoke", variant, status="error"))
+        else:
+            space = "a&#10;::notice " + fake.format("::")
+            _leg(res, "suite-floors-py3.11", f'<x xmlns="{space}"/>')
+        assert _run(tmp_path, res, expect="smoke")[0] == 2
+        assert self.command(capsys).startswith(
+            "::error title=Quality audit::Verdict: incomplete (exit 2). "
+        )
+
+    def test_a_fix_version_too_long_for_a_number_leaves_the_exit_code_alone(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """``int()`` refuses a very long digit string with a ValueError."""
+        line = self.line(
+            tmp_path,
+            monkeypatch,
+            capsys,
+            _fixed("pyjwt", "CVE-2026-0001", ["9" * 5000]),
+        )
+        assert self.packages(line) == (
+            "pyjwt 1.0.0: 1 advisory, no single fix version."
+        )
+
+    def test_the_command_escapes_its_message_and_its_title(self):
+        line = report.workflow_command("error", "a:b,c%d\r\n", "50%: x, y\r\n::error::")
+        assert line == ("::error title=a%3Ab%2Cc%25d%0D%0A::50%25: x, y%0D%0A::error::")
+
+    def test_escaping_a_message_loses_nothing(self):
+        message = "%0A is text, %25 too\n"
+        line = report.workflow_command("notice", "t", message)
+        assert _decode(line.split("::", 2)[2]) == message
+
+    # -- nothing else changes -----------------------------------------------
+
+    @pytest.mark.parametrize("value", [None, "", "false"])
+    def test_nothing_is_printed_outside_github_actions(
+        self, tmp_path, monkeypatch, capsys, value
+    ):
+        if value is not None:
+            monkeypatch.setenv("GITHUB_ACTIONS", value)
+        res = tmp_path / "results"
+        _write(res, "security/security.json", _result("security", "pip-audit"))
+        assert _run(tmp_path, res, expect="security")[0] == 0
+        captured = capsys.readouterr()
+        assert "::" not in captured.out + captured.err
+
+    @pytest.mark.parametrize("case, code", [("green", 0), ("red", 1), ("missing", 2)])
+    def test_files_summary_and_exit_code_are_the_same_with_the_line(
+        self, tmp_path, monkeypatch, capsys, case, code
+    ):
+        monkeypatch.setattr(results, "utc_now", lambda: "2026-12-07T17:22:53Z")
+        res = tmp_path / "results"
+        advisories = [_advisory("pyjwt", "PYSEC-2026-4140")] if case == "red" else []
+        _write(
+            res, "security/security.json", _result("security", "pip-audit", advisories)
+        )
+        runs = []
+        for in_actions in (False, True):
+            if in_actions:
+                monkeypatch.setenv("GITHUB_ACTIONS", "true")
+            summary = tmp_path / f"summary-{in_actions}.md"
+            got, out = _run(
+                tmp_path,
+                res,
+                expect="security,smoke" if case == "missing" else "security",
+                extra=["--github-summary", str(summary)],
+            )
+            captured = capsys.readouterr()
+            files = {path.name: path.read_bytes() for path in out.iterdir()}
+            runs.append((got, files, summary.read_bytes(), captured.err))
+            assert ("::" in captured.out) is in_actions
+        assert runs[0] == runs[1]
+        assert runs[0][0] == code
+        assert set(runs[0][1]) == {
+            "audit-report.json",
+            "audit-report.md",
+            "issue-candidates.md",
+        }
+
+    def test_the_report_needs_only_the_standard_library(self, tmp_path):
+        """The workflow's report job installs no packages (``-S`` hides them)."""
+        res = tmp_path / "results"
+        _write(
+            res,
+            "security/security.json",
+            _result("security", "pip-audit", [_fixed("a", "CVE-2026-0001", ["1.5.0"])]),
+        )
+        command = [sys.executable, "-S", "-m", "tools.audit", "report"]
+        command += ["--results", str(res), "--out", str(tmp_path / "out")]
+        done = subprocess.run(
+            [*command, "--expect", "security"],
+            cwd=REPO_ROOT,
+            env={**os.environ, "GITHUB_ACTIONS": "true"},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert done.returncode == 1, done.stderr
+        assert "a 1.0.0: 1 advisory, all fixed in 1.5.0." in done.stdout
 
 
 # ---------------------------------------------------------------------------
