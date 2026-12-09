@@ -224,6 +224,20 @@ The verdict repeats every check's status, so the report alone says whether the w
 In CI, open the run of the "Quality audit" workflow: the report's Markdown summary is on the run's summary page, and the three files are in the `audit-report` artifact, kept for 90 days.
 Each check job also uploads its raw results (`suite-<leg>-py<version>`, `package-smoke-<variant>`, `upstream`, `security`).
 
+A program cannot read the summary page or the artifacts without signing in.
+For that reader, the `report` command also leaves the verdict as one annotation on the "Audit report" job, titled `Quality audit`: an error, or a notice when the verdict is green.
+GitHub's public API returns it without a token. The first address lists the run's jobs with their ids, the second the job's annotations:
+
+```text
+https://api.github.com/repos/LGDiMaggio/predictive-maintenance-mcp/actions/runs/<run id>/jobs
+https://api.github.com/repos/LGDiMaggio/predictive-maintenance-mcp/check-runs/<job id>/annotations
+```
+
+- The message is one line of at most 1,000 characters: the verdict, the number of failed, errored and missing checks and of advisories with a fix in range, and one entry per package that has any advisory.
+- An entry gives the installed version, the number of advisories, and the version that fixes all of them, which may lie outside the declared range. "No single fix version" means that the report does not prove one, for example because an advisory lists no fix, or several fixes for parallel release lines.
+- A truncated line ends with `TRUNCATED` and the number of package entries it leaves out.
+- A report job without this annotation stopped before it reached a verdict. Read the run page; do not count it as green.
+
 Audit output carries no raw waveforms or full spectra: the result writer refuses any numeric array longer than 64 items, and evidence excerpts are truncated.
 
 ## Triage and duplicate detection

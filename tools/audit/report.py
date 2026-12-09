@@ -92,6 +92,16 @@ status ``fail`` (a failed suite leg or smoke run) or a security advisory with
 a fix within the declared range is present. 0 otherwise. The verdict repeats
 what the check jobs already show, so the report alone says whether the week
 passed.
+
+Verdict line
+------------
+In GitHub Actions the command also prints one workflow command, ``::error``
+or, when it exits 0, ``::notice``. The runner stores it as an annotation of
+the job, which programs can read without signing in; the job summary and the
+artifacts cannot be read that way. See :func:`verdict_command`.
+
+The workflow's report job installs no packages: this module and what it
+imports use the standard library only.
 """
 
 from __future__ import annotations
@@ -133,6 +143,8 @@ __all__ = [
     "resolve_upstream",
     "run",
     "template_parity",
+    "verdict_command",
+    "workflow_command",
 ]
 
 REPORT_JSON = "audit-report.json"
@@ -196,6 +208,10 @@ CANDIDATE_FIELDS: tuple[tuple[str, str], ...] = (
 MD_EXCERPT_LIMIT = 2000
 MD_VALUE_LIMIT = 500
 TITLE_LIMIT = 200
+
+#: Cap for the whole verdict line, command prefix and escapes included.
+ANNOTATION_LIMIT = 1000
+ANNOTATION_TITLE = "Quality audit"
 
 _SEVERITY_RANK = {name: rank for rank, name in enumerate(results.SEVERITIES)}
 _CATEGORY_RANK = {name: rank for rank, name in enumerate(results.CATEGORIES)}
@@ -1751,6 +1767,149 @@ def render_candidates(report: Mapping[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Verdict line
+# ---------------------------------------------------------------------------
+
+#: A final or post release. The digit runs are bounded because ``int()``
+#: raises on very long ones.
+_RELEASE_RE = re.compile(r"([0-9]{1,18}(?:\.[0-9]{1,18})*)(?:\.post([0-9]{1,18}))?")
+
+#: The characters of package names and versions, and nothing that could read
+#: as a sentence, a separator or a command.
+_NAME_OR_VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+!-]*")
+
+
+def workflow_command(level: str, title: str, message: str) -> str:
+    """One GitHub Actions workflow command, escaped so it stays one command.
+
+    Args:
+        level: ``error`` or ``notice``.
+        title: The annotation's title (a property, so ``:`` and ``,`` are
+            escaped too).
+        message: The annotation's text.
+    """
+
+    def escape(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    title = escape(title).replace(":", "%3A").replace(",", "%2C")
+    return f"::{level} title={title}::{escape(message)}"
+
+
+def _release_key(version: str) -> Optional[tuple[tuple[int, ...], int]]:
+    """Sort key of a final or post release; None for any other version."""
+    match = _RELEASE_RE.fullmatch(version)
+    if match is None:
+        return None
+    release = [int(part) for part in match[1].split(".")]
+    while release and release[-1] == 0:
+        release.pop()
+    return tuple(release), -1 if match[2] is None else int(match[2])
+
+
+def _common_fix(rows: Sequence[Mapping[str, Any]]) -> Optional[str]:
+    """The lowest listed version that fixes every advisory, or None.
+
+    None means that the report does not prove one. A version fixes an advisory
+    that lists it. If every advisory of the package lists exactly one fix
+    version, later versions count as fixed too, unless an advisory affects an
+    installed version later than its own fix. Several fix versions in one
+    advisory mean parallel release lines, and the report does not say which
+    line another version belongs to: then only a version they all list counts.
+
+    Args:
+        rows: One package's entries of the report's ``vulnerabilities``.
+    """
+    advisories = []
+    for row in rows:
+        installed = [_release_key(version) for version in row["versions"].values()]
+        if not installed or None in installed:
+            return None
+        fixes = [_release_key(version) for version in row["fix_versions"]]
+        advisories.append((max(key for key in installed if key is not None), fixes))
+    newest = max(installed for installed, _ in advisories)
+    one_line = all(len(fixes) == 1 for _, fixes in advisories)
+
+    def proven(key: tuple[tuple[int, ...], int]) -> bool:
+        return all(
+            key in fixes
+            or (one_line and fixes[0] is not None and installed < fixes[0] < key)
+            for installed, fixes in advisories
+        )
+
+    candidates: list[tuple[tuple[tuple[int, ...], int], str]] = []
+    for version in {version for row in rows for version in row["fix_versions"]}:
+        key = _release_key(version)
+        if key is not None and key > newest and proven(key):
+            candidates.append((key, version))
+    return min(candidates)[1] if candidates else None
+
+
+def _package_entries(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """One entry per package, those with a fix in range first."""
+
+    def shown(value: str) -> str:
+        return value if _NAME_OR_VERSION_RE.fullmatch(value) else "(not shown)"
+
+    by_package: dict[str, list[Mapping[str, Any]]] = {}
+    for row in rows:
+        by_package.setdefault(row["package"], []).append(row)
+    entries = []
+    for package, group in sorted(
+        by_package.items(),
+        key=lambda item: (not any(row["fixable"] for row in item[1]), item[0]),
+    ):
+        versions = {version for row in group for version in row["versions"].values()}
+        installed = " and ".join(shown(version) for version in sorted(versions))
+        noun = "advisory" if len(group) == 1 else "advisories"
+        fix = _common_fix(group)
+        entries.append(
+            f"{shown(package)} {installed or '(version unknown)'}: "
+            f"{len(group)} {noun}, "
+            + (f"all fixed in {fix}" if fix else "no single fix version")
+        )
+    return entries
+
+
+def verdict_command(report: Mapping[str, Any], exit_code: int) -> str:
+    """The verdict as one workflow command of at most ANNOTATION_LIMIT characters.
+
+    It holds the verdict, four counts and one entry per package with
+    advisories, and nothing else from the report. Entries that do not fit are
+    left out whole, and the line then ends by saying how many.
+
+    Args:
+        report: The ``pmm-audit-report/1`` document.
+        exit_code: What the command returns. It is 2 when an output could not
+            be written, whatever the report's own verdict.
+    """
+    counts, verdict = report["counts"], report["verdict"]
+    status = verdict["status"] if exit_code == verdict["exit_code"] else "incomplete"
+    head = (
+        f"Verdict: {status} (exit {exit_code}). "
+        f"Failed checks: {counts['failed_checks']}. "
+        f"Errored checks: {counts['errored_checks']}. "
+        f"Missing checks: {counts['missing_checks']}. "
+        f"Advisories with a fix in range: {counts['unresolved_fixable_advisories']}."
+    )
+
+    def command(entries: Sequence[str]) -> str:
+        listed = f" Packages with advisories: {'; '.join(entries)}." if entries else ""
+        level = "notice" if exit_code == 0 else "error"
+        return workflow_command(level, ANNOTATION_TITLE, head + listed)
+
+    entries = _package_entries(report["vulnerabilities"])
+    total = len(entries)
+    line = command(entries)
+    kept = total
+    while len(line) > ANNOTATION_LIMIT and kept:
+        kept -= 1
+        note = f"TRUNCATED, {total - kept} of {total} package entries omitted"
+        line = command([*entries[:kept], note])
+    return line
+
+
+# ---------------------------------------------------------------------------
 # Issue form parity
 # ---------------------------------------------------------------------------
 
@@ -1931,6 +2090,16 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _print_error(text: str) -> None:
+    """One stderr line that the Actions runner cannot read as a command.
+
+    The runner obeys ``::`` at the start of a line and the older ``##[``
+    anywhere in one, and the text can quote a result file. Such a command could
+    add a false verdict next to the real one.
+    """
+    print("error: " + " ".join(text.split()).replace("##[", "## ["), file=sys.stderr)
+
+
 def run(args: argparse.Namespace) -> int:
     """``report`` subcommand: read, decide, write, and return the verdict."""
     expect = _parse_expect(args.expect)
@@ -1954,14 +2123,16 @@ def run(args: argparse.Namespace) -> int:
         except OSError as exc:
             errors.append(f"could not append to {args.github_summary}: {exc}")
     for problem in report["problems"]:
-        print(f"error: {problem['source']}: {problem['problem']}", file=sys.stderr)
+        _print_error(f"{problem['source']}: {problem['problem']}")
     for entry in report["missing_checks"]:
-        print(f"error: expected result {entry!r} is missing", file=sys.stderr)
+        _print_error(f"expected result {entry!r} is missing")
     for check in report["verdict"]["errored_checks"]:
-        print(f"error: check {check} did not complete", file=sys.stderr)
+        _print_error(f"check {check} did not complete")
     for error in errors:
-        print(f"error: {error}", file=sys.stderr)
+        _print_error(error)
     print(_summary_line(report))
     print(f"outputs: {Path(args.out)}")
-    code: int = report["verdict"]["exit_code"]
-    return 2 if errors else code
+    code: int = 2 if errors else report["verdict"]["exit_code"]
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(verdict_command(report, code))
+    return code
