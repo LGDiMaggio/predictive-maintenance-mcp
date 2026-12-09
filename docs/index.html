@@ -50,7 +50,7 @@
     "url": "https://lgdimaggio.github.io/predictive-maintenance-mcp/",
     "codeRepository": "https://github.com/LGDiMaggio/predictive-maintenance-mcp",
     "downloadUrl": "https://pypi.org/project/predictive-maintenance-mcp/",
-    "installUrl": "https://pypi.org/project/predictive-maintenance-mcp/",
+    "installUrl": "https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md",
     "softwareHelp": {
       "@type": "CreativeWork",
       "url": "https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md"
@@ -109,7 +109,7 @@
         "name": "Do I need signal-processing knowledge to use this AI maintenance tool?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Ask questions in plain language like 'Is this bearing healthy?' The AI handles the analysis pipeline and explains results in everyday terms."
+          "text": "Not to ask a question or run an analysis. To act on the answer, yes: someone who knows the machine should review the evidence and its limits. The server does not certify a machine or a bearing as healthy."
         }
       },
       {
@@ -480,43 +480,33 @@
       <a href="#demo" class="btn-outline">View plugin demo</a>
       <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" class="link-plain" target="_blank" rel="noopener">★ Star on GitHub</a>
     </div>
-    <div class="install-box">
-      <span class="prompt-sign">$</span>
-      <code id="pipCmd">pip install predictive-maintenance-mcp</code>
-      <button class="copy-btn" data-copy="pip install predictive-maintenance-mcp">copy</button>
-    </div>
     <p class="why-footnote"><strong>Notice for users of version 0.13.0.</strong> In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.</p>
     <div class="hero-meta">
       <span>MIT license</span><span>·</span><span>Python 3.11+</span><span>·</span><a href="https://pypi.org/project/predictive-maintenance-mcp/" class="link-plain" style="font-size:12px" target="_blank" rel="noopener">PyPI</a><span>·</span><a href="https://doi.org/10.5281/zenodo.17611542" class="link-plain" style="font-size:12px" target="_blank" rel="noopener">DOI 10.5281/zenodo.17611542</a>
     </div>
   </div>
 
-  <!-- Diagnosis card -->
-  <aside class="diag-card" aria-label="Example diagnosis output">
+  <!-- Saved server result -->
+  <aside class="diag-card" aria-label="Saved server result on synthetic data">
     <div class="diag-head">
       <div style="display:flex;flex-direction:column;gap:2px;">
-        <span class="diag-label">DIAGNOSIS</span>
-        <span class="diag-title">Pump DE bearing</span>
+        <span class="diag-label">SAVED SERVER RESULT</span>
+        <span class="diag-title">Generated test signal</span>
       </div>
-      <span class="diag-alert">● ALERT</span>
-    </div>
-    <div class="spectrum" aria-hidden="true">
-      <div style="height:12px"></div><div style="height:18px"></div><div style="height:10px"></div><div style="height:26px"></div><div style="height:14px"></div><div style="height:34px"></div><div style="height:20px"></div><div style="height:15px"></div><div class="peak" style="height:58px"></div><div style="height:22px"></div><div style="height:11px"></div><div style="height:30px"></div><div style="height:16px"></div><div style="height:42px"></div><div style="height:13px"></div><div style="height:24px"></div><div style="height:17px"></div><div style="height:10px"></div><div style="height:28px"></div><div style="height:12px"></div><div style="height:20px"></div><div style="height:9px"></div><div style="height:15px"></div><div style="height:11px"></div>
-    </div>
-    <div class="spectrum-axis">
-      <span>0 Hz</span><span style="color:var(--amber);">▲ 89.4 Hz</span><span>500 Hz</span>
+      <span class="diag-alert" style="white-space:nowrap;">SYNTHETIC DATA</span>
     </div>
     <div class="diag-grid">
-      <div class="diag-cell"><span class="k">RMS velocity</span><span class="v" style="color:var(--amber);">4.2 mm/s</span></div>
-      <div class="diag-cell"><span class="k">ISO 20816 zone</span><span class="v" style="color:var(--amber);">C (Alert)</span></div>
-      <div class="diag-cell"><span class="k">Envelope evidence</span><span class="v small">Consistent with outer race</span></div>
-      <div class="diag-cell"><span class="k">Expected / measured</span><span class="v small">89.8 / 89.4 Hz</span></div>
+      <div class="diag-cell"><span class="k">Main spectrum peak</span><span class="v">25.0 Hz</span></div>
+      <div class="diag-cell"><span class="k">Vibration velocity (RMS)</span><span class="v">44.10 mm/s</span></div>
+      <div class="diag-cell"><span class="k">ISO severity zone, A to D</span><span class="v">D</span></div>
+      <div class="diag-cell"><span class="k">Bearing check</span><span class="v small">Not requested</span></div>
+      <div class="diag-cell"><span class="k">Severity with no unit declared</span><span class="v small">Refused</span></div>
+      <div class="diag-cell"><span class="k">Diagnosis with no shaft speed</span><span class="v small">Refused</span></div>
     </div>
     <div class="diag-foot">
-      <span style="font-size:13px;color:var(--text);">→ Confirm with an earlier measurement</span>
-      <span class="conf-pill">single-spectrum evidence</span>
+      <span style="font-size:13px;color:var(--text);">Zone D is the expected answer for this generated amplitude, with the server's default machine group and support type. It is not a statement about any machine.</span>
     </div>
-    <span class="diag-note">Example output, computed locally by MCP diagnostic tools</span>
+    <span class="diag-note" style="font-size:13px;color:var(--text);text-align:left;">This is a saved, reproducible result on synthetic data, not a result from a real machine. It is a copy of a run on 7 December 2026 of the main branch at commit f1aa029, not a live run. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#check-the-setup-without-an-mcp-client" target="_blank" rel="noopener" style="white-space:nowrap;">Run it yourself →</a></span>
   </aside>
 </header>
 
@@ -552,7 +542,7 @@
       <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md" class="card path-card" target="_blank" rel="noopener">
         <span class="path-tag" style="color:var(--green);">PATH A</span>
         <span class="path-title">I maintain machines</span>
-        <span class="path-desc">Screen machine health by asking questions. No code, no signal-processing background needed.</span>
+        <span class="path-desc">Ask about a vibration measurement in plain language. No code. The judgement on the machine stays with you.</span>
         <span class="path-link">Engineer quickstart →</span>
       </a>
       <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md" class="card path-card" target="_blank" rel="noopener">
@@ -577,25 +567,25 @@
     <div class="section-head">
       <span class="eyebrow">WHY THIS EXISTS</span>
       <h2>Tools turn guesses into evidence</h2>
-      <p>Same AI, different outcomes. Without diagnostic tools an LLM can only speculate. With them, it runs a real signal-processing pipeline and answers with measured values.</p>
+      <p>A language model can explain vibration theory. A maintenance decision also needs numbers computed from your signal, by a method you can inspect and repeat.</p>
     </div>
     <div class="why-grid">
       <div class="why-card bad">
-        <span class="why-tag" style="color:var(--red);">✕ PLAIN LLM, NO TOOLS</span>
-        <blockquote>"It might be a bearing fault… maybe check the alignment? I'd suggest monitoring it."</blockquote>
+        <span class="why-tag" style="color:var(--red);">AI ASSISTANT ON ITS OWN</span>
+        <blockquote style="font-style:normal;">It can suggest what to check. If it analyzes your file at all, it writes its own code, and the method can change from one conversation to the next.</blockquote>
         <div class="why-points">
-          <span>· Text-only: never touched your data</span>
-          <span>· No measurements, no frequencies</span>
-          <span>· Not repeatable across operators</span>
+          <span>· The method depends on the conversation</span>
+          <span>· A missing unit or speed may be assumed</span>
+          <span>· Hard to repeat or review later</span>
         </div>
       </div>
       <div class="why-card good">
-        <span class="why-tag" style="color:var(--green);">✓ WITH MCP DIAGNOSTIC TOOLS</span>
-        <blockquote>"The envelope evidence of this single spectrum is consistent with an outer-race defect at 89.4 Hz (expected 89.8 Hz). Vibration: 4.2 mm/s, alert zone. This is not a confirmed fault: confirm it by comparison with a comparable earlier measurement or an independently established reference of the same point, or with other independent evidence."</blockquote>
+        <span class="why-tag" style="color:var(--green);">AI ASSISTANT WITH THIS SERVER</span>
+        <blockquote>The server computes the numbers with fixed, open-source methods. Without a declared unit, it refuses to rate the severity. Without a shaft speed, it refuses to run the diagnosis. Each time, it says what to provide. In the saved run above, it refused twice.</blockquote>
         <div class="why-points">
-          <span>· Real sensor data, processed locally</span>
-          <span>· Measured frequencies and ISO severity</span>
-          <span>· Consistent, auditable results</span>
+          <span>· Signal processed on your machine</span>
+          <span>· Same file, settings and version, same numbers</span>
+          <span>· Assumptions and limits stated in the result</span>
         </div>
       </div>
     </div>
@@ -613,20 +603,21 @@
     <div class="steps-grid">
       <div class="card step-card">
         <span class="step-num">1</span>
-        <span class="step-title">Install</span>
-        <code class="cmd">pip install predictive-maintenance-mcp</code>
-        <span class="step-note">Then connect it to Claude Desktop, or to Claude Code with the plugin below. Other MCP clients have not been verified. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md" target="_blank" rel="noopener">Full setup guide →</a></span>
+        <span class="step-title">Get the code</span>
+        <code class="cmd" style="overflow-wrap:anywhere;">git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git<br>cd predictive-maintenance-mcp</code>
+        <span class="step-note">You need <a href="https://git-scm.com/" target="_blank" rel="noopener">Git</a> and <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener">uv</a>. This is the main branch. The published package, version 0.13.0, has no sample data and lacks the changes made since. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#which-version-to-install" target="_blank" rel="noopener">Which version to install →</a></span>
       </div>
       <div class="card step-card">
         <span class="step-num">2</span>
-        <span class="step-title">Ask</span>
-        <code class="ask">"Load OuterRaceFault_1.csv and check if the bearing is healthy."</code>
-        <span class="step-note">Sample bearing data is included in the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" target="_blank" rel="noopener">repository</a>. Clone it and try a diagnosis with no sensors connected.</span>
+        <span class="step-title">Reproduce the saved result</span>
+        <code class="cmd" style="overflow-wrap:anywhere;">uv sync --locked<br>uv run python examples/first_verified_value/first_value.py</code>
+        <span class="step-note">This runs the server on the same synthetic signal, with no AI client. It passed if the last line starts with VERIFIED.</span>
       </div>
       <div class="card step-card">
         <span class="step-num">3</span>
-        <span class="step-title">Act</span>
-        <span class="step-note">Get a diagnosis with measured evidence, an ISO 20816 risk class, and a shareable HTML report for your team.</span>
+        <span class="step-title">Ask about a recording</span>
+        <code class="ask">"Load real_train/OuterRaceFault_1.csv. The shaft runs at 1500 rpm: check the bearing against the fault frequencies declared in its metadata, assess the ISO severity and generate the envelope report."</code>
+        <span class="step-note">First connect Claude Desktop with the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#quick-start" target="_blank" rel="noopener">Quick Start</a>. Other MCP clients have not been verified. The sample recording comes with the clone. The answer lists what the evidence is consistent with; it does not certify a bearing as healthy.</span>
       </div>
     </div>
   </div>
@@ -781,14 +772,14 @@
       <div class="dataset-left">
         <span class="eyebrow" style="color:var(--green);">READY TO TRY</span>
         <h2>Real bearing data included</h2>
-        <p>20 real bearing vibration signals are included in the repository: 3 healthy baselines plus inner-race and outer-race fault signals from the MathWorks rolling-element bearing dataset. Clone the repo and diagnose your first fault without connecting a single sensor.</p>
-        <code>"Load OuterRaceFault_1.csv and diagnose the bearing."</code>
+        <p>20 real bearing vibration signals are included in the repository: 3 healthy baselines plus inner-race and outer-race fault signals from the MathWorks rolling-element bearing dataset. Clone the repository to try the analysis without a sensor.</p>
+        <code>"Load real_train/OuterRaceFault_1.csv. The shaft runs at 1500 rpm: check the bearing against the fault frequencies declared in its metadata."</code>
         <p class="dataset-attr">Dataset: <a href="https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data" target="_blank" rel="noopener">MathWorks RollingElementBearingFaultDiagnosis-Data</a> (CC BY-NC-SA 4.0). Not included in the PyPI package.</p>
       </div>
       <div class="dataset-right">
         <div class="dataset-row healthy">
           <span class="name">Healthy baseline</span>
-          <span class="badge">3 signals · ZONE A</span>
+          <span class="badge">3 signals</span>
         </div>
         <div class="dataset-row inner">
           <span class="name">Inner-race fault</span>
@@ -825,7 +816,7 @@
       </details>
       <details>
         <summary>Do I need signal-processing knowledge?<span class="plus">+</span></summary>
-        <p>No. Ask questions in plain language like "Is this bearing healthy?" The AI handles the analysis pipeline and explains results in everyday terms.</p>
+        <p>Not to ask a question or run an analysis. To act on the answer, yes: someone who knows the machine should review the evidence and its limits. The server does not certify a machine or a bearing as healthy.</p>
       </details>
       <details>
         <summary>What kinds of faults can it detect?<span class="plus">+</span></summary>
