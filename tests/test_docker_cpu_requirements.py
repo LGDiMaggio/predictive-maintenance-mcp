@@ -484,6 +484,17 @@ class TestDockerfile:
         ):
             assert command in dockerfile
 
+    def test_the_builder_has_the_catalog_before_it_installs(self, dockerfile):
+        """The package takes its bearing catalog from resources/, so the stage
+        that installs it needs the file; the runtime stage's copy is not it."""
+        builder = dockerfile.split("\nFROM ")[1]
+        copy = (
+            "\nCOPY resources/bearing_catalogs/common_bearings_catalog.json "
+            "./resources/bearing_catalogs/\n"
+        )
+        assert copy in builder
+        assert builder.index(copy) < builder.index("pip install")
+
     def test_the_runtime_stage_replaces_the_base_site_packages(self, dockerfile):
         """Merging the builder's site-packages into the base image's left a
         second pip, setuptools, wheel or packaging dist-info of another version

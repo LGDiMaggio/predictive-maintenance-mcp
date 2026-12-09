@@ -112,6 +112,12 @@ jobs:
           | timeout 120 docker run -i --rm pmm-image-check > results/stdio-initialize.txt 2> results/stdio-start.log || true
         python -c "import json; m = json.loads(open('results/stdio-initialize.txt').readline()); assert m.get('id') == 1 and 'result' in m, m; print('stdio initialize: ok')"
 
+    # Blocking. The installed package finds a bearing in its own catalog, from
+    # a folder that holds none.
+    - name: Look a bearing up in the installed package
+      run: |
+        docker run --rm --entrypoint python -w /tmp -e PDM_PROJECT_DIR=/tmp pmm-image-check -c "from predictive_maintenance_mcp.document_reader import lookup_bearing_in_catalog; assert lookup_bearing_in_catalog('6205')"
+
     # Recorded. A second build without cache installs the same packages. Equal
     # pip freeze output alone proves neither reproducibility nor equivalence.
     - name: Rebuild without cache and compare the installed packages

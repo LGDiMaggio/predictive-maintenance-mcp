@@ -903,6 +903,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bearing-diagnosis skill. Plugin version 1.5.1.
 
 ### Fixed
+- The installed package includes the bearing catalog, so
+  `search_bearing_catalog` finds its three bearings (6203, 6205 and UER204)
+  without a clone of the repository.
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
   default envelope band, from 500 Hz to just below the Nyquist frequency, is empty, and three tools refused with a
   message asking the caller to re-specify band edges it had not passed. `generate_diagnostic_report` now produces
