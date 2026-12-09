@@ -413,6 +413,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_bearing_faults` and `diagnose_vibration` gain
   `evidence_policy.corroboration_rule` and a per-check
   `aggregate_corroboration`, both null under the default rule.
+- INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 
 ### Changed
 - **Anomaly predictions check the signal's sampling rate and unit against the

@@ -23,6 +23,8 @@ If you run version 0.13.0 of the server, run it over stdio, the default, or bind
 
 ## Installation
 
+The plugin does not install or register the server. Register it first, under the name `predictive-maintenance`: see [For Claude Code Users](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#for-claude-code-users).
+
 ### From Marketplace
 
 ```shell

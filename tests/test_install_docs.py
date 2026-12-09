@@ -1567,3 +1567,37 @@ class TestEnvironmentVariables:
             "PMM_BARE",
             "PMM_MAPPED",
         ]
+
+
+# ---------------------------------------------------------------------------
+# Registering the server in Claude Code
+# ---------------------------------------------------------------------------
+
+
+def test_the_claude_code_registration_lines_are_usable_as_written():
+    """``claude mcp add`` runs in the reader's shell, where nothing here can
+    execute it. The name must be the one the plugin's agent calls the tools
+    under, and the line must carry no ``--``: PowerShell drops it before the
+    npm wrapper of Claude Code sees it, so any argument after it is refused."""
+    text = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    scripts = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    (script,) = scripts["project"]["scripts"]
+
+    lines = re.findall(r"^ *(claude mcp add .+)$", text, flags=re.MULTILINE)
+
+    assert len(lines) == 2
+    for line, command in zip(lines, (f"{script}.exe", script)):
+        tokens = shlex.split(line.replace("\\", "/"))
+        assert tokens[3:6] == ["--scope", "user", "predictive-maintenance"]
+        assert tokens[6].rsplit("/", 1)[-1] == command
+        assert tokens[7:] == ["-e", "PDM_PROJECT_DIR=$PWD"]
+
+
+def test_both_documents_say_that_the_plugin_does_not_register_the_server():
+    install = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    plugin = (REPO_ROOT / "plugin" / "README.md").read_text(encoding="utf-8")
+
+    assert "## For Claude Code Users" in install.splitlines()
+    assert "It does not install or register the server" in install
+    assert "The plugin does not install or register the server." in plugin
+    assert "/blob/main/INSTALL.md#for-claude-code-users" in plugin
