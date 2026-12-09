@@ -6,7 +6,7 @@ Industrial-grade predictive maintenance skills, agents, and workflows for Claude
 
 The `predictive-maintenance-mcp` MCP server must be installed and connected. Until a version newer than 0.13.0 is published, install the server from the `main` branch, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes.
 
-An installation from the `main` branch reports the same version number, 0.13.0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
 > **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
 

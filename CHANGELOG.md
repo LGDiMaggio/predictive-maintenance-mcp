@@ -415,6 +415,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- The server reports its version when a client connects. An installation from
+  the main branch reports the development version 0.14.0.dev0.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or

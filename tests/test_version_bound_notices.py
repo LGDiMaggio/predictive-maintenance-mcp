@@ -11,9 +11,10 @@ synthetic copies, so every rule is shown to report what it guards:
   and the plugin README section ``## Prerequisites`` name only the published
   versions that keep the single-record fault type behaviour
   (``NOTICE_VERSIONS``). Each section's notice names every one of them; the
-  sentence that gives the main branch's own version number matches
-  ``server.json``; and a ``server.json`` version newer than every notice version
-  fails, so a release of the main branch forces these texts to be rewritten.
+  sentence that gives the main branch's development version matches
+  ``pyproject.toml``; and a ``server.json`` version newer than every notice
+  version fails, so a release of the main branch forces these texts to be
+  rewritten.
 
 The README and Pages copies of the notice are outside this guard: they carry
 the same approved text and change in the same edit as the governed sections.
@@ -27,6 +28,7 @@ constant does.
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -61,11 +63,11 @@ NOTICE_SECTIONS = {
 #: a sentence ("0.13.0.") or opens a bold notice ("0.13.0.**") is still read.
 VERSION_RE = re.compile(r"(?<!\d)(?<!\d\.)\d+\.\d+\.\d+(?!\.?\d)")
 
-#: The sentence that names the main branch's own version number. It is the one
-#: governed sentence whose version follows server.json, not NOTICE_VERSIONS.
+#: The sentence that names the main branch's development version. It is the one
+#: governed sentence whose version follows pyproject.toml, not NOTICE_VERSIONS.
 MAIN_VERSION_SENTENCE_RE = re.compile(
-    r"An installation from the `main` branch reports the same version number, "
-    r"(?P<version>\d+\.\d+\.\d+)\."
+    r"An installation from the `main` branch reports the development version "
+    r"(?P<version>\d+\.\d+\.\d+\.dev\d+)\."
 )
 
 #: The first line of a notice paragraph, quoted or not.
@@ -133,12 +135,12 @@ def notice_violations(
     if notice_section is None:
         return [f"{name}: section {heading!r} not found"]
     problems = []
-    for match in MAIN_VERSION_SENTENCE_RE.finditer(notice_section):
-        if match.group("version") != main_version:
-            problems.append(
-                f"{name}: the main branch's version sentence names "
-                f"{match.group('version')}, but server.json says {main_version}"
-            )
+    sentences = MAIN_VERSION_SENTENCE_RE.findall(notice_section)
+    if sentences != [main_version]:
+        problems.append(
+            f"{name}: the main branch's version sentence names {sentences}, but "
+            f"pyproject.toml says {main_version}"
+        )
     rest = MAIN_VERSION_SENTENCE_RE.sub("", notice_section)
     for version in sorted(set(VERSION_RE.findall(rest)), key=_version_key):
         if version not in notice_versions:
@@ -177,6 +179,10 @@ def _server_version() -> str:
     return json.loads(_read("server.json"))["version"]
 
 
+def _build_version() -> str:
+    return tomllib.loads(_read("pyproject.toml"))["project"]["version"]
+
+
 # ---------------------------------------------------------------------------
 # The real files
 # ---------------------------------------------------------------------------
@@ -190,7 +196,7 @@ def test_ledger_section_states_its_release_state():
 @pytest.mark.parametrize("name", sorted(NOTICE_SECTIONS))
 def test_version_notices_follow_the_notice_versions(name):
     governed = section(_read(name), NOTICE_SECTIONS[name])
-    assert notice_violations(name, governed, NOTICE_VERSIONS, _server_version()) == []
+    assert notice_violations(name, governed, NOTICE_VERSIONS, _build_version()) == []
 
 
 def test_main_branch_version_is_not_past_the_notices():
@@ -207,6 +213,7 @@ _NEXT = ".".join(
     for i, part in enumerate(_version_key(max(NOTICE_VERSIONS, key=_version_key)))
 )
 _NAMED = " and ".join(NOTICE_VERSIONS)
+_DEV = f"{_NEXT}.dev0"
 
 _LEDGER_SECTION = (
     f"{LEDGER_HEADING}\n\n"
@@ -218,8 +225,8 @@ _LEDGER_SECTION = (
 _NOTICE_SECTION = (
     "## Which Version to Install\n\n"
     "Install from the `main` branch.\n\n"
-    "An installation from the `main` branch reports the same version number, "
-    f"{NOTICE_VERSIONS[-1]}. On any version, treat a fault type as a lead.\n\n"
+    "An installation from the `main` branch reports the development version "
+    f"{_DEV}. On any version, treat a fault type as a lead.\n\n"
     f"> **Notice for users of {_NAMED}.** In {_NAMED}, a check can report a type.\n\n"
     f"- Run version {NOTICE_VERSIONS[0]} over stdio, or bind it to 127.0.0.1."
 )
@@ -262,32 +269,24 @@ class TestLedgerMarkerChecker:
 class TestNoticeChecker:
     def test_clean_section_is_green(self):
         assert (
-            notice_violations(
-                "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-            )
+            notice_violations("INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, _DEV)
             == []
         )
 
     def test_a_missing_section_is_reported(self):
-        problems = notice_violations(
-            "INSTALL.md", None, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", None, NOTICE_VERSIONS, _DEV)
         assert problems and "not found" in problems[0]
 
     def test_a_version_outside_the_notice_versions_is_reported(self):
         named_early = _NOTICE_SECTION + f"\n- Version {_NEXT} is published."
-        problems = notice_violations(
-            "INSTALL.md", named_early, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", named_early, NOTICE_VERSIONS, _DEV)
         assert any(
             f"names version {_NEXT}" in problem for problem in problems
         ), problems
 
     def test_a_version_that_ends_a_sentence_is_read(self):
         named_early = _NOTICE_SECTION + f"\n- Published as {_NEXT}."
-        problems = notice_violations(
-            "INSTALL.md", named_early, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", named_early, NOTICE_VERSIONS, _DEV)
         assert any(
             f"names version {_NEXT}" in problem for problem in problems
         ), problems
@@ -298,22 +297,28 @@ class TestNoticeChecker:
             f"> **Notice for users of {_NEXT}.**",
         )
         assert named_early != _NOTICE_SECTION
-        problems = notice_violations(
-            "INSTALL.md", named_early, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", named_early, NOTICE_VERSIONS, _DEV)
         assert any(
             f"names version {_NEXT}" in problem for problem in problems
         ), problems
 
-    def test_the_main_version_sentence_is_exempt_from_the_notice_versions(self):
-        # The main branch's own number follows server.json, so a sentence naming a
-        # version outside NOTICE_VERSIONS is green when server.json says the same.
-        main_named = _NOTICE_SECTION.replace(
-            f"same version number, {NOTICE_VERSIONS[-1]}.",
-            f"same version number, {_NEXT}.",
+    def test_a_development_version_outside_its_sentence_is_reported(self):
+        # Only the main branch's own sentence may name the development version.
+        named = _NOTICE_SECTION + f"\n- Version {_DEV} is published."
+        problems = notice_violations("INSTALL.md", named, NOTICE_VERSIONS, _DEV)
+        assert any(
+            f"names version {_NEXT}" in problem for problem in problems
+        ), problems
+
+    def test_a_missing_main_version_sentence_is_reported(self):
+        without = _NOTICE_SECTION.replace(
+            f"reports the development version {_DEV}.", "is newer."
         )
-        assert main_named != _NOTICE_SECTION
-        assert notice_violations("INSTALL.md", main_named, NOTICE_VERSIONS, _NEXT) == []
+        assert without != _NOTICE_SECTION
+        problems = notice_violations("INSTALL.md", without, NOTICE_VERSIONS, _DEV)
+        assert any(
+            "version sentence names []" in problem for problem in problems
+        ), problems
 
     def test_a_notice_that_drops_a_notice_version_is_reported(self):
         # The notice keeps its opening but leaves out the newest notice version.
@@ -323,23 +328,21 @@ class TestNoticeChecker:
             f"**Notice for users of {kept}.** In {kept},",
         )
         assert dropped != _NOTICE_SECTION
-        problems = notice_violations(
-            "INSTALL.md", dropped, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", dropped, NOTICE_VERSIONS, _DEV)
         assert any(
             "the notice does not name" in problem for problem in problems
         ), problems
 
     def test_a_section_without_a_notice_is_reported(self):
         without = _NOTICE_SECTION.replace("> **Notice for users of", "> **For users of")
-        problems = notice_violations(
-            "INSTALL.md", without, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-        )
+        problems = notice_violations("INSTALL.md", without, NOTICE_VERSIONS, _DEV)
         assert any("no notice paragraph" in problem for problem in problems), problems
 
-    def test_a_main_version_sentence_off_server_json_is_reported(self):
+    @pytest.mark.parametrize("built", [f"{_NEXT}.dev1", _NEXT])
+    def test_a_main_version_sentence_off_the_build_version_is_reported(self, built):
+        # A release build (no suffix) also outdates the sentence.
         problems = notice_violations(
-            "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, _NEXT
+            "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, built
         )
         assert any(
             "version sentence names" in problem for problem in problems
@@ -349,9 +352,7 @@ class TestNoticeChecker:
         assert "127.0.0.1" in _NOTICE_SECTION
         assert VERSION_RE.findall("bind it to 127.0.0.1") == []
         assert (
-            notice_violations(
-                "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-            )
+            notice_violations("INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, _DEV)
             == []
         )
 
@@ -360,12 +361,7 @@ class TestNoticeChecker:
         page = _NOTICE_SECTION + f"\n\n## From Source\n\nAny Python {_NEXT} works."
         governed = section(page, "## Which Version to Install")
         assert governed.rstrip("\n") == _NOTICE_SECTION
-        assert (
-            notice_violations(
-                "INSTALL.md", governed, NOTICE_VERSIONS, NOTICE_VERSIONS[-1]
-            )
-            == []
-        )
+        assert notice_violations("INSTALL.md", governed, NOTICE_VERSIONS, _DEV) == []
 
 
 class TestMainVersionChecker:
