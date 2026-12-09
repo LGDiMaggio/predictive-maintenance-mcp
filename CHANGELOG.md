@@ -5,6 +5,54 @@ All notable changes to the Predictive Maintenance MCP Server project will be doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] - 2026-12-09
+
+Security-only patch release for the 0.13 line. One default changes, and the
+release files are fixed so that the source distribution and the source
+archives carry no sample recording. No feature is added.
+
+This release changes a default in a way that breaks network deployments that
+read signal files. Under the project's rule for versions before 1.0, such a
+change bumps the minor version; this release takes a patch number instead, as
+an explicit deviation from that rule, so that installations that accept any
+later 0.13 release receive it.
+
+To upgrade an existing installation, upgrade its dependencies too:
+`pip install --upgrade --upgrade-strategy eager predictive-maintenance-mcp`,
+or install into a new environment.
+
+### Security
+- **Breaking: signal files are closed to network clients by default.** Over
+  SSE or streamable HTTP, unless a call comes directly from this machine through
+  a loopback bind, `load_signal`, `list_signals(scope="disk")` and the companion
+  lookup of `generate_envelope_report` no longer read files, including files
+  under the data directory. Deployments that reach the server over a network,
+  the Docker default among them, must set `PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1`
+  to keep loading signals. The setting is not authentication: use it only where
+  the operator controls who can reach the server. With it, network clients reach
+  only the data directory: absolute paths outside it, paths that leave it and
+  links out of it are refused. Stdio and direct loopback connections keep every
+  path they had.
+
+### Fixed
+- **Reverse-proxy examples for a server bound to `127.0.0.1`.** The Caddy and
+  nginx examples in `docs/DEPLOYMENT.md` send a loopback `Host` with its port
+  and a forwarding header. The earlier nginx API-key example sent no
+  forwarding header, so its callers count as direct local calls: a
+  configuration copied from it needs `X-Forwarded-For`.
+
+### Changed
+- **The sample bearing data is no longer part of the source distribution or
+  the source archives.** The sdist contains no files from `data/`, and the ZIP
+  and tarball archives generated from this release leave out
+  `data/real_bearings/`, `data/signals/real_train/` and
+  `data/signals/real_test/`. A clone of the repository still contains them,
+  and the archives of earlier releases are unchanged. `LICENSE` now holds only
+  the MIT License, and the license and attribution of the sample data are in
+  `data/LICENSE`.
+- The report examples in the README show a synthetic signal, and the README no
+  longer shows the Claude Desktop demo recording.
+
 ## [0.13.0] - 2026-08-14
 
 Three additions. `load_signal` now opens headerless raw binary waveforms
