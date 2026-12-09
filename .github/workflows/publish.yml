@@ -5,17 +5,34 @@ on:
     tags:
       - "v*"
 
+# The publish jobs set their own job-level permissions (id-token only, for
+# trusted publishing); every other job gets read access to the repository.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build distribution
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+
+      # Blocking. The tag must name the version every release file declares,
+      # so a mistyped tag stops the run before anything is built.
+      - name: Check that the tag names the declared version
+        run: python tools/release_checks.py tag "$GITHUB_REF_NAME"
 
       - name: Install build tools
         run: pip install build
@@ -24,14 +41,68 @@ jobs:
         run: python -m build
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
 
+  # Tests the exact bytes the build job uploaded. It runs in its own job so no
+  # runtime dependency ever executes where the published artifact is built.
+  smoke:
+    name: Smoke-test the built wheel
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      # The same artifact generation as the upload above and the downloads in
+      # the publish jobs: download-artifact v8 reads what upload-artifact v7
+      # writes (the weekly audit runs the same pair), so the four move together.
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Check the licensing of the built wheel and sdist
+        run: python -m tools.audit artifact-licensing --dist dist --variant release-py3.11
+
+      # The release commit this run checked out (the tag's): its ZIP and
+      # tarball are what GitHub serves for the tag and Zenodo stores.
+      - name: Check the licensing of the release commit's source archives
+        run: |
+          GIT_NO_LAZY_FETCH=1 git archive --format=zip --prefix=predictive-maintenance-mcp/ -o "$RUNNER_TEMP/source.zip" HEAD --worktree-attributes
+          GIT_NO_LAZY_FETCH=1 git archive --format=tar.gz --prefix=predictive-maintenance-mcp/ -o "$RUNNER_TEMP/source.tar.gz" HEAD --worktree-attributes
+          python -m tools.audit artifact-licensing --archive "$RUNNER_TEMP/source.zip" --archive "$RUNNER_TEMP/source.tar.gz" --variant release-source-archives
+
+      - name: Install the wheel into a fresh venv and run the stdio smoke harness
+        run: python -m tools.audit package-smoke --dist dist --artifact wheel --variant release-py3.11
+
+      # Blocking. Stdio calls count as local, so the smoke above cannot show a
+      # refusal. In a fresh venv holding only the built wheel, a call recorded
+      # as coming over SSE on 0.0.0.0 must read no signal file.
+      - name: Check that the installed wheel refuses a network caller's signal file
+        run: |
+          python -m venv "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe/bin/python" -m pip install --quiet dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/probe/bin/python" -I "$GITHUB_WORKSPACE/tools/release_checks.py" probe
+
   publish-testpypi:
     name: Publish to TestPyPI
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     environment:
       name: testpypi
@@ -40,7 +111,7 @@ jobs:
       id-token: write  # Required for trusted publishing
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
@@ -62,7 +133,7 @@ jobs:
       id-token: write  # Required for trusted publishing
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/

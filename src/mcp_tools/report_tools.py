@@ -29,6 +29,7 @@ from scipy.fft import fft, fftfreq
 from scipy.signal import hilbert, butter, sosfiltfilt
 from mcp.server.mcpserver import MCPServer, Context
 
+from .. import config
 from ..config import MODELS_DIR, REPORTS_DIR
 from ..decision_support.advisory import build_advisory
 from ..decision_support.diagnosis_pipeline import (
@@ -36,6 +37,7 @@ from ..decision_support.diagnosis_pipeline import (
 )
 from ..figures import build_annotated_envelope_figure
 from ..models import StoredSignalInfo
+from ..path_safety import safe_resolve
 from ..report_generator import (
     save_fft_report,
     save_envelope_report,
@@ -47,6 +49,7 @@ from ..report_generator import (
     timestamped_report_name,
 )
 from ..signal_processing.features import extract_time_domain_features
+from ._call_origin import SignalFileAccess, signal_file_access
 from ._utils import resolve_model_paths, resolve_signal
 
 # Canonical modular twin of the ISO evaluation tool (module-level function
@@ -61,14 +64,26 @@ from ..signal_processing.spectral import (
 logger = logging.getLogger(__name__)
 
 
-def _companion_metadata(info: StoredSignalInfo) -> dict:
+def _companion_metadata(
+    info: StoredSignalInfo, access: SignalFileAccess = "all"
+) -> dict:
     """Read the companion _metadata.json of a stored signal's source file.
 
     Used only for OPTIONAL extras (e.g. reference bearing frequencies) —
     sampling rate and unit always come from the repository entry itself.
+    *access* is the caller's (see ``signal_file_access``): nothing is read
+    for ``"none"``, and only a companion under the data directory for
+    ``"data_dir"``.
     """
+    if access == "none":
+        return {}
     src = Path(info.filepath)
     meta_path = src.parent / f"{src.stem}_metadata.json"
+    if access == "data_dir":
+        try:
+            safe_resolve(config.DATA_DIR, str(meta_path))
+        except (ValueError, OSError, RuntimeError):
+            return {}
     if meta_path.exists():
         try:
             with open(meta_path, encoding="utf-8") as f:
@@ -432,7 +447,7 @@ async def generate_envelope_report(
     # Optional extras: reference bearing frequencies from the companion
     # metadata of the source file (never required).
     if bearing_freqs is None:
-        metadata = _companion_metadata(info)
+        metadata = _companion_metadata(info, signal_file_access(ctx))
         if any(k in metadata for k in ("BPFO", "BPFI", "BSF", "FTF")):
             bearing_freqs = {
                 "BPFO": metadata.get("BPFO"),

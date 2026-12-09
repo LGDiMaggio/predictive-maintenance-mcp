@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "predictive-maintenance-mcp"
-version = "0.13.0"
+version = "0.13.1"
 description = "AI agent for predictive maintenance & condition monitoring — Open-source MCP server and Claude Code plugin with 37 MCP endpoints for vibration analysis, bearing fault detection, ISO 20816 severity assessment, ML anomaly detection, and remaining useful life estimation via natural language"
 readme = "README.md"
 authors = [
@@ -286,6 +286,7 @@ markers = [
     "unit: marks tests as unit tests",
     "ml: marks tests that require ML models",
     "real_data: marks tests that use real bearing data samples",
+    "research_data: marks tests that read the sample recordings under data/ (skipped unless PMM_RESEARCH_DATA=1)",
     "asyncio: marks tests as async (requires pytest-asyncio)",
 ]
 

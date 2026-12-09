@@ -986,3 +986,27 @@ class TestGenerateDiagnosticReport:
         instructions = (server.instructions or "").lower()
         assert "report authorship policy" in instructions
         assert "no confidence score" in instructions
+
+
+class TestCompanionAccess:
+    """Which companion a report may read follows the caller's signal-file
+    access: every path for a direct local call, the data directory only under
+    the operator's opt-in, nothing otherwise."""
+
+    def test_access_decides_which_companion_is_read(self, data_dir, tmp_path):
+        outside = tmp_path / "elsewhere"
+        outside.mkdir()
+        (outside / "run_metadata.json").write_text('{"BPFO": 100.0}')
+        (data_dir / "run_metadata.json").write_text('{"BPFO": 90.0}')
+
+        def info(folder):
+            return type(
+                "Info", (), {"signal_id": "s", "filepath": str(folder / "run.csv")}
+            )()
+
+        read = report_tools._companion_metadata
+        assert read(info(data_dir), "none") == {}
+        assert read(info(data_dir), "data_dir") == {"BPFO": 90.0}
+        assert read(info(outside), "data_dir") == {}
+        assert read(info(outside), "all") == {"BPFO": 100.0}
+        assert read(info(outside)) == {"BPFO": 100.0}
