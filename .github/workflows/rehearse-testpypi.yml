@@ -1,0 +1,115 @@
+name: Rehearse a release on TestPyPI
+
+# Builds and checks the package as publish.yml does, then uploads a development
+# version to TestPyPI. It has no job for PyPI and no step for the MCP Registry,
+# and publish-mcp.yml follows only runs named "Publish to PyPI".
+on:
+  workflow_dispatch:
+
+# Only the upload job gets id-token, for trusted publishing to TestPyPI.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build distribution
+    # A run started on any other branch skips every job.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: pip install build
+
+      - name: Build package
+        run: python -m build
+
+      # Blocking. Only a development version (.devN) is ever rehearsed, so a
+      # rehearsal cannot use up a release's version number on TestPyPI.
+      - name: Check that the built files carry a development version
+        run: python tools/release_checks.py dev dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  # Tests the exact bytes the build job uploaded. It runs in its own job so no
+  # runtime dependency ever executes where the published artifact is built.
+  smoke:
+    name: Smoke-test the built wheel
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      # The same artifact generation as the upload above and the downloads in
+      # the publish jobs: download-artifact v8 reads what upload-artifact v7
+      # writes (the weekly audit runs the same pair), so the four move together.
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Check the licensing of the built wheel and sdist
+        run: python -m tools.audit artifact-licensing --dist dist --variant release-py3.11
+
+      # The same check publish.yml runs on a release commit.
+      - name: Check the licensing of the release commit's source archives
+        run: |
+          GIT_NO_LAZY_FETCH=1 git archive --format=zip --prefix=predictive-maintenance-mcp/ -o "$RUNNER_TEMP/source.zip" HEAD --worktree-attributes
+          GIT_NO_LAZY_FETCH=1 git archive --format=tar.gz --prefix=predictive-maintenance-mcp/ -o "$RUNNER_TEMP/source.tar.gz" HEAD --worktree-attributes
+          python -m tools.audit artifact-licensing --archive "$RUNNER_TEMP/source.zip" --archive "$RUNNER_TEMP/source.tar.gz" --variant release-source-archives
+
+      - name: Install the wheel into a fresh venv and run the stdio smoke harness
+        run: python -m tools.audit package-smoke --dist dist --artifact wheel --variant release-py3.11
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/predictive-maintenance-mcp
+    permissions:
+      id-token: write  # Required for trusted publishing
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # No skip-existing: a version already there must fail, not look uploaded.

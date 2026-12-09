@@ -42,7 +42,11 @@
     },
     {
       "version": "1.5.6",
-      "digest": "856eb0937c879545bb283b4957d9be463431752577ad4d6ab73f7698936e983e"
+      "digest": "9dcca7d0a199296393252a9f3775886b73567e1a7fb1d8b66189e7b437f8ed18"
+    },
+    {
+      "version": "1.5.7",
+      "digest": "8f76b9c15995c55c4dfe3ed777406d676d0a060e767979391483aa2585bb97c4"
     }
   ]
 }

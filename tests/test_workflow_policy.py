@@ -11,7 +11,7 @@ So these rules are asserted, not trusted:
    (without either, the token gets the repository default, which can be
    read-write on everything);
 2. write scopes come only from :data:`ALLOWED_WRITE_SCOPES`, the trusted
-   publishing grants (``id-token: write``) of the three publish jobs;
+   publishing grants (``id-token: write``) of the four publish jobs;
 3. nothing uses ``write-all``;
 4. ``audit.yml`` runs on ``schedule`` and ``workflow_dispatch`` and never
    holds ``issues``, ``contents`` or ``pull-requests`` write: issue
@@ -85,6 +85,7 @@ ALLOWED_WRITE_SCOPES = {
     ("publish.yml", "publish-testpypi", "id-token"),
     ("publish.yml", "publish-pypi", "id-token"),
     ("publish-mcp.yml", "publish-mcp", "id-token"),
+    ("rehearse-testpypi.yml", "publish-testpypi", "id-token"),
 }
 
 #: Scopes the weekly audit must never hold with write access.
@@ -703,10 +704,16 @@ def manifest_roots() -> list[str]:
 
 
 def test_every_checkout_leaves_out_the_manifest_roots(workflows, manifest_roots):
-    # Anchor: the roots were read and the four workflows hold checkouts, so
+    # Anchor: the roots were read and these workflows hold checkouts, so
     # "no gaps" means they were judged.
     assert "data/real_bearings" in manifest_roots
-    for name in (AUDIT_WORKFLOW, TESTS_WORKFLOW, "publish.yml", "publish-mcp.yml"):
+    for name in (
+        AUDIT_WORKFLOW,
+        TESTS_WORKFLOW,
+        "publish.yml",
+        "publish-mcp.yml",
+        "rehearse-testpypi.yml",
+    ):
         assert list(checkout_steps(workflows[name])), f"no checkout found in {name}"
     gaps = {
         name: found
@@ -717,8 +724,8 @@ def test_every_checkout_leaves_out_the_manifest_roots(workflows, manifest_roots)
 
 
 def test_every_git_archive_fetches_no_left_out_blob(workflows):
-    # Anchor: both workflows that archive the commit were read, in both formats.
-    for name in (TESTS_WORKFLOW, "publish.yml"):
+    # Anchor: every workflow that archives the commit was read, in both formats.
+    for name in (TESTS_WORKFLOW, "publish.yml", "rehearse-testpypi.yml"):
         assert len(archive_commands(workflows[name])) == 2, name
     gaps = {
         name: found

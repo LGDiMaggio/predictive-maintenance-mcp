@@ -1,28 +1,31 @@
 ---
 name: gear-diagnosis
 description: >
-  Gear fault diagnosis workflow using vibration analysis via the
-  predictive-maintenance-mcp server. Use this skill when the user says "gear
+  Experimental gear spectrum inspection via the predictive-maintenance-mcp
+  server, with no fault verdict. Use this skill when the user says "gear
   fault", "gear diagnosis", "gear mesh", "gearbox analysis", "gear vibration",
   "tooth damage", "gear defect", "diagnose gear", "gear mesh frequency",
-  "sideband analysis", or wants to detect gear faults from vibration signals.
+  "sideband analysis", or wants to inspect vibration signals for gear patterns.
 ---
 
-# Gear Fault Diagnosis
+# Gear Spectrum Inspection
 
-Detect gear faults through spectral analysis of vibration signals, focusing on
-gear mesh frequency (GMF) harmonics, sidebands, and modulation patterns. This
-workflow supports expert judgment — it never replaces it.
+Experimental. This workflow helps inspect a spectrum around the gear mesh
+frequency. The server has no gear fault test, so it cannot confirm or rule out
+a gear fault.
+
+It looks at gear mesh frequency (GMF) harmonics, sidebands and modulation, and
+supports expert judgment. It never replaces it.
 
 **Prerequisite**: The `predictive-maintenance-mcp` MCP server must be connected.
 
 ## Background
 
-Gear faults produce characteristic vibration patterns:
 - **Gear Mesh Frequency (GMF)** = number_of_teeth x shaft_RPM / 60
-- Healthy gears show GMF and low-level harmonics
-- Faulty gears show increased GMF harmonics, sidebands spaced at the shaft
-  frequency, and broadband noise
+- Gears without damage can also show GMF harmonics and sidebands
+- Damage can raise the harmonics, the sidebands spaced at the shaft frequency
+  and the broadband noise. So can load, speed or eccentricity, and one
+  recording cannot tell them apart
 
 ## Workflow
 
@@ -47,10 +50,9 @@ Calculate:
 
 Call `analyze_statistics(signal_id="<id>")`.
 
-Gear fault indicators (screening only, never diagnostic alone):
-- **Kurtosis > 3**: impulsive content (possible tooth damage)
-- **Crest Factor > 5**: localized damage
-- **RMS increase**: overall vibration energy rise
+Report RMS, crest factor and kurtosis as numbers. High kurtosis or crest factor
+means impulsive content, from any source: the statistics never point to a gear
+fault on their own.
 
 ### Step 3 — FFT Analysis
 
@@ -58,37 +60,31 @@ Call `analyze_fft(signal_id="<id>")`.
 
 Inspect the spectrum for:
 
-| Pattern | Indicates |
+| Pattern | What it can mean |
 |---|---|
-| GMF with low harmonics, no sidebands | Normal gear operation |
-| Increased GMF harmonics (2x, 3x, 4x GMF) | Gear wear or misalignment |
-| Sidebands around GMF at shaft frequency spacing | Localized tooth damage |
-| Broadband noise increase | Advanced wear or pitting |
-| Ghost frequencies (non-harmonic peaks) | Manufacturing defects |
+| GMF with low harmonics, no sidebands | Common in normal running; does not rule out a gear fault |
+| GMF harmonics (2x, 3x, 4x GMF) stronger than in a comparable earlier recording | Wear, or a change in load or speed |
+| Sidebands around GMF at shaft frequency spacing | Consistent with tooth damage, and also with eccentricity or uneven load |
+| More broadband noise than in a comparable earlier recording | Wear, lubrication, load, or a source outside the gearbox |
+| Peaks that are not GMF harmonics | Not identified by this workflow |
 
-Systematic check of the expected GMF against the envelope spectrum:
-
-Call `check_bearing_faults(signal_id="<id>", rpm=<rpm>, frequencies=<{"GMF": GMF in Hz}>)`
-
-(The `frequencies` route accepts any labeled frequency — it is the
-out-of-catalog / gearbox path. Values in angle brackets are placeholders, not
-your machine's values: take the speed (`rpm` in revolutions per minute) and
-the tooth count from the user or from what `get_signal_info` reports, and
-compute GMF from them.)
+(Values in angle brackets are placeholders, not your machine's values: take the
+speed (`rpm` in revolutions per minute) and the tooth count from the user or
+from what `get_signal_info` reports, and compute GMF from them.)
 
 ### Step 4 — Envelope Analysis (for Modulation)
 
 Call `analyze_envelope(signal_id="<id>", filter_low=500, filter_high=5000)`.
 
 Center the demodulation band around GMF or its harmonics (keep it below
-Nyquist) to extract amplitude modulation. Sidebands in the envelope spectrum
-at shaft-frequency spacing corroborate gear fault modulation.
+Nyquist) to extract amplitude modulation. It reads the same recording as the
+FFT, so it is not a second, independent sign.
 
 ### Step 5 — Advanced Spectral Analysis
 
 Call `compute_spectrogram_stft(signal_id="<id>")` to check for time-varying
-patterns — localized tooth damage shows periodic energy bursts at the shaft
-rotation rate.
+patterns. Tooth damage can show energy bursts at the shaft rotation rate, and
+so can other events that happen once per turn.
 
 Call `compute_power_spectral_density(signal_id="<id>")` for a smoothed
 spectral view that highlights persistent gear-mesh patterns.
@@ -105,16 +101,19 @@ Report the zone (A/B/C/D) and urgency. The verdict requires a DECLARED signal
 unit — if refused, confirm the unit with the user and re-load with
 `load_signal(filepath="<file>", signal_unit="mm/s", overwrite=True)`.
 
-### Step 7 — Diagnosis Summary
+### Step 7: Describe the Pattern
 
-Classification rule (choose exactly one, cite the evidence):
-- **Gear tooth fault — strong evidence**: GMF harmonics present AND at least
-  one clear sideband pair spaced at the shaft frequency AND a supporting
-  statistic (Kurtosis > 3 or CF > 4)
-- **Possible localized tooth damage**: partial sidebands or ambiguous
-  spacing — list the missing evidence needed for confirmation
-- **Uniform wear / increased load**: elevated GMF amplitude WITHOUT sidebands
-  and normal impulsiveness
+Choose the one description that fits, and cite the evidence. None of them
+confirms or rules out a gear fault:
+- **Pattern consistent with a gear tooth fault, not confirmed**: GMF harmonics
+  present AND at least one clear sideband pair spaced at the shaft frequency
+  AND a supporting statistic (Kurtosis > 3 or CF > 4)
+- **Partial pattern, evidence missing**: sidebands seen, but their spacing is
+  ambiguous or another item above is missing; list what is missing
+- **GMF line without sidebands**: GMF or a harmonic is present WITHOUT
+  sidebands. Normal meshing, load and wear can all look like this
+- **No mesh pattern found**: no clear line at GMF or its harmonics. Check the
+  speed, the tooth count and the frequency range
 
 Each conclusion MUST cite: tools used, specific peaks (frequency and
 magnitude), sideband spacing vs the expected shaft frequency, and supporting
@@ -131,6 +130,6 @@ and optionally `generate_diagnostic_report_docx(signal_id="<id>", sections={"sum
 - Multi-stage gearboxes: analyze each stage separately
 - Gear and bearing faults can coexist; if bearing frequencies also appear,
   recommend the bearing-diagnosis skill as well
-- Use cautious language for all diagnoses; the final call rests with a
-  qualified engineer
+- Never write that a gear fault is present, confirmed, absent or ruled out; the
+  final call rests with a qualified engineer
 - All processing is local — no data leaves the machine
