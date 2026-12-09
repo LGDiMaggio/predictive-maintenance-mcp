@@ -331,8 +331,9 @@ async def _drive(record: dict[str, Any], project: Path) -> None:
                     entry, content = await _call(client, step, tool, arguments, expect)
                     record["calls"].append(entry)
                     status, seconds = entry["status"], entry["elapsed_s"]
+                    shown = _progress_status(record, step, status)
                     print(
-                        f"[{number}/{len(PLAN)}] {tool}: {status} ({seconds} s)",
+                        f"[{number}/{len(PLAN)}] {tool}: {shown} ({seconds} s)",
                         flush=True,
                     )
                     if status != EXPECTED_STATUS[expect]:
@@ -827,6 +828,15 @@ def _check_unit_refusal(record: dict) -> list[str]:
 
 def _check_rpm_refusal(record: dict) -> list[str]:
     return _check_refusal(record, "diagnosis_without_rpm", DECLARED_ID, RPM_REMEDY)
+
+
+def _progress_status(record: dict, step: str, status: str) -> str:
+    """What the progress line shows; the record keeps the status itself."""
+    check = {
+        "severity_without_unit": _check_unit_refusal,
+        "diagnosis_without_rpm": _check_rpm_refusal,
+    }.get(step)
+    return "refused, as expected" if check and not check(record) else status
 
 
 CHECKS: tuple[tuple[str, Callable[[dict], list[str]]], ...] = (
