@@ -102,7 +102,7 @@ Delimited-text exports (`.csv`, `.txt`) with a header, a units row, a preamble o
 | Prompt | Description |
 |--------|-------------|
 | `diagnose_bearing` | Complete bearing fault diagnostic decision tree |
-| `diagnose_gear` | Gear fault detection workflow |
+| `diagnose_gear` | Gear spectrum inspection (experimental) |
 | `quick_diagnostic_report` | Fast health screening |
 | `guided_signal_import` | Step-by-step import of a text export: inspect, confirmations, validation, statements, import (unreleased: main branch only) |
 

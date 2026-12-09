@@ -901,6 +901,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   may already contain the observed line and cannot corroborate itself. The
   bearing check's next step follows the same wording. So does the plugin's
   bearing-diagnosis skill. Plugin version 1.5.1.
+- **The gear workflow is an experimental spectrum inspection with no fault
+  verdict.** The `diagnose_gear` prompt, the plugin's gear-diagnosis skill and
+  the diagnostic-pipeline agent describe the pattern around the gear mesh
+  frequency and never state that a gear fault is confirmed or ruled out: the
+  server has no gear fault test. They no longer call `check_bearing_faults` at
+  the gear mesh frequency. No tool changes (plugin 1.5.6).
 
 ### Fixed
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
