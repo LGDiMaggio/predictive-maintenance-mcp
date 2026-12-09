@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from predictive_maintenance_mcp import config
+from predictive_maintenance_mcp.asset_ledger.store import LedgerWriteError
 from predictive_maintenance_mcp.file_text import FileText
 from predictive_maintenance_mcp.signal_acquisition import (
     repository as repository_module,
@@ -32,9 +33,14 @@ from predictive_maintenance_mcp.signal_import import (
     SignalImportService,
     validate_import,
 )
+from predictive_maintenance_mcp.signal_import import records as records_module
 from predictive_maintenance_mcp.signal_import.records import (
     ImportRecordMissing,
     ImportRecordStore,
+    proven_sources,
+)
+from predictive_maintenance_mcp.signal_import.validation import (
+    _history as history_module,
 )
 
 RATE = 25600
@@ -1053,6 +1059,86 @@ def seed_predating(
                     item["provenance"].update(copy.deepcopy(recorded))
         store.append_event(imported.import_id, event.kind, payload)
     return imported.import_id
+
+
+class TestSourceIndex:
+    """A successful import or restore adds the entries the source index
+    lacks; a failure to add them never fails the import."""
+
+    def _import(self, write, service, name: str, count: int = 400):
+        path = three_channel_file(write, name, count)
+        return path, run(service, path, self._conf())
+
+    def _conf(self) -> dict[str, Any]:
+        return configuration(interpretation((1, 2, 3)), bases((1, 2, 3)))
+
+    def _indexed(self, service) -> set[str]:
+        return set(proven_sources(service.records.source_index.read_bytes()))
+
+    def test_an_import_adds_its_entry_and_the_missing_ones(self, write, service):
+        _, first = self._import(write, service, "a.csv")
+        assert self._indexed(service) == {first.import_id}
+        service.records.source_index.unlink()
+        _, second = self._import(write, service, "b.csv", 410)
+        assert self._indexed(service) == {first.import_id, second.import_id}
+
+    def test_a_refused_import_adds_nothing(self, write, service):
+        path, _ = self._import(write, service, "a.csv")
+        service.records.source_index.unlink()
+        with pytest.raises(ImportRefused):
+            service.import_(
+                str(path), self._conf(), "0" * 64, channel="python_api", transport=None
+            )
+        assert not service.records.source_index.exists()
+
+    @pytest.mark.parametrize("failure", ["unreadable", "lock", "append"])
+    def test_an_index_that_cannot_be_written_fails_neither_import_nor_restore(
+        self, write, service, monkeypatch, package_caplog, failure
+    ):
+        config.get_import_dir().mkdir(parents=True)
+        index = service.records.source_index
+        if failure == "unreadable":
+            index.mkdir()
+        elif failure == "lock":
+            index.with_name("_sources.jsonl.lock").mkdir()
+        else:
+            original = records_module.append_line
+
+            def full_disk(path, line, **kwargs):
+                if path == index:
+                    raise LedgerWriteError("disk full")
+                return original(path, line, **kwargs)
+
+            monkeypatch.setattr(records_module, "append_line", full_disk)
+        _, outcome = self._import(write, service, "a.csv")
+        assert outcome.status == "imported"
+        assert all(channel.materialized for channel in outcome.channels)
+        restored = SignalImportService(SignalRepository()).rematerialize(
+            outcome.import_id
+        )
+        assert restored.status == "rematerialized"
+        warned = [r for r in package_caplog.records if "source index" in r.getMessage()]
+        assert len(warned) == 2
+
+    def test_a_restore_rebuilds_a_lost_index_over_the_limit(
+        self, write, service, monkeypatch
+    ):
+        imported = [
+            self._import(write, service, f"{name}.csv", count)[1].import_id
+            for name, count in (("a", 400), ("b", 410), ("c", 420))
+        ]
+        service.records.source_index.unlink()
+        monkeypatch.setattr(history_module, "HISTORY_RECORD_LIMIT", 2)
+        path = three_channel_file(write, "new.csv", 430)
+        refused = validate_import(
+            str(path), self._conf(), channel="python_api", transport=None
+        )
+        assert [i.code for i in refused.issues if i.effect == "invalid"] == [
+            "history_incomplete"
+        ]
+        SignalImportService(SignalRepository()).rematerialize(imported[0])
+        assert self._indexed(service) == set(imported)
+        assert run(service, path, self._conf()).status == "imported"
 
 
 class TestCheckResult:

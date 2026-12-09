@@ -1235,6 +1235,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime stage now replaces the base image's site-packages instead of copying
   over it, so a second `pip`, `setuptools`, `wheel` or `packaging` of another
   version no longer remains in the image.
+- **Imports no longer stop at 250 records.** A source index lets validation
+  skip records of other files. A damaged record proven to belong to another
+  file no longer blocks an import.
 
 ## [0.13.0] - 2026-08-14
 

@@ -49,6 +49,19 @@ whose interpretation is used again (an earlier interpretation restored)
 comes first again, and ``supersedes`` names, per shared column, the record
 of the same bytes used most recently before it.
 
+The source index, ``<import dir>/_sources.jsonl``, names the file bytes of each
+record, so validation can pass over the records of other files without opening
+them. It is append-only, one entry per line::
+
+    {"config_digest": "<64 hex>", "import_id": "<64 hex>", "size_bytes": 1234,
+     "source_sha256": "<64 hex>"}
+
+The ``import_id`` is the hash of the other three values, so an entry proves
+itself and any other line proves nothing (:func:`proven_sources`). Nothing
+depends on the index being complete or present: a record without an entry is
+opened, and :meth:`ImportRecordStore.add_missing_sources` adds its entry after a
+later import or restore.
+
 Reading reuses the ledger's byte-level splitter. A torn last line counts as
 one unreadable line, an unparseable later line as another, and only an
 invalid line 1 refuses the record. The store never deletes or rewrites a
@@ -81,13 +94,14 @@ from ..asset_ledger.store import (
     split_records,
     utc_now_iso,
 )
-from ..canonical_json import canonical_json
+from ..canonical_json import canonical_json, content_hash
 from ..file_text import LABEL_CHARS, FileText
 from ..path_safety import safe_resolve
 from ..signal_acquisition.import_config import (
     import_id as compute_import_id,
 )
 from ..signal_acquisition.import_config import (
+    import_id_from_digests,
     is_import_id,
     normalize_interpretation,
 )
@@ -97,6 +111,8 @@ __all__ = [
     "RECORDS_DIR_NAME",
     "RECORD_SUFFIX",
     "RECORD_LOCK_SUFFIX",
+    "SOURCE_INDEX_NAME",
+    "SOURCE_INDEX_LIMIT",
     "EVENT_KINDS",
     "RECORD_WORDING",
     "ImportRecordError",
@@ -108,6 +124,7 @@ __all__ = [
     "RecordChannel",
     "ImportRecordIndexEntry",
     "ImportRecordStore",
+    "proven_sources",
 ]
 
 #: Schema id written on every record line.
@@ -119,6 +136,14 @@ RECORDS_DIR_NAME = "records"
 #: Suffix of a record file and of its sidecar lock.
 RECORD_SUFFIX = ".jsonl"
 RECORD_LOCK_SUFFIX = ".jsonl.lock"
+
+#: The source index, in the import directory itself (see the module doc).
+SOURCE_INDEX_NAME = "_sources.jsonl"
+
+#: Most records without an entry in the source index that one call opens: a
+#: validation to compare them, an import or a restore to add their entries.
+#: Measured: 2,500 records take about 3 s to open (35 s on a first read).
+SOURCE_INDEX_LIMIT = 2_000
 
 #: Kinds of the lines after line 1.
 EVENT_KINDS: tuple[str, ...] = ("attestation", "location", "outcome", "runtime")
@@ -334,6 +359,25 @@ def _verified_line_one(import_id: str, raw: bytes) -> dict[str, Any]:
     return obj
 
 
+def proven_sources(data: bytes) -> dict[str, str]:
+    """``import_id`` to source SHA-256 for every entry of a source index
+    (*data*) whose import id is the hash of its other values. A torn, edited
+    or forged line proves nothing and is passed over."""
+    proven: dict[str, str] = {}
+    for raw in split_records(data).segments:
+        entry = _decode(raw) or {}
+        source = entry.get("source_sha256")
+        try:
+            import_id = import_id_from_digests(
+                source, entry.get("size_bytes"), entry.get("config_digest")
+            )
+        except ValueError:
+            continue
+        if entry.get("import_id") == import_id:
+            proven[import_id] = str(source)
+    return proven
+
+
 def _well_formed_payload(kind: str, payload: dict[str, Any]) -> bool:
     """The payload keys the index reads have the shape it reads them in."""
     if kind == "location":
@@ -410,6 +454,10 @@ class ImportRecordStore:
     def records_dir(self) -> Path:
         return self.root / RECORDS_DIR_NAME
 
+    @property
+    def source_index(self) -> Path:
+        return self.root / SOURCE_INDEX_NAME
+
     def _paths(self, import_id: object) -> tuple[str, Path, Path]:
         """Check the id's form BEFORE any path is built, then resolve."""
         if not isinstance(import_id, str) or not is_import_id(import_id):
@@ -445,10 +493,10 @@ class ImportRecordStore:
             ) from exc
 
     @contextmanager
-    def _locked(self, import_id: str, lock: Path) -> Iterator[None]:
+    def _locked(self, what: str, lock: Path) -> Iterator[None]:
         fd = acquire_lock(
             lock,
-            what=f"{_short(import_id)} in PMM_IMPORT_DIR",
+            what=f"{what} in PMM_IMPORT_DIR",
             timeout=self.lock_timeout,
             wording=RECORD_WORDING,
         )
@@ -496,7 +544,7 @@ class ImportRecordStore:
         import_id, record, lock = self._paths(first["import_id"])
         line = _encode(first)
         self._ensure_dir()
-        with self._locked(import_id, lock):
+        with self._locked(_short(import_id), lock):
             if record.exists():
                 self._load_line_one(import_id, record)
                 return RecordWrite(import_id, False, record)
@@ -585,7 +633,7 @@ class ImportRecordStore:
                 f"There is no {_short(import_id)} to extend: its "
                 f"interpretation line is written first."
             )
-        with self._locked(import_id, lock):
+        with self._locked(_short(import_id), lock):
             if not record.exists():
                 raise ImportRecordError(
                     f"There is no {_short(import_id)} to extend: its "
@@ -593,6 +641,59 @@ class ImportRecordStore:
                 )
             append_line(record, line, what=_short(import_id), wording=RECORD_WORDING)
         return recorded_at
+
+    def _proven_sources(self) -> dict[str, str]:
+        try:
+            return proven_sources(self.source_index.read_bytes())
+        except FileNotFoundError:
+            return {}
+
+    def add_missing_sources(self) -> int:
+        """Add the source index entries of records that have none, at most
+        :data:`SOURCE_INDEX_LIMIT` per call. A record whose line 1 cannot be
+        verified gets no entry.
+
+        Returns:
+            The number of entries added.
+
+        Raises:
+            ImportRecordError: The record directory cannot be listed.
+            LedgerLockTimeout, LedgerWriteError: From the shared primitives.
+            OSError: The index cannot be read.
+        """
+        known = self._proven_sources()
+        ids = [name[: -len(RECORD_SUFFIX)] for name in self._record_names()]
+        missing = [import_id for import_id in ids if import_id not in known]
+        entries: dict[str, bytes] = {}
+        for import_id in missing[:SOURCE_INDEX_LIMIT]:
+            try:
+                record = self.records_dir / f"{import_id}{RECORD_SUFFIX}"
+                _, _, first = self._load_line_one(import_id, record)
+            except ImportRecordError:  # damaged, unreadable or moved aside
+                continue
+            entries[import_id] = _encode(
+                {
+                    "import_id": import_id,
+                    "source_sha256": first["source"]["sha256"],
+                    "size_bytes": first["source"]["size_bytes"],
+                    # Verified as canonical, so this is its config_digest.
+                    "config_digest": content_hash(first["interpretation"]),
+                }
+            )
+        if not entries:
+            return 0
+        what = "the source index"
+        with self._locked(what, self.root / f"{SOURCE_INDEX_NAME}.lock"):
+            known = self._proven_sources()  # another process may have added some
+            lines = [line for key, line in entries.items() if key not in known]
+            if lines:
+                append_line(
+                    self.source_index,
+                    b"".join(lines),
+                    what=what,
+                    wording=RECORD_WORDING,
+                )
+        return len(lines)
 
     # -- reading -------------------------------------------------------------
 

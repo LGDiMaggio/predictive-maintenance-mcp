@@ -7,6 +7,7 @@ Every property about bytes on disk is checked against real files under
 
 import ast
 import errno
+import hashlib
 import inspect
 import json
 import logging
@@ -27,6 +28,9 @@ from predictive_maintenance_mcp.asset_ledger.store import (
     release_lock,
 )
 from predictive_maintenance_mcp.signal_acquisition.import_config import (
+    config_digest,
+)
+from predictive_maintenance_mcp.signal_acquisition.import_config import (
     import_id as compute_import_id,
 )
 from predictive_maintenance_mcp.signal_import import records as records_module
@@ -37,6 +41,7 @@ from predictive_maintenance_mcp.signal_import.records import (
     ImportRecordError,
     ImportRecordMissing,
     ImportRecordStore,
+    proven_sources,
 )
 
 SHA_A = "a" * 64
@@ -836,6 +841,150 @@ class TestUnusableDirectory:
         assert [
             p.name for p in store.records_dir.iterdir() if not p.name.endswith(".lock")
         ] == []
+
+
+class TestSourceIndex:
+    """``_sources.jsonl`` names the file bytes of each record. An entry
+    counts only when its import id is the hash of its other three values."""
+
+    def _entries(self, store: ImportRecordStore) -> list[dict]:
+        return [json.loads(line) for line in store.source_index.open("rb")]
+
+    def _entry(self, **changes) -> dict:
+        digest = config_digest(interpretation())
+        return {
+            "config_digest": digest,
+            "import_id": compute_import_id(SHA_A, SIZE, interpretation()),
+            "size_bytes": SIZE,
+            "source_sha256": SHA_A,
+            **changes,
+        }
+
+    def test_existing_records_keep_their_ids_and_bytes(self, store):
+        # Captured by running the code before the source index existed.
+        pinned = {
+            (SHA_A, 4096, 1, "25600"): (
+                "d2992d67f6919936ddfde856acf4d67a95772beeceb200fc1e4145f4d28c6fd2",
+                "83d1ae4b7b760f535b19ababc328716a20590e540c7324eeed4045a88feaa341",
+            ),
+            (SHA_B, 0, 2, "12800"): (
+                "573a2647b8b09a4e292f3909c7f77c4a458c1357faa3ce9b05df4e3e2a844e67",
+                "2a2993a4720080b4b55a55664e82dad87c4e00e5d22efc8a7daf9967fe1e894a",
+            ),
+        }
+        for (sha, size, column, rate), expected in pinned.items():
+            written = store.write_interpretation(
+                sha, size, interpretation(column, rate=rate)
+            )
+            content = hashlib.sha256(written.path.read_bytes()).hexdigest()
+            assert (written.import_id, content) == expected
+
+    def test_missing_entries_are_added_once(self, store):
+        first = store.write_interpretation(SHA_A, SIZE, interpretation())
+        second = store.write_interpretation(SHA_B, 7, interpretation(2))
+        records = {p.name: p.read_bytes() for p in store.records_dir.iterdir()}
+        assert store.add_missing_sources() == 2
+        assert sorted(self._entries(store), key=lambda e: e["size_bytes"]) == [
+            self._entry(
+                config_digest=config_digest(interpretation(2)),
+                import_id=second.import_id,
+                size_bytes=7,
+                source_sha256=SHA_B,
+            ),
+            self._entry(),
+        ]
+        assert proven_sources(store.source_index.read_bytes()) == {
+            first.import_id: SHA_A,
+            second.import_id: SHA_B,
+        }
+        content = store.source_index.read_bytes()
+        assert store.add_missing_sources() == 0
+        assert store.source_index.read_bytes() == content
+        assert records == {p.name: p.read_bytes() for p in store.records_dir.iterdir()}
+
+    def test_no_records_writes_nothing(self, store):
+        assert store.add_missing_sources() == 0
+        assert not store.root.exists()
+
+    def test_one_call_adds_at_most_the_limit(self, store, monkeypatch):
+        assert records_module.SOURCE_INDEX_LIMIT == 2_000
+        monkeypatch.setattr(records_module, "SOURCE_INDEX_LIMIT", 2)
+        for size in range(3):
+            store.write_interpretation(SHA_A, size, interpretation())
+        assert [store.add_missing_sources() for _ in range(3)] == [2, 1, 0]
+        assert len(self._entries(store)) == 3
+
+    def test_a_damaged_record_gets_no_entry_and_stops_no_other(self, store):
+        written = [
+            store.write_interpretation(SHA_A, size, interpretation())
+            for size in range(3)
+        ]
+        damaged = min(written, key=lambda w: w.import_id)
+        damaged.path.write_bytes(b'{"damaged": true}\n')
+        assert store.add_missing_sources() == 2
+        assert damaged.import_id not in {e["import_id"] for e in self._entries(store)}
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"source_sha256": SHA_B},
+            {"size_bytes": SIZE + 1},
+            {"config_digest": "c" * 64},
+            {"import_id": "d" * 64},
+            {"import_id": None},
+            {"source_sha256": None},
+            {"size_bytes": str(SIZE)},
+            {"size_bytes": float(SIZE)},
+            {"config_digest": None},
+            {"config_digest": chr(0xE9)},
+        ],
+        ids=lambda changes: "-".join(f"{k}={str(v)[:6]}" for k, v in changes.items()),
+    )
+    def test_an_entry_that_does_not_hash_to_its_id_proves_nothing(self, changes):
+        intact = json.dumps(self._entry()).encode() + b"\n"
+        assert len(proven_sources(intact)) == 1
+        assert proven_sources(json.dumps(self._entry(**changes)).encode() + b"\n") == {}
+
+    def test_lines_that_are_no_entry_are_passed_over(self):
+        intact = json.dumps(self._entry()).encode()
+        data = b"\n".join([b"", b"[]", b"\xff", b"{", intact, intact])
+        # The last copy has no line end: a torn line is no entry either.
+        assert proven_sources(data) == {self._entry()["import_id"]: SHA_A}
+        assert proven_sources(intact) == {}
+
+    def test_entries_added_after_a_torn_line_are_read(self, store):
+        written = store.write_interpretation(SHA_A, SIZE, interpretation())
+        store.source_index.write_bytes(b'{"config_digest":"')
+        assert store.add_missing_sources() == 1
+        assert proven_sources(store.source_index.read_bytes()) == {
+            written.import_id: SHA_A
+        }
+
+    def test_entries_a_rival_added_first_are_not_repeated(self, store, monkeypatch):
+        store.write_interpretation(SHA_A, SIZE, interpretation())
+        original = records_module.acquire_lock
+        rival = ImportRecordStore(store.root)
+
+        def rival_first(lock, **kwargs):
+            monkeypatch.setattr(records_module, "acquire_lock", original)
+            assert rival.add_missing_sources() == 1
+            return original(lock, **kwargs)
+
+        monkeypatch.setattr(records_module, "acquire_lock", rival_first)
+        assert store.add_missing_sources() == 0
+        assert len(self._entries(store)) == 1
+
+    def test_the_lock_names_the_source_index(self, store):
+        store.write_interpretation(SHA_A, SIZE, interpretation())
+        lock = store.root / "_sources.jsonl.lock"
+        fd = acquire_lock(lock, what="check", timeout=0.05, wording=RECORD_WORDING)
+        try:
+            with pytest.raises(LedgerLockTimeout) as refused:
+                ImportRecordStore(store.root, lock_timeout=0.05).add_missing_sources()
+        finally:
+            release_lock(fd)
+        assert "the source index in PMM_IMPORT_DIR" in str(refused.value)
+        assert not store.source_index.exists()
 
 
 class TestNoDeletion:
