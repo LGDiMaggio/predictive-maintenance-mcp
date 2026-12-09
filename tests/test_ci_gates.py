@@ -43,7 +43,13 @@ from _workflows import WORKFLOWS_DIR, load_workflows, step_label
 WORKFLOW_PATH = WORKFLOWS_DIR / "tests.yml"
 
 #: Workflow files this guard was written against; more are swept as added.
-KNOWN_WORKFLOWS = {"tests.yml", "publish.yml", "publish-mcp.yml", "audit.yml"}
+KNOWN_WORKFLOWS = {
+    "tests.yml",
+    "publish.yml",
+    "publish-mcp.yml",
+    "rehearse-testpypi.yml",
+    "audit.yml",
+}
 
 #: Marks a ``continue-on-error`` on the job itself rather than on one step.
 JOB_LEVEL = "<job>"
