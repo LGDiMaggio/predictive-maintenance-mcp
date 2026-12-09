@@ -234,3 +234,46 @@ def package_caplog(caplog):
         yield caplog
     finally:
         pkg.removeHandler(caplog.handler)
+
+
+#: Modules that imported ``DATA_DIR`` BY VALUE (``from ..config import
+#: DATA_DIR``). Redirecting the data directory means patching each of them:
+#: patching ``config`` alone leaves the other three pointing at the checkout.
+DATA_DIR_IMPORT_SITES = (
+    "predictive_maintenance_mcp.config.DATA_DIR",
+    "predictive_maintenance_mcp.signal_acquisition.loaders.DATA_DIR",
+    "predictive_maintenance_mcp.signal_acquisition.repository.DATA_DIR",
+    "predictive_maintenance_mcp.mcp_tools.acquisition_tools.DATA_DIR",
+)
+
+
+def patch_data_dir(monkeypatch, signals_dir: Path) -> None:
+    """Point every ``DATA_DIR`` import site at ``signals_dir``."""
+    for target in DATA_DIR_IMPORT_SITES:
+        monkeypatch.setattr(target, signals_dir)
+
+
+@pytest.fixture(autouse=True)
+def _no_recorded_transport():
+    """A test that runs ``server.main`` records a transport for the whole
+    process; the next test must not inherit the call-origin decision."""
+    from predictive_maintenance_mcp.mcp_tools._call_origin import _SERVER
+
+    yield
+    _SERVER.update(transport=None, host=None)
+
+
+@pytest.fixture(autouse=True)
+def _no_network_data_dir_opt_in(monkeypatch):
+    """An operator's own opt-in never leaks into a test; a test that needs it
+    sets it itself."""
+    monkeypatch.delenv("PMM_ALLOW_NETWORK_DATA_DIR_ACCESS", raising=False)
+
+
+@pytest.fixture
+def sandbox_data_dir(tmp_path, monkeypatch) -> Path:
+    """An empty ``data/signals`` sandbox seen by every ``DATA_DIR`` import site."""
+    signals_dir = tmp_path / "data" / "signals"
+    signals_dir.mkdir(parents=True)
+    patch_data_dir(monkeypatch, signals_dir)
+    return signals_dir
