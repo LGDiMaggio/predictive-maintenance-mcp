@@ -8,7 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 - `diagnose_vibration` accepts a bearing's geometry: the optional `num_balls`,
   `ball_diameter_mm`, `pitch_diameter_mm` and `contact_angle_deg` run the same
   geometry check as `check_bearing_faults`, and an explicit geometry takes
@@ -414,6 +413,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_bearing_faults` and `diagnose_vibration` gain
   `evidence_policy.corroboration_rule` and a per-check
   `aggregate_corroboration`, both null under the default rule.
+- INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 
 ### Changed
 - **Anomaly predictions check the signal's sampling rate and unit against the
@@ -902,8 +902,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   may already contain the observed line and cannot corroborate itself. The
   bearing check's next step follows the same wording. So does the plugin's
   bearing-diagnosis skill. Plugin version 1.5.1.
+- **The gear workflow is an experimental spectrum inspection with no fault
+  verdict.** The `diagnose_gear` prompt, the plugin's gear-diagnosis skill and
+  the diagnostic-pipeline agent describe the pattern around the gear mesh
+  frequency and never state that a gear fault is confirmed or ruled out: the
+  server has no gear fault test. They no longer call `check_bearing_faults` at
+  the gear mesh frequency. No tool changes (plugin 1.5.6).
 
 ### Fixed
+- **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
+  `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
+  refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
+  `\??\`. A name on the base directory's own share, relative names and local absolute paths under the base are
+  unchanged.
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
   default envelope band, from 500 Hz to just below the Nyquist frequency, is empty, and three tools refused with a
   message asking the caller to re-specify band edges it had not passed. `generate_diagnostic_report` now produces
@@ -1225,6 +1236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime stage now replaces the base image's site-packages instead of copying
   over it, so a second `pip`, `setuptools`, `wheel` or `packaging` of another
   version no longer remains in the image.
+- **Imports no longer stop at 250 records.** A source index lets validation
+  skip records of other files. A damaged record proven to belong to another
+  file no longer blocks an import.
 
 ## [0.13.0] - 2026-08-14
 

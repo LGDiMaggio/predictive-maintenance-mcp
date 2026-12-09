@@ -312,7 +312,7 @@ def diagnose_gear(
     rpm: Optional[float] = None,
 ) -> str:
     """
-    Evidence-based guided workflow for gear diagnostics with strict anti-speculation rules.
+    Experimental guided inspection of a spectrum around the gear mesh frequency, with no fault verdict.
 
     Args:
         signal_id: ID of the stored signal (or the file to load in STEP 0)
@@ -324,9 +324,10 @@ def diagnose_gear(
     fs_kwarg = f", sampling_rate={sampling_rate}" if sampling_rate else ""
     teeth_info = f"{num_teeth}" if num_teeth else "NOT PROVIDED"
     rpm_info = f"{rpm}" if rpm else "NOT PROVIDED"
-    gmf_value = f"{rpm/60 * num_teeth:.2f}" if (rpm and num_teeth) else "<gmf_hz>"
 
-    return f"""Perform an evidence-based gear diagnostic on signal_id "{signal_id}":
+    return f"""Inspect the spectrum of signal_id "{signal_id}" around the gear mesh frequency:
+
+    Experimental. This workflow helps inspect a spectrum around the gear mesh frequency. The server has no gear fault test, so it cannot confirm or rule out a gear fault.
 
     ⚠️  CRITICAL INFERENCE POLICY ⚠️
     ═══════════════════════════════════════════════════════════════════════════════
@@ -336,13 +337,13 @@ def diagnose_gear(
     - "GearFault" in an id ≠ gear fault exists
     - "baseline" in an id ≠ healthy signal
 
-    **BASE DIAGNOSIS EXCLUSIVELY ON:**
+    **DESCRIBE THE PATTERN ONLY FROM:**
     1. FFT spectrum showing GMF harmonics
     2. Sidebands spaced by shaft rotation frequency (f_rot)
-    3. Statistical indicators (Kurtosis) as SECONDARY confirmation
+    3. Statistical indicators (Kurtosis) as supporting context
 
     **IF THE ID CONTRADICTS ANALYSIS:**
-    Report: "Despite the id suggesting [X], analysis shows [Y]"
+    Report: "Despite the id suggesting [X], the spectrum shows [the peaks found]"
 
     ═══════════════════════════════════════════════════════════════════════════════
     STEP 0 — SIGNAL RESOLUTION & MANDATORY PARAMETER CHECK
@@ -367,17 +368,15 @@ def diagnose_gear(
        CRITICAL RULE: The sampling rate comes from the stored signal metadata.
        If it is missing OR if num_teeth OR rpm are NOT PROVIDED:
        → STOP and ASK USER for these parameters before proceeding.
-       → Explain: "Cannot perform gear diagnosis without [missing parameters]."
+       → Explain: "Cannot inspect the gear mesh frequency without [missing parameters]."
 
        Do NOT use placeholder/default values. Do NOT proceed with incomplete data.
 
     GUARDRAILS (apply throughout):
     - Do NOT infer faults from signal ids, paths, or labels.
-    - A gear tooth fault (localized damage) requires BOTH:
-      • Clear Gear Mesh Frequency (GMF) harmonics AND
-      • Sidebands spaced by shaft rotation frequency (f_rot) around GMF or its harmonics
-      • (Optional but reinforcing) Elevated Kurtosis (>3) or modulation energy
-    - Without sidebands: DO NOT claim tooth damage; consider uniform wear only if GMF elevated but stable statistics.
+    - Never write that a gear fault is present, confirmed, absent or ruled out.
+    - Gears without damage can also show GMF harmonics and sidebands, for example from load or eccentricity.
+    - Without sidebands, do not call the pattern consistent with a tooth fault. Missing sidebands do not rule one out.
 
     STEP 1 — INPUT & CONTEXT
     Once all parameters confirmed:
@@ -387,10 +386,7 @@ def diagnose_gear(
     STEP 2 — STATISTICS (screening only)
     Call: analyze_statistics(signal_id="{signal_id}")
     Report RMS, Crest Factor, Kurtosis in bullet points (brief).
-    Indicators:
-    - Elevated RMS: possible general load / imbalance
-    - High Kurtosis (>3): impulsive impacts (may correlate with chipped tooth)
-    - High Crest Factor (>5): impulsiveness
+    High Kurtosis or Crest Factor means impulsive content, from any source.
     (Do NOT diagnose from stats alone.)
 
     STEP 3 — SPECTRUM (frequency evidence)
@@ -400,9 +396,6 @@ def diagnose_gear(
     - Sidebands: GMF ± n·f_rot (n=1..3). Log their presence, spacing consistency, and relative amplitudes.
     Report top 5 peaks only (brief).
 
-    Systematic check (when rpm and GMF are known):
-    Call: check_bearing_faults(signal_id="{signal_id}", rpm={rpm if rpm else '<rpm>'}, frequencies={{"GMF": {gmf_value}}})
-
     Optional visualization:
     Call: generate_fft_report(signal_id="{signal_id}", max_freq=5000, num_peaks=15)
     This saves an interactive HTML FFT report to the reports/ directory.
@@ -411,21 +404,22 @@ def diagnose_gear(
     STEP 4 — OPTIONAL ENVELOPE (if strong modulation or impacts)
     If stats suggest impulsiveness OR sideband pattern partial:
     Call: analyze_envelope(signal_id="{signal_id}", filter_low=500, filter_high=5000)
-    to inspect modulation signature. (Not mandatory if FFT already conclusive.)
+    to inspect modulation signature. It reads the same recording as the FFT, so it is not a second, independent sign.
 
-    STEP 5 — CLASSIFICATION (apply confirmation rule)
-    Decision categories (choose exactly one):
-    - "Gear tooth fault CONFIRMED" → Requires: (GMF harmonics present) AND (≥1 clear sideband pair with spacing ≈ f_rot) AND (supporting stat: Kurtosis>3 or CF>4)
-    - "Possible localized tooth damage" → Partial sidebands OR ambiguous spacing; list missing evidence required for confirmation.
-    - "Uniform wear / increased load" → Elevated GMF amplitude WITHOUT sidebands, normal/low impulsiveness.
+    STEP 5: DESCRIBE THE PATTERN
+    Choose the one description that fits. None of them confirms or rules out a gear fault:
+    - "Pattern consistent with a gear tooth fault, not confirmed" → Requires: (GMF harmonics present) AND (≥1 clear sideband pair with spacing ≈ f_rot) AND (supporting stat: Kurtosis>3 or CF>4)
+    - "Partial pattern, evidence missing" → Sidebands seen, but their spacing is ambiguous or another item above is missing; list what is missing.
+    - "GMF line without sidebands" → GMF or a harmonic is present WITHOUT sidebands. Normal meshing, load and wear can all look like this.
+    - "No mesh pattern found" → No clear line at GMF or its harmonics. Check the speed, the tooth count and the frequency range.
 
     Each conclusion MUST cite: tools used (statistics, FFT, envelope), specific numeric peaks (frequencies & magnitudes), sideband spacing vs expected f_rot (difference in Hz), and any supporting statistical thresholds.
 
     STEP 6 — RECOMMENDATIONS (brief bullet points)
     Provide actionable items aligned with category:
-    - Confirmed fault: plan inspection, tooth visual check, lubrication review, short-term monitoring interval suggestion.
-    - Possible fault: higher-resolution spectrum, trend GMF amplitude.
-    - Uniform wear: continue monitoring; schedule routine inspection.
+    - Consistent pattern: plan inspection, tooth visual check, lubrication review, short-term monitoring interval suggestion.
+    - Partial pattern: higher-resolution spectrum, trend GMF amplitude.
+    - GMF line without sidebands, or no mesh pattern: compare with a recording at the same speed and load. This is not evidence that the gears are free of damage.
 
     ═══════════════════════════════════════════════════════════════════════════════
     OUTPUT FORMATTING (CRITICAL)

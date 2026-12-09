@@ -24,6 +24,10 @@ An import runs in this order:
    from the array this import decoded, never from a store lookup that a
    concurrent load could have replaced.
 
+A successful import or restore then adds the entries missing from the record
+store's source index, which later validations read; a failure to add them is
+logged and changes nothing about the import.
+
 A refusal before step 3 leaves the store, the record store and the ledger
 unchanged. A store collision after step 3 (a concurrent load) leaves the
 record, which is harmless because it is content-addressed, and reports the
@@ -618,6 +622,7 @@ class SignalImportService:
                     reason=reason,
                 )
             )
+        self._index_sources(records)
         logger.info(
             "Import %s: %s, %d channel(s), record %s",
             import_id[:12],
@@ -775,6 +780,7 @@ class SignalImportService:
         recorded = check_result(decoded[0].import_provenance)
         if recorded is not None and recorded[0]:
             notices.append(_partial_notice(recorded[1]))
+        self._index_sources(records)
         return ImportResult(
             status="rematerialized",
             import_id=import_id,
@@ -823,6 +829,14 @@ class SignalImportService:
         return self.records.read(import_id)
 
     # -- helpers --------------------------------------------------------------
+
+    def _index_sources(self, records: ImportRecordStore) -> None:
+        """Add the missing source index entries. The import is complete
+        without them, so a failure is only logged."""
+        try:
+            records.add_missing_sources()
+        except (OSError, ValueError) as exc:
+            logger.warning("The import source index was not updated: %s", exc)
 
     def _record_in_ledger(
         self,

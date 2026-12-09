@@ -26,6 +26,7 @@ This page explains what runs where, which failure scenarios are covered and whic
 | | `tests.yml`, jobs `lint`, `type-check`, `format-check` | flake8 syntax and undefined-name errors, mypy against the frozen baseline, Black over `src`, `tests`, `benchmarks` and `tools` |
 | | `tests.yml`, job `package-smoke` (Ubuntu, Python 3.11) | Builds the sdist and the wheel, checks both with `python -m tools.audit artifact-licensing` (MIT license metadata, the MIT `LICENSE` as the only license file, no file from `data/` and no copy of the third-party sample data), installs the wheel into a fresh virtual environment outside the checkout, and runs the stdio smoke harness against the installed console script |
 | Release tag `v*` | `publish.yml`, job `smoke` | The licensing check on the exact sdist and wheel the build job produced, then the harness on that wheel; the TestPyPI and PyPI uploads wait for both |
+| Manual (Run workflow), `main` only | `rehearse-testpypi.yml` | The release build and its checks on a development version, then an upload to TestPyPI only |
 | Manual (Run workflow) | `docker-image.yml`, job `image` (Ubuntu) | Checks the CPU dependency file against `uv.lock` (`python -m tools.cpu_requirements check`) and the Docker build context and the image's `COPY` lines with probe builds whose files are exported to a folder (`python -m tools.audit docker-probe`), builds the image with `--build-arg TORCH_VARIANT=cpu`, and checks its files with `python -m tools.audit artifact-licensing --cpu-only`: no file from the working copy's `data/`, `models/` or `reports/` folders, no resource file outside the allowlist, no `.mat` file other than the SciPy test files recorded by the installed SciPy package, no NVIDIA, CUDA or Triton component, the MIT `LICENSE`, and a license file for each installed package, listing the packages that ship none. It then checks that the installed packages match the dependency file, that a container started from the image reports healthy, that a rebuild without cache installs the same packages, and that an image with a planted model file or a planted CUDA library fails the check |
 | Weekly (Mondays 05:17 UTC), manual (Run workflow), and pull requests that change `.github/workflows/audit.yml` or `tools/audit/` | `audit.yml`, job `suite` | The full test suite at the declared dependency floors (Python 3.11) and at the newest in-range releases (Python 3.11, 3.12 and 3.14) |
 | | `audit.yml`, job `package-smoke` | The wheel on Ubuntu (Python 3.11, 3.13, 3.14), Windows (3.12) and macOS (3.12), and the sdist on Ubuntu (3.12) |
@@ -223,6 +224,20 @@ The verdict repeats every check's status, so the report alone says whether the w
 
 In CI, open the run of the "Quality audit" workflow: the report's Markdown summary is on the run's summary page, and the three files are in the `audit-report` artifact, kept for 90 days.
 Each check job also uploads its raw results (`suite-<leg>-py<version>`, `package-smoke-<variant>`, `upstream`, `security`).
+
+A program cannot read the summary page or the artifacts without signing in.
+For that reader, the `report` command also leaves the verdict as one annotation on the "Audit report" job, titled `Quality audit`: an error, or a notice when the verdict is green.
+GitHub's public API returns it without a token. The first address lists the run's jobs with their ids, the second the job's annotations:
+
+```text
+https://api.github.com/repos/LGDiMaggio/predictive-maintenance-mcp/actions/runs/<run id>/jobs
+https://api.github.com/repos/LGDiMaggio/predictive-maintenance-mcp/check-runs/<job id>/annotations
+```
+
+- The message is one line of at most 1,000 characters: the verdict, the number of failed, errored and missing checks and of advisories with a fix in range, and one entry per package that has any advisory.
+- An entry gives the installed version, the number of advisories, and the version that fixes all of them, which may lie outside the declared range. "No single fix version" means that the report does not prove one, for example because an advisory lists no fix, or several fixes for parallel release lines.
+- A truncated line ends with `TRUNCATED` and the number of package entries it leaves out.
+- A report job without this annotation stopped before it reached a verdict. Read the run page; do not count it as green.
 
 Audit output carries no raw waveforms or full spectra: the result writer refuses any numeric array longer than 64 items, and evidence excerpts are truncated.
 
