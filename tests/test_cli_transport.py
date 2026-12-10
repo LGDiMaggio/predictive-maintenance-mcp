@@ -13,7 +13,7 @@ Covers:
 
 import os
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 
 def _build_parser(env_transport="stdio", env_host="127.0.0.1", env_port="8000"):

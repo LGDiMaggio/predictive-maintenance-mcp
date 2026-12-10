@@ -6,7 +6,6 @@ signals are loaded once via the repository and referenced by id.
 
 import inspect
 import json
-import logging
 import os
 import pickle
 from html import escape as html_escape

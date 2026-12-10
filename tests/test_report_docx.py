@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 # Check availability before importing
 try:
-    from docx import Document as DocxDocument
+    from docx import Document as DocxDocument  # noqa: F401  (availability probe)
 
     HAS_DOCX = True
 except ImportError:

@@ -11,7 +11,6 @@ Tests:
 
 import pytest
 import numpy as np
-from pathlib import Path
 
 
 # Helper: replicate the FFT computation logic from the server
@@ -156,14 +155,7 @@ class TestFFTAnalysis:
         signal = sample_healthy_signal
         fs = sample_metadata["sampling_rate"]
 
-        # Full signal FFT
-        fft_full = np.fft.rfft(signal)
-        mag_full = np.abs(fft_full)
-
-        # Segment FFT
         segment = _extract_segment(signal, 1.0, fs)
-        fft_segment = np.fft.rfft(segment)
-        mag_segment = np.abs(fft_segment)
 
         # Frequency resolution should differ
         res_full = fs / len(signal)
@@ -206,23 +198,11 @@ class TestFFTAnalysis:
         assert np.all(magnitudes >= 0), "Magnitudes should be non-negative"
         assert np.max(magnitudes) > 0, "Signal appears to be all zeros"
 
-        # Should detect shaft frequency (25 Hz) or harmonics
-        shaft_freq = sample_metadata["shaft_speed"]
-        tolerance = 5.0  # ±5 Hz
-
-        # Find peaks near shaft frequency
+        # Find spectral peaks
         from scipy.signal import find_peaks
 
         peaks, _ = find_peaks(magnitudes, height=np.max(magnitudes) * 0.01)
         peak_freqs = frequencies[peaks]
-
-        # Check if any peak is near shaft frequency or its harmonics
-        found_shaft_related = False
-        for harmonic in [1, 2, 3, 4]:
-            expected = shaft_freq * harmonic
-            if any(abs(f - expected) < tolerance for f in peak_freqs):
-                found_shaft_related = True
-                break
 
         # This is a soft check - shaft harmonics may not always be dominant
         # But we should at least have some peaks

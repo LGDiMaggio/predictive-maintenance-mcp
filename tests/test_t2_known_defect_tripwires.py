@@ -35,7 +35,7 @@ import copy
 
 import pytest
 
-from _t2_matrix import (
+from _t2_matrix import (  # noqa: F401  (t2_sandbox is a pytest fixture)
     SAME_INPUT_CASES,
     SHAFT_ORDER_FIRST_WORDS,
     actions_agree,
