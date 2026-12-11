@@ -157,10 +157,16 @@ try:
     distribution = version({DISTRIBUTION!r})
 except PackageNotFoundError:
     distribution = None
+try:
+    from {PACKAGE} import server
+    catalog = {{"key": server.catalog_key(), "refusal": server._prepared.refusal()}}
+except Exception as exc:  # a server without a prepared catalog
+    catalog = {{"error": type(exc).__name__ + ": " + str(exc)}}
 print(json.dumps({{
     "file": package.__file__,
     "version": getattr(package, "__version__", None),
     "distribution": distribution,
+    "prepared_catalog": catalog,
 }}))
 """
 
@@ -908,7 +914,7 @@ async def _run_era(
 
     async def body(client: Client, clock: _Deadline) -> None:
         _record_handshake(era, client, run)
-        clock.start("tools/list")
+        clock.start("tools/list", config.timeout_startup)
         _check_discovery(era, await list_all_tools(client), expected, run)
         if era == "legacy":
             await _run_chain(client, clock, root, run)
@@ -957,6 +963,41 @@ async def _observe_default_launch(config: SmokeConfig, run: _Run) -> None:
             "Launched without PDM_PROJECT_DIR, the server creates "
             f"{len(folders)} folder(s) in its working directory",
             paths=folders,
+        )
+    )
+
+
+def _record_prepared_catalog(catalog: Any, run: _Run) -> None:
+    """Which start the installed server takes over stdio, and why.
+
+    With a catalog that applies, the server lists its tools before it loads
+    them; otherwise it loads every tool before it answers. Either way the
+    smoke's own sessions then show that it serves the full tool list.
+    """
+    run.facts["prepared_catalog"] = catalog
+    if not isinstance(catalog, dict) or "error" in catalog:
+        rule = "prepared-catalog-absent"
+        text = "the installed server has no prepared catalog"
+    elif catalog.get("refusal") is None:
+        rule = "prepared-catalog-applies"
+        text = (
+            "the prepared catalog matches the installed versions: over stdio "
+            "the server lists its tools before it loads them"
+        )
+    else:
+        rule = "prepared-catalog-not-applied"
+        text = (
+            f"{catalog['refusal']}: over stdio the server loads every tool "
+            "before it answers"
+        )
+    run.add(
+        _finding(
+            rule,
+            "install",
+            "info",
+            "predictive_maintenance_mcp prepared catalog",
+            text,
+            classification="harmless",
         )
     )
 
@@ -1027,6 +1068,7 @@ def _probe_import(config: SmokeConfig, run: _Run) -> None:
             paths=[location],
         )
     )
+    _record_prepared_catalog(info.get("prepared_catalog"), run)
     if config.expect_installed_under is not None and not _inside(
         location, Path(config.expect_installed_under)
     ):
