@@ -435,6 +435,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name, for example `anomaly_model_name="bearing_health_model"`. One limit
   remains: training does not yet check that its fault and validation signals
   share a sampling rate with the healthy signals.
+- The tool descriptions and the engineer's guide now say that a shaft speed
+  off by a percent or two can make other lines look like bearing lines, and to
+  use the measured speed. Text only: no result changes.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or

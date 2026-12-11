@@ -1790,8 +1790,13 @@ async def check_bearing_faults(
     Args:
         ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal.
-        rpm: Shaft speed in RPM, positive and finite (the measured speed;
-            never estimated).
+        rpm: Shaft speed in RPM, positive and finite: the speed measured during
+            the recording, not the nameplate value, and never estimated. A
+            speed that is off by a percent or two can make other lines, such as
+            shaft or supply harmonics, look like bearing lines. If the speed
+            was not measured, say so with any supported type. A measured speed
+            removes this error only: a bearing in good condition can still show
+            bearing lines.
         bearing_id: Bearing designation documented for this machine (nameplate,
             drawing or maintenance record), for the catalog route. Do not pass
             an example or a guessed designation: when only the geometry is
@@ -2327,6 +2332,12 @@ async def diagnose_vibration(
             the measurement's declared rpm, then the point's nominal_rpm. An
             explicit value that is zero, negative or not a finite number is
             refused, never replaced by a declared speed.
+            Use the speed measured during the recording: nominal_rpm is a
+            design speed, and a speed that is off by a percent or two can make
+            other lines look like bearing lines. parameter_sources says where
+            the speed came from. If it was not measured, say so with any
+            supported bearing type. A measured speed removes this error only: a
+            bearing in good condition can still show bearing lines.
         bearing_id: Bearing designation documented for this machine (nameplate,
             drawing or maintenance record), checked only when it is in the
             bearing catalog (see bearing_check). Optional: the point's declared

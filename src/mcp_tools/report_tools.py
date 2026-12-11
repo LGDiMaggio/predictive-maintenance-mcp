@@ -1296,7 +1296,10 @@ async def generate_diagnostic_report(
 
     Args:
         signal_id: ID of the stored signal (from load_signal).
-        rpm: Machine operating speed in RPM, positive and finite.
+        rpm: Machine operating speed in RPM, positive and finite: the speed
+            measured during the recording, not the nameplate value. A speed
+            that is off by a percent or two can make other lines look like
+            bearing lines.
         bearing_id: Bearing designation for characteristic-frequency
             matching. Omitted means the matching section states why it was
             not attempted rather than disappearing. A designation that is
