@@ -42,7 +42,7 @@ On Windows use `Get-FileHash -Algorithm SHA256 <file>`; on Linux and macOS use `
 
 ## 5. Licence
 
-The model card metadata of amazon/chronos-2 on Hugging Face declares the Apache-2.0 licence for the weights; the repository ships no separate LICENSE file. PMM does not include or redistribute the weights. Licence metadata as shown on Hugging Face on {licence_check_date}.
+The model card metadata of amazon/chronos-2 on Hugging Face declares the Apache-2.0 licence for the weights; the repository ships no separate LICENSE file. Predictive Maintenance MCP does not include or redistribute the weights. Licence metadata as shown on Hugging Face on {licence_check_date}.
 
 ## 6. First call, performance and settings
 

@@ -298,8 +298,8 @@ GUIDE = (
     "chronos2 backend refuses to load it.",
     "The model card metadata of amazon/chronos-2 on Hugging Face declares the "
     "Apache-2.0 licence for the weights; the repository ships no separate LICENSE "
-    "file. PMM does not include or redistribute the weights. Licence metadata as "
-    "shown on Hugging Face on {licence_check_date}.",
+    "file. Predictive Maintenance MCP does not include or redistribute the "
+    "weights. Licence metadata as shown on Hugging Face on {licence_check_date}.",
     "The first chronos2 call in a server process loads the model in the background. "
     "If the model is not ready within PMM_FORECAST_MODEL_LOAD_WAIT_S seconds "
     "(default 30), that call is refused with a request to call again, and the load "
