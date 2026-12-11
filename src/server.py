@@ -6,6 +6,7 @@ registration to the mcp_tools sub-package (one module per ISO 13374 block).
 """
 
 import argparse
+import ast
 import asyncio
 import importlib.util
 import json
@@ -293,11 +294,44 @@ async def live_catalog() -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def as_compiled_docstring(text: str) -> str:
+    """``text`` as this Python stores it when it is a function's docstring.
+
+    From Python 3.13 the compiler strips the common indentation of every
+    docstring, so a description taken from one depends on the Python that runs
+    the server. The catalog keeps descriptions as written, and this passes one
+    through the running compiler: a function with that docstring is compiled
+    and nothing else runs.
+    """
+    module = ast.parse("def described():\n    pass\n")
+    function = module.body[0]
+    assert isinstance(function, ast.FunctionDef)
+    function.body.insert(0, ast.Expr(ast.Constant(text)))
+    ast.fix_missing_locations(module)
+    namespace: dict[str, Any] = {}
+    exec(compile(module, "<prepared catalog>", "exec", dont_inherit=True), namespace)
+    return namespace["described"].__doc__ or ""
+
+
+def as_this_python(catalog: dict[str, Any]) -> dict[str, Any]:
+    """The catalog's lists with each description as this Python stores it."""
+
+    def entry(item: dict[str, Any]) -> dict[str, Any]:
+        text = item.get("description")
+        if not isinstance(text, str):
+            return item
+        return {**item, "description": as_compiled_docstring(text)}
+
+    kinds = ("tools", "prompts", "resources", "resource_templates")
+    return {kind: [entry(item) for item in catalog.get(kind, [])] for kind in kinds}
+
+
 class _PreparedCatalog:
     """The lists generated ahead by ``tools/prepared_catalog.py``.
 
     Used only over stdio while the tools load, only when its key matches this
-    installation, and compared with the real lists before any call runs.
+    installation, and compared with the real lists before any call runs. The
+    descriptions are kept as written and served as this Python stores them.
     """
 
     def __init__(self) -> None:
@@ -306,6 +340,13 @@ class _PreparedCatalog:
         #: Read this file instead of ``_prepared_catalog`` (tests only).
         self.source: Optional[Path] = None
         self._data: Optional[dict[str, Any]] = None
+        self._lists: Optional[dict[str, Any]] = None
+
+    def _here(self) -> dict[str, Any]:
+        """The lists as this Python's compiler would have produced them."""
+        if self._lists is None:
+            self._lists = as_this_python(self._read())
+        return self._lists
 
     def _read(self) -> dict[str, Any]:
         if self._data is None:
@@ -329,12 +370,12 @@ class _PreparedCatalog:
         return None
 
     def listed(self, kind: str, model: Any) -> list[Any]:
-        return [model.model_validate(entry) for entry in self._read()[kind]]
+        return [model.model_validate(entry) for entry in self._here()[kind]]
 
     def verify(self) -> None:
         """Raise unless the real lists are the catalog's, entry for entry."""
         live = asyncio.run(live_catalog())
-        stored = {kind: self._read().get(kind) for kind in live}
+        stored = {kind: self._here().get(kind) for kind in live}
         differ = [kind for kind in live if live[kind] != stored[kind]]
         if differ:
             raise RuntimeError(

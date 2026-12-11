@@ -303,7 +303,10 @@ def test_the_handshake_and_the_real_lists_come_while_the_tools_load(
     modern = handshake == "server/discover"
     params = {"_meta": META} if modern else {}
 
-    answer = server.ask(handshake, {"_meta": META} if modern else INITIALIZE, 1)
+    server.send(handshake, {"_meta": META} if modern else INITIALIZE, 1)
+    # The process may still be starting; the tools stay held whatever it takes.
+    answer = server.reply()
+    assert answer["id"] == 1
     tools = server.ask("tools/list", params, 2)["result"]["tools"]
     prompts = server.ask("prompts/list", params, 3)["result"]["prompts"]
     server.send("tools/call", {**MEMORY, **params}, 4)

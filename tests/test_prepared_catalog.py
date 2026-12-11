@@ -102,13 +102,15 @@ def test_the_committed_catalog_matches_a_fresh_generation(live, shipped):
         f"the catalog was generated for other versions than uv.lock's {stale}: "
         f"{REMEDY}"
     )
-    differences = _differences(shipped, live)
+    # As the server serves it: each description as this Python stores docstrings.
+    here = server.as_this_python(shipped)
+    differences = _differences(here, live)
     assert not differences, (
         f"the catalog no longer matches the server: {'; '.join(differences)}. "
         f"{REMEDY}"
     )
     if server._prepared.refusal() is None:
-        exact = {k: v for k, v in shipped.items() if k != "key"} == live
+        exact = here == live
         assert exact, f"the catalog differs from the server's lists: {REMEDY}"
     assert len(live["tools"]) == 44
 
@@ -121,6 +123,10 @@ def test_the_catalog_file_is_what_the_generator_writes_here(live):
         pytest.skip(
             "other versions than the catalog's: the server does not use it here"
         )
+    if server.as_compiled_docstring(prepared_catalog.INDENTED) != (
+        prepared_catalog.INDENTED
+    ):
+        pytest.skip("this Python rewrites docstrings: the generator refuses to run")
     assert TARGET.read_text(encoding="utf-8").replace("\r\n", "\n") == (
         prepared_catalog.build()
     )
@@ -148,9 +154,97 @@ def test_what_the_server_lists_from_the_catalog_is_each_entry_unchanged(shipped)
 
     catalog = server._PreparedCatalog()
     catalog._data = shipped
+    here = server.as_this_python(shipped)
     for kind, model in (("tools", Tool), ("prompts", Prompt)):
         again = server._dump(catalog.listed(kind, model))
-        assert again == shipped[kind]
+        assert again == here[kind]
+
+
+def _python_3_13_rule(text: str) -> str:
+    """What Python 3.13 and later do to a docstring, for runs on 3.11 and 3.12:
+    the first line loses its leading space, the later lines their common
+    indentation."""
+    first, *rest = text.expandtabs().split("\n")
+    margins = [len(line) - len(line.lstrip()) for line in rest if line.strip()]
+    margin = min(margins, default=0)
+    later = [line[margin:] if line.strip() else "" for line in rest]
+    return "\n".join([first.lstrip(), *later])
+
+
+def test_on_a_python_that_strips_docstrings_the_catalog_still_matches(
+    live, shipped, monkeypatch
+):
+    """The catalog is generated on 3.11 or 3.12. Where the running Python
+    strips docstring indentation, the server must serve and verify the
+    descriptions as that Python stores them, or its first call fails."""
+    from mcp.types import Prompt, Tool
+
+    from predictive_maintenance_mcp import server
+
+    # The committed catalog holds the descriptions as written, indented, on
+    # every Python; the live lists of a stripping Python are those, stripped.
+    written = {kind: shipped[kind] for kind in live}
+    shaped = {
+        kind: [
+            (
+                {**item, "description": _python_3_13_rule(item["description"])}
+                if isinstance(item.get("description"), str)
+                else item
+            )
+            for item in items
+        ]
+        for kind, items in written.items()
+    }
+    assert shaped["tools"] != written["tools"]  # the descriptions are indented
+
+    async def shaped_live():
+        return shaped
+
+    monkeypatch.setattr(server, "as_compiled_docstring", _python_3_13_rule)
+    monkeypatch.setattr(server, "live_catalog", shaped_live)
+    catalog = server._PreparedCatalog()
+    catalog._data = shipped
+
+    assert server._dump(catalog.listed("tools", Tool)) == shaped["tools"]
+    assert server._dump(catalog.listed("prompts", Prompt)) == shaped["prompts"]
+    catalog.verify()
+
+
+def described():
+    """
+    First line.
+
+        Kept relative indentation.
+    Last line.
+    """
+
+
+DESCRIBED = (
+    "\n    First line.\n\n        Kept relative indentation.\n    Last line.\n    "
+)
+
+
+def test_descriptions_pass_through_this_pythons_own_compiler():
+    """On 3.11 and 3.12 nothing changes; from 3.13 the compiler's own rule."""
+    from predictive_maintenance_mcp import server
+
+    assert server.as_compiled_docstring(DESCRIBED) == described.__doc__
+    assert server.as_compiled_docstring("one line") == "one line"
+
+
+def test_the_generator_refuses_a_python_that_strips_docstrings(monkeypatch):
+    from predictive_maintenance_mcp import server
+    from tools import prepared_catalog
+
+    monkeypatch.setattr(server, "as_compiled_docstring", _python_3_13_rule)
+
+    with pytest.raises(SystemExit) as refused:
+        prepared_catalog.build()
+    assert str(refused.value) == (
+        "this Python strips the indentation of docstrings (Python 3.13 and later), "
+        "and the catalog keeps descriptions as written: generate it with Python "
+        "3.11 or 3.12"
+    )
 
 
 def test_the_lists_do_not_depend_on_the_configuration(live, tmp_path):

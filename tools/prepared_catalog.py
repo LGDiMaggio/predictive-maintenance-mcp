@@ -33,11 +33,22 @@ CATALOG = r'''
 #: Ends the raw string; black writes it in double quotes, so the generator does too.
 QUOTES = '"' * 3
 
+#: A docstring written with indentation, to see whether this Python rewrites it.
+INDENTED = "\n    indented\n    "
+
+REWRITES_DOCSTRINGS = (
+    "this Python strips the indentation of docstrings (Python 3.13 and later), and the "
+    "catalog keeps descriptions as written: generate it with Python 3.11 or 3.12"
+)
+
 
 def build() -> str:
     """The catalog module's text, generated from the server's real lists."""
-    from predictive_maintenance_mcp import mcp  # noqa: F401  (loads every tool)
     from predictive_maintenance_mcp import server
+
+    if server.as_compiled_docstring(INDENTED) != INDENTED:
+        raise SystemExit(REWRITES_DOCSTRINGS)
+    from predictive_maintenance_mcp import mcp  # noqa: F401  (loads every tool)
 
     catalog = {"key": server.catalog_key(), **asyncio.run(server.live_catalog())}
     text = json.dumps(catalog, indent=1, sort_keys=True, ensure_ascii=True)
