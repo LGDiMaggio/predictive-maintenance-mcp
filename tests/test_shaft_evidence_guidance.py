@@ -532,7 +532,13 @@ def hardcoded_parameter_violations(source: str, text: str) -> list[str]:
 
 
 #: Backticked tokens the guidance uses that are not result vocabulary.
-_NOT_FIELDS = {TOOL, "diagnose_vibration", "generate_maintenance_recommendations"}
+_NOT_FIELDS = {
+    TOOL,
+    "diagnose_vibration",
+    "generate_maintenance_recommendations",
+    "list_signals",
+    "load_signal",
+}
 
 
 def field_violations(source: str, text: str) -> list[str]:
