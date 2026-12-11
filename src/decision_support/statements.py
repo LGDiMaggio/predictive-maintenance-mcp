@@ -17,9 +17,15 @@ under its own key, until a reviewed wording change brings them together.
 evidence-strength rule of :mod:`.advisory`. It changes whenever a statement, a
 table entry or a composition rule changes. It is internal: no tool output,
 report or rendering carries it.
+
+``rates_text`` and ``shown_rate`` are not statements. They write the sampling
+rates that a reason names, for the pipeline and for the refusals of the anomaly
+tools alike.
 """
 
-INTERPRETATION_POLICY_VERSION = 2
+from decimal import Decimal
+
+INTERPRETATION_POLICY_VERSION = 3
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -82,10 +88,29 @@ STATEMENTS: dict[str, str] = {
     "diagnosis_anomaly": (
         "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments)."
     ),
-    "diagnosis_anomaly_not_computed": ("Anomaly detection was not computed: {reason}."),
+    "diagnosis_anomaly_not_computed": (
+        "Anomaly detection was not computed: {reason}. Without a verdict, this check "
+        "says nothing about the machine's condition."
+    ),
     # diagnose_vibration: the reason and the remedy of an anomaly section that
     # is not computed. The pipeline writes them into the section; the report
     # reads them from it.
+    "diagnosis_anomaly_reason_not_found": ("no model named '{model_name}' was found"),
+    "diagnosis_anomaly_reason_rate": (
+        "the signal's sampling rate is {signal_rate:g} Hz, and model '{model_name}' "
+        "was trained at {training_rates}"
+    ),
+    "diagnosis_anomaly_reason_no_unit": (
+        "the signal declares no unit, and model '{model_name}' was trained on signals "
+        "in '{training_unit}'"
+    ),
+    "diagnosis_anomaly_reason_other_unit": (
+        "the signal is in '{signal_unit}', and model '{model_name}' was trained on "
+        "signals in '{training_unit}'"
+    ),
+    "diagnosis_anomaly_reason_failed": (
+        "the check with model '{model_name}' did not complete"
+    ),
     "diagnosis_anomaly_reason_short_record": (
         "the signal holds {n} samples, fewer than one {segment_duration}s segment of "
         "model '{model_name}' at {fs:g} Hz"
@@ -103,6 +128,34 @@ STATEMENTS: dict[str, str] = {
         "model '{model_name}' was built with feature version {model_feature_version}, "
         "and this server computes feature version {server_feature_version}"
     ),
+    "diagnosis_anomaly_remedy_not_found": (
+        "Pass the model_name that train_anomaly_model returned; predict_anomalies "
+        "lists the saved models when a name is not found. If this machine has no "
+        "model, train one on healthy signals from this machine."
+    ),
+    "diagnosis_anomaly_remedy_rate": (
+        "Name a model trained at {signal_rate:g} Hz. If there is none, train one with "
+        "train_anomaly_model on healthy signals from this machine recorded at that "
+        "rate, under another model_name."
+    ),
+    "diagnosis_anomaly_remedy_no_unit": (
+        "Declare the signal's actual unit with load_signal(filepath=..., "
+        "sampling_rate=..., signal_unit='g'|'m/s2'|'mm/s'|'m/s', overwrite=True), "
+        "passing its sampling rate again because a re-load replaces the stored entry, "
+        "or a 'signal_unit' field in the companion _metadata.json. Then re-run the "
+        "diagnosis."
+    ),
+    "diagnosis_anomaly_remedy_other_unit": (
+        "Name a model trained on signals in '{signal_unit}'. If there is none, train "
+        "one with train_anomaly_model on healthy signals from this machine in that "
+        "unit, under another model_name."
+    ),
+    "diagnosis_anomaly_remedy_failed": (
+        "Check the recording for a flat stretch; a disconnected sensor can cause one. "
+        "If the recording is sound, retrain the model with train_anomaly_model on "
+        "healthy signals from this machine, passing overwrite=True to replace it under "
+        "the same name."
+    ),
     "diagnosis_anomaly_remedy_short_record": (
         "Provide a recording at least one segment long, or retrain the model with a "
         "smaller segment_duration."
@@ -115,10 +168,16 @@ STATEMENTS: dict[str, str] = {
     "diagnosis_action_zone_c": "Schedule maintenance within next planned shutdown.",
     "diagnosis_action_zone_d": "IMMEDIATE ACTION: Stop machine and inspect.",
     "diagnosis_action_anomaly_faulty": (
-        "Anomaly model flagged signal as faulty — investigate root cause."
+        "The anomaly model labels this signal 'Faulty' because many of its segments "
+        "fall outside the pattern it learned. The label does not identify a fault, and "
+        "a sound machine can get it too. Check whether speed, load or sensor mounting "
+        "changed since training; if not, investigate the cause."
     ),
     "diagnosis_action_anomaly_suspicious": (
-        "Anomaly model detected suspicious patterns — increase monitoring frequency."
+        "The anomaly model labels this signal 'Suspicious' because some of its "
+        "segments fall outside the pattern it learned. The label does not identify a "
+        "fault, and a sound machine can get it too. Check whether speed, load or "
+        "sensor mounting changed since training; if not, measure more often."
     ),
     "diagnosis_action_default": "Continue routine monitoring per maintenance schedule.",
     # generate_diagnostic_report: ISO severity block
@@ -147,14 +206,14 @@ STATEMENTS: dict[str, str] = {
     ),
     # generate_diagnostic_report: anomaly block
     "report_anomaly_absent": (
-        "No anomaly-model verdict is available for this signal: no trained "
-        "model was found. The pattern-level check that would corroborate or "
-        "contradict the severity reading is therefore missing from this "
-        "assessment."
+        "No anomaly-model verdict is available for this signal: no anomaly model was "
+        "named. Without a verdict, this section says nothing about the machine's "
+        "condition."
     ),
     "report_anomaly_absent_remedy": (
-        "Train an anomaly model on healthy signals from this machine, then "
-        "re-run the diagnosis."
+        "To add this check, re-run generate_diagnostic_report with anomaly_model_name "
+        "set to a model trained on healthy signals from this machine; "
+        "train_anomaly_model trains one."
     ),
     "report_anomaly_not_computed": (
         "No anomaly-model verdict is available for this signal: {reason}. Without a "
@@ -224,7 +283,8 @@ STATEMENTS: dict[str, str] = {
         "The bearing check is unavailable until this is resolved."
     ),
     "report_description_anomaly_absent": (
-        "Pattern-level corroboration is unavailable without a trained model."
+        "This check is optional. It needs a model trained on healthy signals from this "
+        "machine."
     ),
     "report_description_anomaly_not_computed": (
         "The anomaly model gave no verdict for this signal, so it adds nothing to this "
@@ -266,8 +326,8 @@ STATEMENTS: dict[str, str] = {
         "condition is new, stable, or worsening cannot be determined."
     ),
     "report_baseline_nothing_compared_remedy": (
-        "Ensure both signals declare their unit so the severity and anomaly "
-        "blocks are assessed rather than refused."
+        "Ensure both signals declare their unit so the severity block is assessed "
+        "rather than refused."
     ),
     "report_baseline_unchanged": (
         "Compared with baseline {baseline_id}: no measurable change in any "
@@ -277,6 +337,16 @@ STATEMENTS: dict[str, str] = {
     "report_baseline_moved": (
         "Compared with baseline {baseline_id}: {moved} of {total} indicators "
         "moved. {headline}"
+    ),
+    "report_baseline_anomaly_not_compared": (
+        "The anomaly model gave no verdict for the baseline, so the share of anomalous "
+        "segments was not compared. Reason, for the baseline signal: {reason}. To "
+        "compare it, supply a baseline that the model can score."
+    ),
+    "report_baseline_unchanged_partial": (
+        "Compared with baseline {baseline_id}: no measurable change in the indicators "
+        "that were compared. Whether this condition is new, stable, or worsening "
+        "cannot be determined."
     ),
     "report_delta_rms_unchanged": (
         "RMS velocity is unchanged against baseline ({now:.2f} mm/s, was "
@@ -296,3 +366,19 @@ STATEMENTS: dict[str, str] = {
         "{direction} than baseline ({now:.0f}%, was {then:.0f}%)."
     ),
 }
+
+
+def shown_rate(rate: float) -> Decimal:
+    """A sampling rate for a ``:g`` field of a refusal, with every digit the
+    exact comparison of rates reads: 10000.004 Hz never prints as 10000 Hz.
+    A whole rate below one million prints as plain ``:g`` prints it."""
+    rate = float(rate)
+    return Decimal(int(rate)) if rate.is_integer() else Decimal(repr(rate))
+
+
+def rates_text(rates: list[float]) -> str:
+    """Rates as a refusal names them: "A Hz", "A Hz and B Hz", "A Hz, B Hz and C Hz"."""
+    parts = [f"{shown_rate(rate):g} Hz" for rate in rates]
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]

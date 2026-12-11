@@ -305,7 +305,7 @@ For each recording the demonstration calls, in this order:
 
 1. `SignalRepository().load_signal(...)`: a private in-memory repository, so no
    asset ledger or report is written.
-2. `diagnose_vibration(samples, fs, rpm, signal_unit=..., anomaly_model_name=...,
+2. `diagnose_vibration(samples, fs, rpm, signal_unit=...,
    acquisition_eligibility=...)` with the speed from the metadata (25 Hz, so
    1500 rpm) and the declared unit.
 3. `build_advisory(diagnosis)`.
@@ -316,8 +316,8 @@ For each recording the demonstration calls, in this order:
    `evidence_strength`, which counts only the pipeline's own blocks.
 
 PMM's trained anomaly model is a local, untracked artifact. The demonstration
-names a model that does not exist, so PMM reports the anomaly block as absent
-with its own remedy, and a clean clone produces exactly the same evidence.
+names no model, so PMM uses none, and a clean clone produces exactly the same
+evidence.
 
 | Asset | Evidence | fs (Hz) | Samples | PMM severity | Bearing claim (candidates) | PMM's first recommendation |
 |---|---|---|---|---|---|---|

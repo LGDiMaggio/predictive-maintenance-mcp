@@ -306,6 +306,13 @@ Fixture history:
   anomaly_detection description names the section that is not computed
   (status 'not_computed', a reason and a remedy).
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly model by name (2026-12-08): regenerated intentionally: two
+  descriptions only, no property, enum value or type changed. On
+  diagnose_vibration the anomaly_detection description says that a verdict
+  comes from the model named in anomaly_model_name and that None means no
+  model was named, and the iso_severity description says that a named anomaly
+  model also needs the declared unit.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

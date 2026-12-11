@@ -720,8 +720,7 @@ async def generate_pca_visualization_report(
         model_name: Name of trained model (e.g., 'bearing_health_model')
         test_signal_ids: Optional list of stored signal IDs to predict and visualize
         true_labels: Optional dict mapping signal_ids to true labels.
-                    Format: {"real_test_baseline_3": "healthy",
-                             "real_test_InnerRaceFault_vload_6": "faulty"}
+                    Format: {"<signal id>": "healthy", "<other signal id>": "faulty"}
                     Accepted labels, in any case: healthy, normal or baseline for a
                     healthy signal; faulty, fault, anomaly or anomalous for a faulty one.
                     When provided, legend shows both true and predicted labels for validation.
@@ -745,12 +744,12 @@ async def generate_pca_visualization_report(
             model's training values; a true label is not one of the accepted
             labels; or the model kept only one PCA component.
 
-    Example (with validation):
+    Example (with validation; each signal at a sampling rate and in the unit
+    the model was trained on):
         >>> generate_pca_visualization_report(
         ...     model_name="bearing_health_model",
-        ...     test_signal_ids=["real_test_baseline_3", "real_test_InnerRaceFault_vload_6"],
-        ...     true_labels={"real_test_baseline_3": "healthy",
-        ...                  "real_test_InnerRaceFault_vload_6": "faulty"}
+        ...     test_signal_ids=["<signal id>", "<other signal id>"],
+        ...     true_labels={"<signal id>": "healthy", "<other signal id>": "faulty"}
         ... )
     """
     overlap_refusal: Optional[InvalidInputError] = None
@@ -1272,6 +1271,7 @@ async def generate_diagnostic_report(
     baseline_signal_id: Optional[str] = None,
     formats: Optional[list[str]] = None,
     ctx: Context | None = None,
+    anomaly_model_name: Optional[str] = None,
 ) -> dict[str, Any]:
     """Generate the integrated diagnostic report — one document, whole case.
 
@@ -1309,6 +1309,12 @@ async def generate_diagnostic_report(
             known-good state. Supplying it turns absolute readings into
             deltas, which is what tells a reader whether a condition is new
             or stable.
+        anomaly_model_name: Name of a model trained with train_anomaly_model on
+            healthy signals from this machine. Optional: without it no anomaly
+            model is used or loaded, and the report says so. Pass it only when
+            the user names the model; never guess one. The same model is
+            applied to the baseline. A named model that cannot be used is
+            stated in the report with its reason and remedy.
         formats: Renderings to produce — any of 'html', 'pdf'. Defaults to
             ['html']. 'pdf' requires
             ``pip install predictive-maintenance-mcp[pdf]``.
@@ -1349,6 +1355,7 @@ async def generate_diagnostic_report(
         machine_group=machine_group,
         support_type=support_type,
         signal_unit=info.signal_unit,
+        anomaly_model_name=anomaly_model_name,
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata
         ),
@@ -1367,6 +1374,7 @@ async def generate_diagnostic_report(
             machine_group=machine_group,
             support_type=support_type,
             signal_unit=baseline_info.signal_unit,
+            anomaly_model_name=anomaly_model_name,
             acquisition_eligibility=acquisition_eligibility_from_companion(
                 baseline_info.source_metadata
             ),

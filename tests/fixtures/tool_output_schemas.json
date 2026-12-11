@@ -5127,7 +5127,7 @@
           }
         ],
         "default": null,
-        "description": "Anomaly detection results (health, ratio, score) when a model gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was found. A section that is not computed adds no evidence.",
+        "description": "Anomaly detection results (health, ratio, score) when the model named in anomaly_model_name gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was named. Neither None nor 'not_computed' adds evidence or says anything about the machine's condition.",
         "title": "Anomaly Detection"
       },
       "bearing_check": {
@@ -5179,7 +5179,7 @@
             "$ref": "#/$defs/ISOSeverityRefusal"
           }
         ],
-        "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The other diagnosis blocks (spectral, bearing, anomaly) still run.",
+        "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The spectral and bearing blocks still run; a named anomaly model also needs the declared unit.",
         "title": "Iso Severity"
       },
       "machine_group": {

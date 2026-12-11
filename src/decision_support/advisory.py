@@ -67,7 +67,7 @@ ASSESSED = "assessed"
 REFUSED = "refused"
 ABSENT = "absent"
 
-#: Status of the diagnosis's anomaly section when the model it loads gave no
+#: Status of the diagnosis's anomaly section when the named model gave no
 #: verdict, with a ``reason`` and a ``remedy``. Such a section adds no
 #: evidence; the report states it as a refused block.
 NOT_COMPUTED = "not_computed"
@@ -370,7 +370,7 @@ def score_evidence_strength(
         bearing_faults: The bearing check result with its ``claim``, or None
             when no check ran.
         anomaly: The anomaly model's result with ``overall_health``, a
-            not-computed section, or None when no model was found.
+            not-computed section, or None when no model was named.
 
     Returns:
         The categorical grade.
@@ -709,22 +709,32 @@ def build_baseline_comparison(
         )
         if delta is not None
     ] + _envelope_deltas(diagnosis, baseline)
+    unscored = _baseline_anomaly_unscored(diagnosis, baseline)
+    tail = (
+        " " + STATEMENTS["report_baseline_anomaly_not_compared"].format(reason=unscored)
+        if unscored
+        else ""
+    )
 
     if not deltas:
         return {
             "status": ABSENT,
             "statement": STATEMENTS["report_baseline_nothing_compared"].format(
                 baseline_id=baseline.get("signal_id")
-            ),
+            )
+            + tail,
             "remedy": STATEMENTS["report_baseline_nothing_compared_remedy"],
             "deltas": [],
         }
 
     moved = [d for d in deltas if d["direction"] != "unchanged"]
     if not moved:
-        statement = STATEMENTS["report_baseline_unchanged"].format(
-            baseline_id=baseline.get("signal_id")
+        key = (
+            "report_baseline_unchanged_partial"
+            if unscored
+            else "report_baseline_unchanged"
         )
+        statement = STATEMENTS[key].format(baseline_id=baseline.get("signal_id"))
     else:
         lead = min(_HEADLINE_ORDER.index(d["indicator"]) for d in moved)
         headline = " ".join(
@@ -741,11 +751,26 @@ def build_baseline_comparison(
 
     return {
         "status": ASSESSED,
-        "statement": statement,
+        "statement": statement + tail,
         "baseline_signal_id": baseline.get("signal_id"),
         "remedy": "",
         "deltas": deltas,
     }
+
+
+def _baseline_anomaly_unscored(diagnosis: dict, baseline: dict) -> str:
+    """The baseline's reason when the anomaly model gave the signal a verdict
+    and the baseline none, or an empty string."""
+    signal_anomaly = diagnosis.get("anomaly_detection")
+    baseline_anomaly = baseline.get("anomaly_detection")
+    if (
+        signal_anomaly
+        and signal_anomaly.get("status") != NOT_COMPUTED
+        and baseline_anomaly
+        and baseline_anomaly.get("status") == NOT_COMPUTED
+    ):
+        return str(baseline_anomaly["reason"])
+    return ""
 
 
 def _baseline_incompatibility(diagnosis: dict, baseline: dict) -> str:

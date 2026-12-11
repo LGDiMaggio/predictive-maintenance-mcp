@@ -102,6 +102,7 @@ from ..decision_support.diagnosis_pipeline import (
     library_version_differences,
     load_checked_model,
 )
+from ..decision_support.statements import rates_text, shown_rate
 
 from ..signal_processing import features as _features
 from ..signal_processing.features import (
@@ -318,14 +319,6 @@ _MODEL_REFUSALS = {
 }
 
 
-def _rates_text(rates: list[float]) -> str:
-    """Rates as a refusal names them: "A Hz", "A Hz and B Hz", "A Hz, B Hz and C Hz"."""
-    parts = [f"{float(rate):g} Hz" for rate in rates]
-    if len(parts) == 1:
-        return parts[0]
-    return ", ".join(parts[:-1]) + " and " + parts[-1]
-
-
 def checked_anomaly_model(paths: ModelPaths, model_name: str) -> SavedModelCheck:
     """Check a saved model's files against its manifest, or refuse it.
 
@@ -388,7 +381,7 @@ def refuse_incompatible_signal(
             _NO_STORED_RATE.format(
                 signal_id=signal_id,
                 model_name=model_name,
-                training_rates=_rates_text(rates),
+                training_rates=rates_text(rates),
             )
         )
     signal_rate = float(info.sampling_rate)
@@ -396,9 +389,9 @@ def refuse_incompatible_signal(
         raise ValueError(
             _UNTRAINED_RATE.format(
                 signal_id=signal_id,
-                signal_rate=signal_rate,
+                signal_rate=shown_rate(signal_rate),
                 model_name=model_name,
-                training_rates=_rates_text(rates),
+                training_rates=rates_text(rates),
             )
         )
     if info.signal_unit is None:
@@ -2279,6 +2272,7 @@ async def diagnose_vibration(
     bearing_id: Optional[str] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
+    anomaly_model_name: Optional[str] = None,
     num_balls: Optional[int] = None,
     ball_diameter_mm: Optional[float] = None,
     pitch_diameter_mm: Optional[float] = None,
@@ -2295,9 +2289,10 @@ async def diagnose_vibration(
     be produced honestly: if the stored signal has no declared unit (or
     the sampling rate cannot cover the ISO evaluation band), the
     iso_severity block is a structured refusal (status='refused' with
-    reason and remedy) while the spectral, bearing, and anomaly blocks
-    still run. Units are never guessed from amplitude — declare them via
-    load_signal(signal_unit=...) or the companion _metadata.json.
+    reason and remedy) while the spectral and bearing blocks still run. A
+    named anomaly model also needs the declared unit. Units are never
+    guessed from amplitude — declare them via load_signal(signal_unit=...)
+    or the companion _metadata.json.
 
     Diagnostic parameters default to the DECLARED context of the signal
     (the result's parameter_sources block says where each value came
@@ -2343,6 +2338,13 @@ async def diagnose_vibration(
             Optional: the point's declaration, then 2.
         support_type: 'rigid' or 'flexible'. Optional: the point's
             declaration, then 'rigid'.
+        anomaly_model_name: Name of a model trained with train_anomaly_model on
+            healthy signals from this machine. Optional: without it no anomaly
+            model is used or loaded. Pass it only when the user names the
+            model; never guess one. A named model that is missing, or does not
+            match the signal's sampling rate or unit, gives an
+            anomaly_detection section with status 'not_computed', a reason and
+            a remedy, and the rest of the diagnosis still runs.
         num_balls: Number of rolling elements, for the explicit-geometry route.
             Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the
             bearing manufacturer's data for this machine and never estimated.
@@ -2435,8 +2437,8 @@ async def diagnose_vibration(
         geometry=geometry,
     )
 
-    # None = undeclared: pipeline degrades to a refused ISO block while
-    # the other diagnosis blocks still run (no unit guessing).
+    # None = undeclared: pipeline degrades to a refused ISO block while the
+    # spectral and bearing blocks still run (no unit guessing).
     signal_unit = info.signal_unit
     logger.info(
         f"Running full diagnosis for '{signal_id}' at {parameters.rpm} RPM "
@@ -2481,6 +2483,7 @@ async def diagnose_vibration(
         machine_group=parameters.machine_group,
         support_type=parameters.support_type,
         signal_unit=signal_unit,
+        anomaly_model_name=anomaly_model_name,
         unchecked_bearing=unchecked_bearing,
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata

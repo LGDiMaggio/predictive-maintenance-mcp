@@ -1059,8 +1059,11 @@ class TestRecommendations:
             "comparable earlier measurement or an independently established reference "
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT,
-            "Train an anomaly model on healthy signals from this machine, then "
-            "re-run the diagnosis.",
+            (
+                "To add this check, re-run generate_diagnostic_report with "
+                "anomaly_model_name set to a model trained on healthy signals from "
+                "this machine; train_anomaly_model trains one."
+            ),
         ]
         step = advisory["recommendations"][1]
         assert step["description"] == (
@@ -1196,7 +1199,7 @@ SHAFT_HZ = RPM_6205 / 60.0
 GOLDEN_RPM = 1800.0
 
 #: No anomaly model: these scenarios isolate the bearing evidence.
-NO_MODEL = "nonexistent_model_advisory_scenarios"
+NO_MODEL = None
 
 #: Fault-free records of the AE1 sweep (the seeds of the pipeline noise test).
 NOISE_RECORDS = 10
