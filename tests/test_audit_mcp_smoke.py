@@ -235,6 +235,20 @@ class TestCheckoutOverStdio:
         assert Path(facts["import_location"]).resolve() == source
         assert facts["package_version"] == facts["expected_version"]
 
+    def test_the_import_probe_says_which_start_the_server_takes(self, checkout_run):
+        """With the locked versions the catalog applies; on a runner with
+        other versions the server loads fully first, and says why."""
+        doc = checkout_run["doc"]
+        catalog = doc["facts"]["prepared_catalog"]
+        refusal = catalog["refusal"]
+        rules = {f["rule"] for f in doc["findings"]}
+        if refusal is None:
+            assert "prepared-catalog-applies" in rules
+        else:
+            assert refusal.startswith("the prepared catalog was generated for")
+            assert "prepared-catalog-not-applied" in rules
+        assert set(catalog["key"]) >= {"mcp", "pydantic"}
+
     def test_the_written_result_validates(self, checkout_run):
         results.validate_result(checkout_run["doc"])
         assert checkout_run["doc"]["check"] == "smoke"

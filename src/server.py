@@ -6,14 +6,23 @@ registration to the mcp_tools sub-package (one module per ISO 13374 block).
 """
 
 import argparse
+import asyncio
+import importlib.util
+import json
 import logging
 import os
 import sys
 import tempfile
+import threading
+import time
+from importlib import metadata
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Optional
 
+import anyio
+from mcp import MCPError
 from mcp.server.mcpserver import MCPServer
+from mcp.types import INTERNAL_ERROR, Prompt, Resource, ResourceTemplate, Tool
 
 from . import __version__
 from .config import (
@@ -26,13 +35,6 @@ from .config import (
     get_import_roots,
     get_ledger_dir,
 )
-from .mcp_tools import import_tools, register_all
-from .mcp_tools._call_origin import (
-    NETWORK_DATA_DIR_OPT_IN,
-    is_loopback_host,
-    network_data_dir_access_enabled,
-)
-from .prognostics import chronos2_backend
 
 logger = logging.getLogger(__name__)
 
@@ -190,11 +192,268 @@ def configure_logging(level: str | None = None, force: bool = False) -> None:
 configure_logging()
 
 # ---------------------------------------------------------------------------
+# Loading the tools
+#
+# The tool modules import NumPy, SciPy, pandas and scikit-learn. On a cold
+# start that can take longer than an MCP client waits for its first answer, so
+# this module must not import them. Over stdio, when the prepared catalog
+# matches this installation, main() answers the handshake and the lists at
+# once and loads the tools in a background thread. Otherwise it loads them
+# first, as the network transports do: a list that waits for the tools can
+# outlast the client's limit and leave it connected with no tools.
+# ---------------------------------------------------------------------------
+
+#: Requests answered without the tools. Every other request waits for them.
+ANSWERED_WHILE_LOADING = frozenset({"initialize", "server/discover", "ping"})
+
+#: Answered from the prepared catalog while the tools load, when it applies.
+LISTED = frozenset(
+    {"tools/list", "prompts/list", "resources/list", "resources/templates/list"}
+)
+
+#: Must be installed before the server answers from the catalog.
+SCIENTIFIC = ("numpy", "scipy", "pandas", "sklearn")
+
+#: What the listed schemas depend on besides this package; the catalog applies
+#: only when the versions it was generated with are the installed ones.
+CATALOG_PACKAGES = ("mcp", "mcp-types", "pydantic", "pydantic-core")
+
+LOADING_THREAD = "pmm-tool-loading"
+
+#: How long a failed load keeps the process up, so that waiting requests get
+#: the error before the connection closes.
+_FAILURE_NOTICE_S = 1.0
+
+
+class _ToolLoader:
+    """Registers every tool on the server, once and completely, or not at all."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.ready = False
+        self.error: Optional[BaseException] = None
+
+    def load(
+        self,
+        transport: Optional[tuple[str, str]] = None,
+        verify: Optional[Callable[[], None]] = None,
+    ) -> None:
+        """Load the tools; with *transport*, record it before any can run.
+
+        The file-access rules (``mcp_tools._call_origin``) read the recorded
+        transport. *verify* runs after registration and before any call can
+        proceed. A failure is final: a second attempt would find some of the
+        tools already registered.
+        """
+        with self._lock:
+            if self.error is not None:
+                raise self.error
+            if self.ready:
+                return
+            try:
+                from .mcp_tools import import_tools, register_all
+
+                if transport is not None:
+                    import_tools.configure_server_transport(*transport)
+                register_all(_server)
+                if verify is not None:
+                    verify()
+            except BaseException as exc:
+                self.error = exc
+                raise
+            self.ready = True
+
+
+_tools = _ToolLoader()
+
+
+def catalog_key() -> dict[str, str]:
+    """The versions a prepared catalog must have been generated with."""
+    package = sys.modules.get(__package__ or "")
+    key = {"predictive-maintenance-mcp": str(getattr(package, "__version__", ""))}
+    for name in CATALOG_PACKAGES:
+        try:
+            key[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            key[name] = ""
+    return key
+
+
+def _dump(items: list[Any]) -> list[dict[str, Any]]:
+    return [i.model_dump(mode="json", by_alias=True, exclude_none=True) for i in items]
+
+
+async def live_catalog() -> dict[str, list[dict[str, Any]]]:
+    """The server's real lists, as the SDK's own list methods return them."""
+    return {
+        "tools": _dump(await MCPServer.list_tools(_server)),
+        "prompts": _dump(await MCPServer.list_prompts(_server)),
+        "resources": _dump(await MCPServer.list_resources(_server)),
+        "resource_templates": _dump(await MCPServer.list_resource_templates(_server)),
+    }
+
+
+class _PreparedCatalog:
+    """The lists generated ahead by ``tools/prepared_catalog.py``.
+
+    Used only over stdio while the tools load, only when its key matches this
+    installation, and compared with the real lists before any call runs.
+    """
+
+    def __init__(self) -> None:
+        #: True once main() serves from the catalog.
+        self.active = False
+        #: Read this file instead of ``_prepared_catalog`` (tests only).
+        self.source: Optional[Path] = None
+        self._data: Optional[dict[str, Any]] = None
+
+    def _read(self) -> dict[str, Any]:
+        if self._data is None:
+            if self.source is not None:
+                text = Path(self.source).read_text(encoding="utf-8")
+            else:
+                from ._prepared_catalog import CATALOG as text
+            self._data = json.loads(text)
+        return self._data
+
+    def refusal(self) -> Optional[str]:
+        """Why the catalog does not apply here, or None when it does."""
+        try:
+            stored = self._read().get("key") or {}
+        except (ImportError, OSError, ValueError) as exc:
+            return f"the prepared catalog cannot be read ({type(exc).__name__}: {exc})"
+        found = catalog_key()
+        differ = sorted(k for k in {*stored, *found} if stored.get(k) != found.get(k))
+        if differ:
+            return f"the prepared catalog was generated for other versions of {', '.join(differ)}"
+        return None
+
+    def listed(self, kind: str, model: Any) -> list[Any]:
+        return [model.model_validate(entry) for entry in self._read()[kind]]
+
+    def verify(self) -> None:
+        """Raise unless the real lists are the catalog's, entry for entry."""
+        live = asyncio.run(live_catalog())
+        stored = {kind: self._read().get(kind) for kind in live}
+        differ = [kind for kind in live if live[kind] != stored[kind]]
+        if differ:
+            raise RuntimeError(
+                f"the prepared catalog does not match the server's {', '.join(differ)}. "
+                "Reinstall the package; after changing its tools, regenerate the "
+                "catalog with python -m tools.prepared_catalog"
+            )
+
+
+_prepared = _PreparedCatalog()
+
+
+def _installed(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+#: Keeps the requests that wait for the tools in arrival order: a client may
+#: send load_signal and the call that uses its signal without waiting between
+#: them. anyio hands a released lock to the first task in line.
+_arrival_order = anyio.Lock()
+
+
+async def _wait_for_tools(ctx: Any, call_next: Any) -> Any:
+    """Server middleware: hold a request until the tools are registered.
+
+    It polls, so that a cancelled request or a closed connection leaves no
+    thread waiting for the load.
+    """
+    answered = ANSWERED_WHILE_LOADING | (LISTED if _prepared.active else frozenset())
+    if ctx.request_id is not None and ctx.method not in answered:
+        # A request that finds the tools ready still lines up behind the ones
+        # that waited for them.
+        if not _tools.ready or _arrival_order.locked():
+            async with _arrival_order:
+                while not _tools.ready:
+                    if _tools.error is not None:
+                        raise MCPError(INTERNAL_ERROR, _load_failure(_tools.error))
+                    await anyio.sleep(0.05)
+    return await call_next(ctx)
+
+
+def _load_failure(error: BaseException) -> str:
+    return (
+        f"The server could not load its tools and cannot run. "
+        f"{type(error).__name__}: {error}"
+    )
+
+
+def _load_in_background(host: str) -> None:
+    """Load the tools while stdio is already served; stop the server on failure."""
+    try:
+        _tools.load(("stdio", host), verify=_prepared.verify)
+    except BaseException as exc:
+        logger.critical(_load_failure(exc), exc_info=True)
+        time.sleep(_FAILURE_NOTICE_S)
+        # The main thread is blocked reading stdin and cannot be asked to stop.
+        os._exit(1)
+    _preload_forecast_model()
+
+
+def _preload_forecast_model() -> None:
+    """Opt-in (PMM_FORECAST_MODEL_PRELOAD): starts the optional chronos2 model
+    load in its own worker thread; never blocks startup."""
+    from .prognostics import chronos2_backend
+
+    chronos2_backend.preload_if_requested()
+
+
+def __getattr__(name: str) -> Any:
+    """``mcp``, the server with every tool registered, loaded on first use."""
+    if name == "mcp":
+        try:
+            _tools.load()
+        except AttributeError as exc:
+            # Python reads an AttributeError from here as "no such name" and
+            # drops it; mismatched libraries often fail with one.
+            raise ImportError(_load_failure(exc)) from exc
+        return _server
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# ---------------------------------------------------------------------------
 # MCP server initialization
 # ---------------------------------------------------------------------------
-mcp = MCPServer(
+class _CatalogServer(MCPServer):
+    """While the tools load from a matching catalog, list from the catalog.
+
+    The SDK's own handlers call these methods, so the reply keeps the shape
+    the SDK gives it in each protocol version.
+    """
+
+    async def list_tools(self) -> list[Tool]:
+        if _prepared.active and not _tools.ready:
+            return _prepared.listed("tools", Tool)
+        return await super().list_tools()
+
+    async def list_prompts(self) -> list[Prompt]:
+        if _prepared.active and not _tools.ready:
+            return _prepared.listed("prompts", Prompt)
+        return await super().list_prompts()
+
+    async def list_resources(self) -> list[Resource]:
+        if _prepared.active and not _tools.ready:
+            return _prepared.listed("resources", Resource)
+        return await super().list_resources()
+
+    async def list_resource_templates(self) -> list[ResourceTemplate]:
+        if _prepared.active and not _tools.ready:
+            return _prepared.listed("resource_templates", ResourceTemplate)
+        return await super().list_resource_templates()
+
+
+_server = _CatalogServer(
     "Predictive Maintenance",
     version=__version__,
+    middleware=[_wait_for_tools],
     instructions="""
     MCP server for predictive maintenance and industrial machinery diagnostics.
 
@@ -411,11 +670,6 @@ mcp = MCPServer(
     - guided_signal_import(filepath) - Step-by-step import of a text export
     """,
 )
-
-# ---------------------------------------------------------------------------
-# Register all tools, resources, and prompts from ISO 13374 modules
-# ---------------------------------------------------------------------------
-register_all(mcp)
 
 
 # ---------------------------------------------------------------------------
@@ -690,6 +944,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main():
     """Run the MCP server.
 
+    Over stdio, with a prepared catalog that matches this installation, it
+    answers the handshake and the lists at once and loads the tools in the
+    background; it then ends the process itself when the tools cannot be
+    loaded or do not match the catalog, or when the client leaves first.
+
     CLI usage::
 
         # Default: stdio transport (Claude Desktop, VS Code)
@@ -706,15 +965,39 @@ def main():
         MCP_TRANSPORT=sse  MCP_HOST=0.0.0.0  MCP_PORT=8080
     """
     args = build_parser().parse_args()
-    refusal = import_tools.remote_opt_in_refusal(args.transport, args.host)
-    if refusal is not None:
-        raise SystemExit(refusal)
-    import_tools.configure_server_transport(args.transport, args.host)
+    in_background = args.transport == "stdio" and not _tools.ready
+    if in_background:
+        unusable = _prepared.refusal()
+        if unusable is not None:
+            logger.warning(f"Loading the tools before answering: {unusable}.")
+            in_background = False
+        else:
+            missing = [name for name in SCIENTIFIC if not _installed(name)]
+            if missing:
+                raise SystemExit(
+                    f"The server cannot start: {', '.join(missing)} not installed. "
+                    "Reinstall the package with its dependencies."
+                )
+            _prepared.active = True
+    if not in_background:
+        _tools.load()
+        from .mcp_tools import import_tools
+
+        refusal = import_tools.remote_opt_in_refusal(args.transport, args.host)
+        if refusal is not None:
+            raise SystemExit(refusal)
+        import_tools.configure_server_transport(args.transport, args.host)
 
     _setup_environment()
-    # Opt-in (PMM_FORECAST_MODEL_PRELOAD): starts the optional chronos2 model
-    # load in its own worker thread; never blocks startup.
-    chronos2_backend.preload_if_requested()
+    if in_background:
+        threading.Thread(
+            target=_load_in_background,
+            args=(args.host,),
+            name=LOADING_THREAD,
+            daemon=True,
+        ).start()
+    else:
+        _preload_forecast_model()
 
     logger.info("Starting Predictive Maintenance MCP Server...")
     logger.info(f"Transport: {args.transport}")
@@ -728,6 +1011,12 @@ def main():
                 "(no socket is opened)."
             )
     else:
+        from .mcp_tools._call_origin import (
+            NETWORK_DATA_DIR_OPT_IN,
+            is_loopback_host,
+            network_data_dir_access_enabled,
+        )
+
         # "Binding to", not "Listening on": run() has not been called yet, so
         # the bind may still fail. The old wording asserted success before
         # the attempt, which put a false success line directly above the
@@ -753,9 +1042,13 @@ def main():
     # drops them for stdio -- silently, which is exactly why the declared
     # contract is the thing to honour rather than the current behaviour.)
     if args.transport == "stdio":
-        mcp.run(transport="stdio")
+        _server.run(transport="stdio")
+        if not _tools.ready:
+            # The client left while the tools were loading. Interpreter
+            # shutdown is not safe with a thread inside a library's import.
+            os._exit(0 if _tools.error is None else 1)
     else:
-        mcp.run(transport=args.transport, host=args.host, port=args.port)
+        _server.run(transport=args.transport, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

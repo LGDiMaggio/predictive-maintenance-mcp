@@ -126,7 +126,7 @@ Write-Host "[OK] Bytecode compiled" -ForegroundColor Green
 # 4. Quick smoke-test
 # -----------------------------------------------------------------------
 Write-Host "Testing server import..." -ForegroundColor Cyan
-$importResult = Invoke-Native -Exe $venvPython -Arguments @("-c", "import predictive_maintenance_mcp; print('OK')")
+$importResult = Invoke-Native -Exe $venvPython -Arguments @("-c", "from predictive_maintenance_mcp import mcp; print('OK')")
 if ($importResult.Code -eq 0) {
     Write-Host "[OK] Server import OK" -ForegroundColor Green
 } else {

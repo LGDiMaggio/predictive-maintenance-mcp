@@ -909,6 +909,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frequency and never state that a gear fault is confirmed or ruled out: the
   server has no gear fault test. They no longer call `check_bearing_faults` at
   the gear mesh frequency. No tool changes (plugin 1.5.6).
+- Over stdio, the server lists its tools at once and loads its scientific libraries before the first tool call, so a slow first start is less likely to make the client give up. The list comes from a file generated from the same tools: the server uses it only when it was generated for the installed versions, and checks it against the real tools before any call runs. Otherwise it loads everything first, as before.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
