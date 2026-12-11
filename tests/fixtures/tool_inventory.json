@@ -948,6 +948,18 @@
       "is_async": true,
       "parameters": {
         "properties": {
+          "anomaly_model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Anomaly Model Name"
+          },
           "ball_diameter_mm": {
             "anyOf": [
               {
@@ -1274,6 +1286,18 @@
       "is_async": true,
       "parameters": {
         "properties": {
+          "anomaly_model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Anomaly Model Name"
+          },
           "baseline_signal_id": {
             "anyOf": [
               {

@@ -117,7 +117,7 @@ a healthy signal and faulty, fault, anomaly or anomalous for a faulty one.
 
 - Training requires signals from the SAME machine under normal conditions —
   mixing machines produces unreliable models
-- predict_anomalies and generate_pca_visualization_report refuse a signal whose sampling rate or unit does not match the model, and a model saved by an earlier version; declare each signal's unit and rate when you load it
+- predict_anomalies and generate_pca_visualization_report refuse a signal whose sampling rate or unit does not match the model, and a model saved by an earlier version; declare each signal's unit and rate when you load it. diagnose_vibration and generate_diagnostic_report use a model only when you pass its name as anomaly_model_name, and say why when it cannot be used
 - Retraining is needed when operating conditions change significantly
 - The anomaly model supplements, but does NOT replace, physics-based
   diagnosis and expert judgment

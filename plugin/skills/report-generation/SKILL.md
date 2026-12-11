@@ -137,6 +137,10 @@ one document whose every sentence the server writes.
   as the user states them: `generate_diagnostic_report` does not read a
   declared measurement point. When they were not stated, leave them out and
   say that the zone uses the default group 2 / rigid.
+- Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one. Without it, a server that lists the parameter uses no anomaly
+  model
 - Relay its `statements` verbatim and in order, its `verdict` and
   `recommendations` as returned, and the paths in `files`. Add no sentence,
   zone, confidence or fault type of your own to them; when the result does

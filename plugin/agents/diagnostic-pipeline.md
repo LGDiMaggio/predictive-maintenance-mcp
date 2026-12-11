@@ -256,6 +256,9 @@ states, and say that an omitted group or support type uses the default group
   and support type as the user states them: `generate_diagnostic_report` does
   not read a declared measurement point either. When they were not stated,
   leave them out and say that the zone uses the default group 2 / rigid.
+  Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one.
   Relay its `statements` verbatim and in order, with the paths in `files`,
   and add no sentence of your own to them. A report result without a
   `bearing_check` field comes from a server that predates the bearing claim:

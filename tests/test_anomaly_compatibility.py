@@ -9,7 +9,7 @@ across the healthy, fault and validation lists together, before any feature is
 extracted. Prediction, the diagnosis and the PCA report count the same windows
 for one compatible model and one signal.
 
-Where the diagnosis cannot use the model it loads, its anomaly section is
+Where the diagnosis cannot use the model it is given, its anomaly section is
 marked as not computed, with a reason and a remedy: a model saved by an
 earlier version, one that cannot be loaded, one whose files do not match its
 manifest, one built with another feature version, and a record shorter than
@@ -114,7 +114,10 @@ REPORT_NOT_COMPUTED = (
     "No anomaly-model verdict is available for this signal: {reason}. Without a "
     "verdict, this section says nothing about the machine's condition."
 )
-DIAGNOSIS_NOT_COMPUTED = "Anomaly detection was not computed: {reason}."
+DIAGNOSIS_NOT_COMPUTED = (
+    "Anomaly detection was not computed: {reason}. Without a verdict, this check says "
+    "nothing about the machine's condition."
+)
 REASON_SHORT_RECORD = (
     "the signal holds {n} samples, fewer than one {segment_duration}s segment of model "
     "'{model_name}' at {fs:g} Hz"
@@ -239,16 +242,16 @@ def pca_report(model_name: str, signal_id: str, duration=0.1, ratio=0.5):
     )
 
 
-def diagnose(signal_id: str):
+def diagnose(signal_id: str, **named):
     return asyncio.run(
-        diagnostics_tools.diagnose_vibration(AsyncMock(), signal_id, rpm=1800)
+        diagnostics_tools.diagnose_vibration(AsyncMock(), signal_id, rpm=1800, **named)
     )
 
 
-def report(signal_id: str) -> dict:
+def report(signal_id: str, **named) -> dict:
     return asyncio.run(
         report_tools.generate_diagnostic_report(
-            signal_id, rpm=1800, formats=["html"], ctx=AsyncMock()
+            signal_id, rpm=1800, formats=["html"], ctx=AsyncMock(), **named
         )
     )
 
@@ -597,8 +600,8 @@ def section_inputs(sandbox):
 
 
 def prepare(case, sandbox, inputs, models_dir: Path, monkeypatch):
-    """Put the case's model in *models_dir* under the diagnosis's name; return the
-    signal, the reason and the remedy the section gives."""
+    """Put the case's model in *models_dir* under the name the diagnosis is given;
+    return the signal, the reason and the remedy the section gives."""
     keep_manifest = "earlier_version" not in case
     for part in (*ARTEFACTS, "manifest") if keep_manifest else ARTEFACTS:
         model_file(models_dir, DIAGNOSIS_MODEL, part).write_bytes(
@@ -644,7 +647,7 @@ class TestTheNotComputedSection:
             case, sandbox, section_inputs, models_dir, monkeypatch
         )
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
-        result = diagnose(signal_id)
+        result = diagnose(signal_id, anomaly_model_name=DIAGNOSIS_MODEL)
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", empty)
         absent = diagnose(signal_id)
 
@@ -672,7 +675,7 @@ class TestTheNotComputedSection:
             case, sandbox, section_inputs, models_dir, monkeypatch
         )
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
-        result = report(signal_id)
+        result = report(signal_id, anomaly_model_name=DIAGNOSIS_MODEL)
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", empty)
         absent = report(signal_id)
 

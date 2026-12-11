@@ -125,6 +125,10 @@ Fixture history:
   ADDITIVE. train_anomaly_model gains the optional overwrite (boolean, default
   false), which replacing an existing model of the same name needs. No tool
   added or removed; counts 44/0/4.
+- Anomaly model by name (2026-12-08): regenerated intentionally: ADDITIVE.
+  diagnose_vibration and generate_diagnostic_report gain the optional
+  anomaly_model_name (string or null, default null): without it no anomaly
+  model is used. No tool added or removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\
