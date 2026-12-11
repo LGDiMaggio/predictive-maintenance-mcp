@@ -92,6 +92,12 @@ KALMAN_MAX_SPACING_SPREAD = 0.10
 # than with the number of segment lengths in the recording.
 MAX_OVERLAP_RATIO = 0.9
 
+#: The most segments one analyze_signal_trend call computes. A call that
+#: needs more is refused before a segment is cut: each segment costs a full
+#: feature extraction, and the call blocks the server until it ends. Owner
+#: decision PR1-D1, option 1; it can be raised later, never lowered.
+MAX_TREND_SEGMENTS = 20_000
+
 
 class _MethodWording(NamedTuple):
     """How estimate_rul messages name one method's model."""
@@ -233,6 +239,57 @@ _DECLARED_FIELDS = (
 # ---------------------------------------------------------------------------
 
 
+def _segment_geometry(
+    sampling_rate: float, segment_duration: float, overlap_ratio: float
+) -> tuple[int, int]:
+    """Samples per segment and per hop, as the series is cut."""
+    segment_length = int(segment_duration * sampling_rate)
+    return segment_length, _hop_length(segment_length, overlap_ratio)
+
+
+def _hop_length(segment_length: int, overlap_ratio: float) -> int:
+    """Samples from one segment start to the next: at least one."""
+    return max(int(segment_length * (1 - overlap_ratio)), 1)
+
+
+def _segment_count(n_samples: int, segment_length: int, hop_length: int) -> int:
+    """The number of segments the series is cut into, without cutting it."""
+    if segment_length < 1 or n_samples < segment_length:
+        return 0
+    return (n_samples - segment_length) // hop_length + 1
+
+
+def _fitting_segment_duration(
+    n_samples: int, sampling_rate: float, overlap_ratio: float
+) -> float:
+    """The shortest segment_duration, as the refusal prints it, that cuts
+    the series into at most MAX_TREND_SEGMENTS segments at this overlap.
+
+    The count never grows with the segment length, so the shortest length
+    is found by bisection. The printed value is checked through the same
+    arithmetic as the call, since rounding it could lose a sample.
+    """
+
+    def count(length: int) -> int:
+        return _segment_count(n_samples, length, _hop_length(length, overlap_ratio))
+
+    low, high = 1, n_samples
+    while low < high:
+        middle = (low + high) // 2
+        if count(middle) <= MAX_TREND_SEGMENTS:
+            high = middle
+        else:
+            low = middle + 1
+    for length in range(low, n_samples + 1):
+        printed = float(f"{length / sampling_rate:g}")
+        fits = _segment_count(
+            n_samples, *_segment_geometry(sampling_rate, printed, overlap_ratio)
+        )
+        if 1 <= fits <= MAX_TREND_SEGMENTS:
+            return printed
+    return n_samples / sampling_rate
+
+
 def _extract_feature_series(
     signal_data: np.ndarray,
     feature_name: str,
@@ -241,13 +298,12 @@ def _extract_feature_series(
     overlap_ratio: float,
 ) -> tuple[list[float], list[float]]:
     """Segment a signal array and return (feature values, segment center times in s)."""
-    segment_length = int(segment_duration * sampling_rate)
-    hop_length = int(segment_length * (1 - overlap_ratio))
+    segment_length, hop_length = _segment_geometry(
+        sampling_rate, segment_duration, overlap_ratio
+    )
 
     if segment_length < 1:
         raise ValueError("segment_duration * sampling_rate must be >= 1")
-    if hop_length < 1:
-        hop_length = 1
 
     starts = list(range(0, len(signal_data) - segment_length + 1, hop_length))
     if not starts:
@@ -872,7 +928,9 @@ async def analyze_signal_trend(
         ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal (from load_signal).
         feature_name: Time-domain feature to analyze (default: "rms").
-        segment_duration: Duration of each segment in seconds.
+        segment_duration: Duration of each segment in seconds. A call can
+            use at most 20000 segments. One that needs more is refused, and
+            the message names a segment_duration that fits.
         overlap_ratio: Overlap between segments, from 0 to 0.9
             (default: 0.5).
         onset_threshold_sigma: Baseline standard deviations above the
@@ -887,8 +945,9 @@ async def analyze_signal_trend(
 
     Raises:
         ValueError: If overlap_ratio or onset_threshold_sigma is out of
-            bounds, the signal_id is not loaded, or the stored signal has
-            no sampling rate.
+            bounds, the signal_id is not loaded, the stored signal has no
+            sampling rate, or the settings need more than
+            MAX_TREND_SEGMENTS segments.
     """
     if not 0.0 <= overlap_ratio <= MAX_OVERLAP_RATIO:
         raise ValueError(
@@ -907,6 +966,20 @@ async def analyze_signal_trend(
     )
     signal_data, info = resolve_signal(signal_id)
     sr = info.sampling_rate
+    # Counted, not cut: a refused call allocates no segment and computes
+    # no feature.
+    count = _segment_count(
+        len(signal_data), *_segment_geometry(sr, segment_duration, overlap_ratio)
+    )
+    if count > MAX_TREND_SEGMENTS:
+        fits = _fitting_segment_duration(len(signal_data), sr, overlap_ratio)
+        # A smaller overlap_ratio is suggested only when there is overlap to
+        # reduce: at zero it cannot lower the count.
+        other = ", or a smaller overlap_ratio" if overlap_ratio > 0 else ""
+        raise ValueError(
+            f"These settings cut '{signal_id}' into {count} segments; the limit is "
+            f"{MAX_TREND_SEGMENTS}. Use segment_duration={fits:g} or longer{other}."
+        )
     logger.info(
         f"Screening within-recording trend of '{feature_name}' in " f"'{signal_id}' ..."
     )

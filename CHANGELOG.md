@@ -909,6 +909,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frequency and never state that a gear fault is confirmed or ruled out: the
   server has no gear fault test. They no longer call `check_bearing_faults` at
   the gear mesh frequency. No tool changes (plugin 1.5.6).
+- `analyze_signal_trend` refuses a call that needs more than 20000 segments,
+  and names a `segment_duration` that fits.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
