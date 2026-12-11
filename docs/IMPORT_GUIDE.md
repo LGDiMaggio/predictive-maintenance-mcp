@@ -204,6 +204,10 @@ them from its own declarations and the original file. Measurements are removed
 from the asset ledger only by its own rule: deletion is per asset, by removing
 the asset's ledger file while the server is stopped.
 
+The source index, `_sources.jsonl`, keeps a deleted import's id, configuration
+digest, and file digest and size, never the file's name or content. You can
+delete it while the server is stopped; later imports rebuild it.
+
 ## Network transports
 
 The signal import tools refuse file access over non-loopback network
@@ -231,8 +235,9 @@ started on `127.0.0.1` on the machine that holds the file.
   such a column is recorded as your statement, and nothing in the file can
   check it.
 - Validation reads earlier imports and the asset ledgers within fixed
-  bounds (250 import records, 250 ledgers, 8 MiB per file, 32 MiB and
-  30,000 ledger events in total). Beyond them a validation is `invalid`, not
-  ready, until the history can be read in full.
+  bounds (2,000 import records missing from the source index, 250 ledgers,
+  8 MiB per import record or ledger, 32 MiB in total including the source
+  index, and 30,000 ledger events in total). Beyond them a validation is
+  `invalid`, not ready, until the history can be read in full.
 - A server version that predates the import refuses to replay an imported
   measurement instead of reading the file another way.

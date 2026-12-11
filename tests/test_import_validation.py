@@ -8,6 +8,7 @@ itself records nothing yet.
 """
 
 import copy
+import json
 import os
 import re
 from pathlib import Path
@@ -2471,7 +2472,7 @@ class TestHistoryFailsClosed:
         assert result.outcome == "invalid"
         [issue] = self._history_issues(result)
         assert issue.code == "history_incomplete"
-        assert "holds 2 records, more than the 1" in issue.message
+        assert "holds 2 records missing from its source index" in issue.message
 
     def test_a_store_at_the_limit_is_compared_in_full(
         self, write, import_dir, monkeypatch
@@ -2690,6 +2691,252 @@ class TestHistoryFailsClosed:
         assert [i.field for i in mismatch] == ["time_base"]
         assert "was not read in this validation" in mismatch[0].message
         assert "history_incomplete" in codes(result, "invalid")
+
+
+def _other_file(write, count: int) -> Path:
+    return standard_file(write, f"other{count}.csv", count)
+
+
+def _index_sources() -> None:
+    ImportRecordStore(config.get_import_dir()).add_missing_sources()
+
+
+class TestSourceIndex:
+    """Validation skips the records the source index proves to be of other
+    files and reads every other one."""
+
+    @pytest.fixture
+    def opened(self, monkeypatch) -> list[str]:
+        """Names of the history files validation opens, in order."""
+        names: list[str] = []
+        original = history_module._read_bounded
+
+        def recording(path, limit):
+            names.append(Path(path).name)
+            return original(path, limit)
+
+        monkeypatch.setattr(history_module, "_read_bounded", recording)
+        return names
+
+    def _validate(self, path: Path):
+        return validate(path, configuration(interpretation(), standard_bases()))
+
+    def _history(self, result) -> list[tuple[str, str]]:
+        return [
+            (i.code, i.effect) for i in result.issues if i.code.startswith("history_")
+        ]
+
+    def test_more_than_250_records_without_an_index_are_read(self, write, import_dir):
+        # A store an earlier version filled and then refused to read.
+        assert history_module.HISTORY_RECORD_LIMIT == 2_000
+        path = standard_file(write)
+        store = ImportRecordStore(config.get_import_dir())
+        canonical = normalize_configuration(configuration(interpretation(), {}))
+        for size in range(251):
+            store.write_interpretation("a" * 64, size, canonical["interpretation"])
+        result = self._validate(path)
+        assert result.outcome == "ready", result.issues
+
+    def test_indexed_records_of_other_files_are_not_opened(
+        self, write, import_dir, monkeypatch, opened
+    ):
+        path = standard_file(write)
+        for count in (410, 420, 430):
+            _write_record(_other_file(write, count), interpretation())
+        _index_sources()
+        monkeypatch.setattr(history_module, "HISTORY_RECORD_LIMIT", 1)
+        opened.clear()
+        result = self._validate(path)
+        assert result.outcome == "ready", result.issues
+        assert opened == ["_sources.jsonl"]
+
+    def test_the_limit_counts_the_records_missing_from_the_index(
+        self, write, import_dir, monkeypatch, opened
+    ):
+        path = standard_file(write)
+        _write_record(_other_file(write, 410), interpretation())
+        _index_sources()
+        for count in (420, 430):
+            _write_record(_other_file(write, count), interpretation())
+        monkeypatch.setattr(history_module, "HISTORY_RECORD_LIMIT", 1)
+        opened.clear()
+        result = self._validate(path)
+        assert result.outcome == "invalid" and result.import_digest is None
+        assert opened == ["_sources.jsonl"]
+        [issue] = [i for i in result.issues if i.code == "history_incomplete"]
+        assert issue.message == (
+            "The import record directory holds 2 records missing from its source "
+            "index, more than the 1 one validation reads, so earlier imports of "
+            "these bytes were not compared. This is a safety bound of this version, "
+            "not damage to the history. A user confirmation cannot resolve this: "
+            "the history must be read in full before any configuration of these "
+            "bytes can be ready. Restoring a recorded import with "
+            "import_signal_file(import_id=...) adds up to 2000 missing entries."
+        )
+
+    def test_another_bound_does_not_offer_the_restore(
+        self, write, import_dir, monkeypatch
+    ):
+        path = standard_file(write)
+        size = _record_file(_write_record(path, interpretation())).stat().st_size
+        monkeypatch.setattr(history_module, "HISTORY_FILE_BYTES_LIMIT", size - 1)
+        [issue] = [
+            i for i in self._validate(path).issues if i.code == "history_incomplete"
+        ]
+        assert issue.message.endswith(
+            "before any configuration of these bytes can be ready."
+        )
+
+    def test_a_forged_entry_hides_no_record(self, write, import_dir):
+        path = standard_file(write)
+        earlier = interpretation(
+            time_base={"source": "stated", "sampling_rate_hz": "25000"}
+        )
+        _write_record(path, earlier)
+        _index_sources()
+        index = ImportRecordStore(config.get_import_dir()).source_index
+        entry = json.loads(index.read_bytes())
+        entry["source_sha256"] = "f" * 64
+        index.write_bytes(json.dumps(entry).encode() + b"\n")
+        result = self._validate(path)
+        assert "prior_import_differs" in codes(result, "notice")
+
+    def test_a_damaged_indexed_record_of_the_same_file_refuses_ready(
+        self, write, import_dir
+    ):
+        path = standard_file(write)
+        import_id = _write_record(path, interpretation())
+        _index_sources()
+        assert self._validate(path).outcome == "ready"
+        _record_file(import_id).write_bytes(b'{"damaged": true}\n')
+        result = self._validate(path)
+        assert result.outcome == "invalid"
+        assert self._history(result) == [("history_unreadable", "invalid")]
+
+    def test_a_damaged_record_blocks_only_without_proof_of_another_file(
+        self, write, import_dir
+    ):
+        path = standard_file(write)
+        import_id = _write_record(_other_file(write, 410), interpretation())
+        _index_sources()
+        _record_file(import_id).write_bytes(b'{"damaged": true}\n')
+        result = self._validate(path)
+        assert result.outcome == "ready", result.issues
+        ImportRecordStore(config.get_import_dir()).source_index.unlink()
+        assert self._history(self._validate(path)) == [
+            ("history_unreadable", "invalid")
+        ]
+
+    def test_skipped_records_count_toward_no_byte_bound(
+        self, write, import_dir, monkeypatch
+    ):
+        path = standard_file(write)
+        import_id = _write_record(_other_file(write, 410), interpretation())
+        _index_sources()
+        with _record_file(import_id).open("ab") as handle:
+            handle.write(b"x" * 5_000)
+        monkeypatch.setattr(history_module, "HISTORY_FILE_BYTES_LIMIT", 2_000)
+        assert self._validate(path).outcome == "ready"
+        monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", 2_000)
+        assert self._validate(path).outcome == "ready"
+
+    @pytest.mark.parametrize("unusable", ["over_the_bound", "directory"])
+    def test_an_index_that_cannot_be_read_proves_nothing(
+        self, write, import_dir, monkeypatch, unusable
+    ):
+        path = standard_file(write)
+        import_id = _write_record(_other_file(write, 410), interpretation())
+        _index_sources()
+        index = ImportRecordStore(config.get_import_dir()).source_index
+        if unusable == "directory":
+            index.unlink()
+            index.mkdir()
+        else:
+            with index.open("ab") as handle:
+                handle.write(b"\n" * 5_000)
+            monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", 5_000)
+        result = self._validate(path)
+        assert result.outcome == "ready", result.issues
+        _record_file(import_id).write_bytes(b'{"damaged": true}\n')
+        assert self._history(self._validate(path)) == [
+            ("history_unreadable", "invalid")
+        ]
+
+    def test_a_complete_index_over_the_total_bound_is_not_called_incomplete(
+        self, write, import_dir, monkeypatch
+    ):
+        # Restoring adds nothing to a complete index, so it is not offered.
+        path = standard_file(write)
+        for count in (410, 420):
+            _write_record(_other_file(write, count), interpretation())
+        _index_sources()
+        index = ImportRecordStore(config.get_import_dir()).source_index
+        monkeypatch.setattr(history_module, "HISTORY_RECORD_LIMIT", 1)
+        size = index.stat().st_size
+        monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", size - 1)
+        [issue] = [
+            i for i in self._validate(path).issues if i.code == "history_incomplete"
+        ]
+        assert issue.message.startswith(
+            f"The ledger and import record directories hold more than the {size - 1} "
+            f"bytes one validation reads, so earlier imports"
+        )
+        assert issue.message.endswith("of these bytes can be ready.")
+        monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", size)
+        assert self._validate(path).outcome == "ready"
+
+    def test_the_bound_per_file_does_not_apply_to_the_index(
+        self, write, import_dir, monkeypatch
+    ):
+        path = standard_file(write)
+        _write_record(_other_file(write, 410), interpretation())
+        _index_sources()
+        monkeypatch.setattr(history_module, "HISTORY_RECORD_LIMIT", 0)
+        monkeypatch.setattr(history_module, "HISTORY_FILE_BYTES_LIMIT", 10)
+        result = self._validate(path)
+        assert result.outcome == "ready", result.issues
+
+    def test_the_index_counts_toward_the_total(self, write, import_dir, monkeypatch):
+        path = standard_file(write)
+        _write_record(path, interpretation())
+        record = _record_file(_write_record(path, interpretation())).stat().st_size
+        _index_sources()
+        index = ImportRecordStore(config.get_import_dir()).source_index
+        total = record + index.stat().st_size
+        monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", total)
+        assert self._validate(path).outcome == "ready"
+        monkeypatch.setattr(history_module, "HISTORY_TOTAL_BYTES_LIMIT", total - 1)
+        assert self._history(self._validate(path)) == [
+            ("history_incomplete", "invalid")
+        ]
+
+    def test_validation_adds_no_entry(self, write, import_dir):
+        path = standard_file(write)
+        _write_record(_other_file(write, 410), interpretation())
+        roots = (config.get_import_dir(), config.get_ledger_dir(), path.parent)
+        before = tree(*roots)
+        assert self._validate(path).outcome == "ready"
+        assert tree(*roots) == before
+        _index_sources()
+        _write_record(_other_file(write, 420), interpretation())
+        before = tree(*roots)
+        assert self._validate(path).outcome == "ready"
+        assert tree(*roots) == before
+
+    def test_the_guide_states_the_bounds_the_code_holds(self):
+        """The per-file bound applies to records and ledgers; the index counts
+        only toward the total."""
+        guide = Path(__file__).resolve().parents[1] / "docs" / "IMPORT_GUIDE.md"
+        text = " ".join(guide.read_text(encoding="utf-8").split())
+        mib = 1024 * 1024
+        assert (
+            f"bounds ({history_module.HISTORY_RECORD_LIMIT:,} import records missing "
+            f"from the source index, {history_module.HISTORY_ASSET_LIMIT} ledgers, "
+            f"{history_module.HISTORY_FILE_BYTES_LIMIT // mib} MiB per import record "
+            f"or ledger, {history_module.HISTORY_TOTAL_BYTES_LIMIT // mib} MiB in "
+            f"total including the source index, and "
+            f"{history_module.HISTORY_EVENT_LIMIT:,} ledger events in total)."
+        ) in text
 
 
 class TestReusedInspectionRules:
@@ -4742,6 +4989,7 @@ def test_module_writes_nothing():
         "append_versioned",
         "write_interpretation",
         "append_event",
+        "add_missing_sources",
         "write_bytes",
         "write_text",
         ".mkdir(",

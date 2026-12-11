@@ -61,7 +61,9 @@ def safe_resolve(base_dir: Path, user_input: str) -> Path:
     """Resolve *user_input* under *base_dir* and verify containment.
 
     Prevents path-traversal attacks (e.g. ``../../etc/passwd``) and the
-    sibling-directory bypass (e.g. ``<base>_evil``).
+    sibling-directory bypass (e.g. ``<base>_evil``). A network share or
+    device-namespace name is refused before anything is resolved (see
+    :func:`_is_share_or_device_name`).
 
     Args:
         base_dir: The directory the resolved path must stay inside.
@@ -71,8 +73,11 @@ def safe_resolve(base_dir: Path, user_input: str) -> Path:
         The resolved, validated :class:`Path`.
 
     Raises:
-        ValueError: If the resolved path escapes *base_dir*.
+        ValueError: If the resolved path escapes *base_dir*, or the name is a
+            network share or device name off the base directory's own share.
     """
+    if _is_share_or_device_name(user_input, base_dir):
+        raise ValueError(_SHARE_OR_DEVICE_REFUSAL.format(user_input))
     candidate = _without_extended_prefix((Path(base_dir) / user_input).resolve())
     allowed = _without_extended_prefix(Path(base_dir).resolve())
     # Path.is_relative_to (Python 3.9+) avoids the sibling-directory bypass:
@@ -89,12 +94,41 @@ def resolve_under(resolved_base: Path, user_input: str) -> Path:
     once per location.
 
     Raises:
-        ValueError: If the resolved path escapes *resolved_base*.
+        ValueError: If the resolved path escapes *resolved_base*, or the name
+            is a network share or device name off the base's own share.
     """
+    if _is_share_or_device_name(user_input, resolved_base):
+        raise ValueError(_SHARE_OR_DEVICE_REFUSAL.format(user_input))
     candidate = _without_extended_prefix((resolved_base / user_input).resolve())
     if not candidate.is_relative_to(resolved_base):
         raise ValueError(f"Invalid path — escapes base directory: {user_input}")
     return candidate
+
+
+_SHARE_OR_DEVICE_REFUSAL = (
+    "Invalid path (a network share or device name is not resolved): {}"
+)
+
+
+def _is_share_or_device_name(name: str, base: Path | str) -> bool:
+    """Whether *name* is a network share or device-namespace name off *base*'s share.
+
+    Pure string work, the same on every operating system, so it can run
+    before anything is resolved: on Windows, ``Path.resolve`` opens a path to
+    read its final name, and resolving ``\\\\host\\share\\...`` contacts that
+    host before containment can refuse it. With ``/`` read as ``\\``, a name
+    starting with ``\\\\`` (a share, ``\\\\?\\`` or ``\\\\.\\``) or ``\\??\\``
+    counts, unless *base* is on a plain ``\\\\server\\share`` and the name lies
+    on that same share: the operator chose that share (a data directory on a
+    share). The namespace forms never count as that share.
+    """
+    text = str(name).replace("/", "\\")
+    if not text.startswith(("\\\\", "\\??\\")):
+        return False
+    share = ntpath.splitdrive(str(base).replace("/", "\\"))[0]
+    if not share.startswith("\\\\") or share.startswith(("\\\\?\\", "\\\\.\\")):
+        return True
+    return ntpath.splitdrive(text)[0].lower() != share.lower()
 
 
 _EXTENDED_PREFIX = "\\\\?\\"

@@ -415,29 +415,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
-- **The diagnosis uses an anomaly model only when you name one.**
-  `diagnose_vibration` and `generate_diagnostic_report` used to load a model
-  named `bearing_health_model` from the models folder whenever one existed, so
-  the same signal could get a different evidence strength and different
-  recommendations on different installations. They now take a new optional
-  `anomaly_model_name` and use a model only when it is named and passes the
-  rate, unit and manifest checks. A named model that cannot be used does not
-  stop the diagnosis: the anomaly section is marked as not computed, with a
-  reason and a remedy that is also listed in the recommendations, and it adds
-  no evidence. With no model named, `anomaly_detection` is null and the report
-  says that no model was named. In neither case does the missing verdict say
-  anything about the machine's condition. No model file is loaded unless one
-  is named. On installations that hold a `bearing_health_model`, a diagnosis
-  that names no model can show a lower evidence strength than before. The
-  wording of the anomaly section changes with it. Before 1.0 this is a
-  behavior change of published fields: the next release bumps MINOR, per the
-  project's pre-1.0 rule. To keep using a model in the diagnosis, pass its
-  name, for example `anomaly_model_name="bearing_health_model"`. One limit
-  remains: training does not yet check that its fault and validation signals
-  share a sampling rate with the healthy signals.
-- The tool descriptions and the engineer's guide now say that a shaft speed
-  off by a percent or two can make other lines look like bearing lines, and to
-  use the measured speed. Text only: no result changes.
+- The server reports its version when a client connects. An installation from
+  the main branch reports the development version 0.14.0.dev0.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -922,8 +901,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   may already contain the observed line and cannot corroborate itself. The
   bearing check's next step follows the same wording. So does the plugin's
   bearing-diagnosis skill. Plugin version 1.5.1.
+- **The gear workflow is an experimental spectrum inspection with no fault
+  verdict.** The `diagnose_gear` prompt, the plugin's gear-diagnosis skill and
+  the diagnostic-pipeline agent describe the pattern around the gear mesh
+  frequency and never state that a gear fault is confirmed or ruled out: the
+  server has no gear fault test. They no longer call `check_bearing_faults` at
+  the gear mesh frequency. No tool changes (plugin 1.5.6).
+- **The diagnosis uses an anomaly model only when you name one.**
+  `diagnose_vibration` and `generate_diagnostic_report` used to load a model
+  named `bearing_health_model` from the models folder whenever one existed, so
+  the same signal could get a different evidence strength and different
+  recommendations on different installations. They now take a new optional
+  `anomaly_model_name` and use a model only when it is named and passes the
+  rate, unit and manifest checks. A named model that cannot be used does not
+  stop the diagnosis: the anomaly section is marked as not computed, with a
+  reason and a remedy that is also listed in the recommendations, and it adds
+  no evidence. With no model named, `anomaly_detection` is null and the report
+  says that no model was named. In neither case does the missing verdict say
+  anything about the machine's condition. No model file is loaded unless one
+  is named. On installations that hold a `bearing_health_model`, a diagnosis
+  that names no model can show a lower evidence strength than before. The
+  wording of the anomaly section changes with it. Before 1.0 this is a
+  behavior change of published fields: the next release bumps MINOR, per the
+  project's pre-1.0 rule. To keep using a model in the diagnosis, pass its
+  name, for example `anomaly_model_name="bearing_health_model"`. One limit
+  remains: training does not yet check that its fault and validation signals
+  share a sampling rate with the healthy signals.
+- The tool descriptions and the engineer's guide now say that a shaft speed
+  off by a percent or two can make other lines look like bearing lines, and to
+  use the measured speed. Text only: no result changes.
 
 ### Fixed
+- **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
+  `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
+  refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
+  `\??\`. A name on the base directory's own share, relative names and local absolute paths under the base are
+  unchanged.
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
   default envelope band, from 500 Hz to just below the Nyquist frequency, is empty, and three tools refused with a
   message asking the caller to re-specify band edges it had not passed. `generate_diagnostic_report` now produces
@@ -1245,6 +1258,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime stage now replaces the base image's site-packages instead of copying
   over it, so a second `pip`, `setuptools`, `wheel` or `packaging` of another
   version no longer remains in the image.
+- **Imports no longer stop at 250 records.** A source index lets validation
+  skip records of other files. A damaged record proven to belong to another
+  file no longer blocks an import.
 
 ## [0.13.0] - 2026-08-14
 

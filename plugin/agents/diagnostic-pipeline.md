@@ -160,9 +160,12 @@ low kurtosis does not rule it out):
   when the status is `not_computed`; only `assessed` says anything about the
   bearing.
 
-**If gear fault suspected** (GMF harmonics visible):
+**If a gear check is asked for** (experimental; the server has no gear fault
+test):
 - Compute GMF = teeth x RPM / 60 (ask for the tooth count once, up front)
-- Call `check_bearing_faults(signal_id="<id>", rpm=<rpm>, frequencies=<{"GMF": GMF in Hz}>)`
+- Report the `analyze_fft` peaks at GMF, its harmonics and their sidebands at
+  the shaft frequency, as numbers. Never write that a gear fault is present,
+  confirmed, absent or ruled out
 
 **If unbalance, misalignment or looseness is asked about** (optional; a
 bearing or gear check never needs it):

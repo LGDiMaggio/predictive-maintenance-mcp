@@ -4,7 +4,7 @@
 
 Until a version newer than 0.13.0 is published, install from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
 
-An installation from the `main` branch reports the same version number, 0.13.0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
 ### Version 0.13.0 from PyPI
 

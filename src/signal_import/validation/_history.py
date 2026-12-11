@@ -41,23 +41,24 @@ from .. import statements as st
 from ..contracts import ChannelPrecheck
 from ..records import (
     RECORD_SUFFIX,
+    SOURCE_INDEX_LIMIT,
     ImportRecordDamaged,
     ImportRecordError,
     ImportRecordStore,
     _corrupt,
     _verified_line_one,
+    proven_sources,
 )
 from ._common import _Run
 
 _MIB = 1024 * 1024
 
 #: Most import records one validation reads to find the earlier records of
-#: the same bytes. A record's file digest is stored only inside the record,
-#: so finding them means reading every record (about 2 ms each, measured):
-#: a store holding more than this is not compared at all, and validation
-#: reports the history as incomplete instead of taking it as empty.
-#: Approved as a temporary safety limit of this version.
-HISTORY_RECORD_LIMIT = 250
+#: the same bytes: every record except those the source index proves to be of
+#: other files. A store holding more of them than this is not compared at all,
+#: and validation reports the history as incomplete instead of taking it as
+#: empty.
+HISTORY_RECORD_LIMIT = SOURCE_INDEX_LIMIT
 
 #: Most bytes of any one asset ledger or import record a validation reads:
 #: 8 MiB. Enforced on the bytes actually read (a file that grows after it
@@ -70,7 +71,7 @@ HISTORY_FILE_BYTES_LIMIT = 8 * _MIB
 
 #: Most bytes of asset ledgers and import records together one validation
 #: reads: 32 MiB (ledger files that are not listed as asset ledgers count
-#: too), enforced on the bytes actually read. Measured: about 32 MiB across
+#: too, and so does the source index), enforced on the bytes actually read. Measured: about 32 MiB across
 #: 250 ledgers reads in about 2.2 s warm (6.4 s on a first read after
 #: writing) and keeps about 155 MiB in memory. Approved 2026-11-06 as a
 #: temporary U8 safety limit.
@@ -230,9 +231,10 @@ def _over_file(entries: list[tuple[str, int, bool]]) -> Optional[str]:
 @dataclass
 class _Prior:
     """Earlier records of the same bytes, read once and only when the store
-    holds at most :data:`HISTORY_RECORD_LIMIT` records within the byte
-    bounds. An unreadable store or record raises; a damaged one is listed in
-    *refused*; neither ever reads as no records."""
+    holds at most :data:`HISTORY_RECORD_LIMIT` records not proven to be of
+    other files, within the byte bounds. An unreadable store or record
+    raises; a damaged one is listed in *refused*; neither ever reads as no
+    records."""
 
     store: ImportRecordStore
     sha256: Optional[str]
@@ -241,6 +243,8 @@ class _Prior:
     refused: tuple[str, ...] = ()
     #: Why the records were not read, when a bound kept them unread.
     incomplete: Optional[str] = None
+    #: What the caller can do about *incomplete*, when there is something.
+    remedy: str = ""
 
     def records(self) -> dict[str, dict[str, Any]]:
         if self.loaded is None:
@@ -254,11 +258,33 @@ class _Prior:
             f"file"
         )
 
+    def _proven(self) -> Optional[dict[str, str]]:
+        """The source index's proven entries (none when it is absent or cannot
+        be read), or None when reading it would pass the total byte bound.
+        Without proof, every record is read."""
+        limit = self.budget.remaining_bytes()
+        try:
+            data = _read_bounded(self.store.source_index, limit)
+        except (OSError, _NotRegular):
+            return {}
+        if data is None:
+            return None
+        self.budget.take_bytes(len(data))
+        return proven_sources(data)
+
     def _read(self) -> dict[str, dict[str, Any]]:
-        """Every record, each read once within the bounds; the ones of these
-        bytes kept by their interpretation. A record moved aside after the
-        directory was listed is left out, as the store's index does."""
+        """Every record not proven to be of other bytes, each read once within
+        the bounds; the ones of these bytes kept by their interpretation. A
+        record moved aside after the directory was listed is left out, as the
+        store's index does."""
         names = self.store._record_names()
+        index = self._proven() if names else {}
+        proven = index or {}
+        names = [
+            name
+            for name in names
+            if proven.get(name[: -len(RECORD_SUFFIX)], self.sha256) == self.sha256
+        ]
         try:
             entries = _file_entries(self.store.records_dir, names)
         except OSError as exc:
@@ -267,10 +293,18 @@ class _Prior:
                 f"the import record directory (PMM_IMPORT_DIR) is readable."
             ) from exc
         over = _over_file(entries)
-        if len(names) > HISTORY_RECORD_LIMIT:
+        if len(names) > HISTORY_RECORD_LIMIT and index is None:
+            self.incomplete = self.budget.over_total()
+        elif len(names) > HISTORY_RECORD_LIMIT:
             self.incomplete = (
-                f"The import record directory holds {len(names)} records, "
-                f"more than the {HISTORY_RECORD_LIMIT} one validation reads"
+                f"The import record directory holds {len(names)} records missing "
+                f"from its source index, more than the {HISTORY_RECORD_LIMIT} one "
+                f"validation reads"
+            )
+            self.remedy = (
+                f" Restoring a recorded import with "
+                f"import_signal_file(import_id=...) adds up to "
+                f"{SOURCE_INDEX_LIMIT} missing entries."
             )
         elif over is not None:
             self.incomplete = self._file_bound(over)
@@ -1067,7 +1101,7 @@ def _check_history(
             "history_incomplete",
             "invalid",
             f"{prior.incomplete}, so earlier imports of these bytes were not "
-            f"compared.{_BOUND_NOTE}{unread}",
+            f"compared.{_BOUND_NOTE}{unread}{prior.remedy}",
         )
     if views.incomplete is not None:
         run.issue(

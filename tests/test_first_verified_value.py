@@ -454,6 +454,50 @@ def test_both_refusals_are_recorded_with_their_remedies(runs):
     assert _observed(runs[0].record, "load_withheld")["signal_unit"] is None
 
 
+def _progress(output: str) -> list:
+    """The text each progress line shows for its call, in order."""
+    return re.findall(r"^\[\d+/\d+\] \w+: (.+) \([\d.]+ s\)$", output, re.MULTILINE)
+
+
+def test_the_progress_lines_show_both_expected_refusals_as_expected(runs):
+    for run in runs:
+        assert _progress(run.output) == [
+            *["ok"] * 5,
+            "refused, as expected",
+            "ok",
+            "refused, as expected",
+        ]
+
+
+UNKNOWN_SIGNAL = {"signal_id": "no_such_signal"}
+
+
+@pytest.mark.parametrize(
+    "last_call, shown",
+    [
+        (("severity", "assess_severity", UNKNOWN_SIGNAL, "result"), "tool_error"),
+        (("diagnosis_without_rpm", "list_signals", {}, "refusal"), "ok"),
+    ],
+    ids=["unexpected-error", "refusal-that-does-not-come"],
+)
+def test_the_progress_lines_show_any_other_outcome_as_recorded(
+    server_is_this_checkout, tmp_path, monkeypatch, capsys, last_call, shown
+):
+    """The first call is a planned refusal that fails for another reason: the
+    server does not know the signal."""
+    other_reason = (
+        "severity_without_unit",
+        "assess_severity",
+        UNKNOWN_SIGNAL,
+        "refusal",
+    )
+    monkeypatch.setattr(launcher, "PLAN", [other_reason, last_call])
+
+    assert launcher.run(tmp_path / "other") == 1
+
+    assert _progress(capsys.readouterr().out) == ["tool_error", shown]
+
+
 # ---------------------------------------------------------------------------
 # Qualified interpretation
 # ---------------------------------------------------------------------------
