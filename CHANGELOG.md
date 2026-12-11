@@ -909,6 +909,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frequency and never state that a gear fault is confirmed or ruled out: the
   server has no gear fault test. They no longer call `check_bearing_faults` at
   the gear mesh frequency. No tool changes (plugin 1.5.6).
+- **`generate_maintenance_recommendations` no longer returns a bearing
+  replacement.** For `outer_race`, `inner_race`, `ball` and `cage` it now says
+  that it gives no maintenance action and that bearing work needs the
+  inspection or other evidence that establishes the fault. The accepted values
+  and the zone and machine-level actions do not change. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0
+  rule.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,

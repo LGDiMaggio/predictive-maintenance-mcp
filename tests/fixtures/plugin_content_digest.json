@@ -47,6 +47,10 @@
     {
       "version": "1.5.7",
       "digest": "8f76b9c15995c55c4dfe3ed777406d676d0a060e767979391483aa2585bb97c4"
+    },
+    {
+      "version": "1.5.11",
+      "digest": "92df0010eec7f0350eb29878960073263db59d61206f2eef53d026cdb8975de3"
     }
   ]
 }

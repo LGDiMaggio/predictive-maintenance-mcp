@@ -15,14 +15,20 @@ from __future__ import annotations
 from ..diagnostics.bearing_analyzer import FAULT_TYPE_CANONICAL
 from ..diagnostics.bearing_claims import CLAIM_SENTENCES
 
+_NO_BEARING_ACTION = (
+    "no maintenance action from this tool. Plan bearing work only from the "
+    "inspection or other evidence that establishes the fault and its extent."
+)
+
 # Mapping from fault type keyword to specific maintenance advice. Bearing
 # keys are the canonical fault vocabulary (bearing_analyzer
-# FAULT_TYPE_CANONICAL values); the rest are machine-level faults.
+# FAULT_TYPE_CANONICAL values) and withhold an action, because nothing here
+# verifies the fault type; the rest are machine-level faults.
 _FAULT_RECOMMENDATIONS: dict[str, str] = {
-    "outer_race": "Replace bearing, check alignment",
-    "inner_race": "Replace bearing, inspect shaft condition",
-    "ball": "Replace bearing, check lubrication system",
-    "cage": "Replace bearing, investigate contamination",
+    "outer_race": f"Bearing outer race: {_NO_BEARING_ACTION}",
+    "inner_race": f"Bearing inner race: {_NO_BEARING_ACTION}",
+    "ball": f"Bearing rolling element: {_NO_BEARING_ACTION}",
+    "cage": f"Bearing cage: {_NO_BEARING_ACTION}",
     "misalignment": "Realign coupling, check foundation bolts",
     "unbalance": "Balance rotor, check for deposit buildup",
     "looseness": "Tighten foundation bolts, inspect mounting",

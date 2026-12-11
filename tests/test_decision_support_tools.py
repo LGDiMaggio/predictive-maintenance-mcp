@@ -10,6 +10,7 @@ import pytest
 from unittest.mock import AsyncMock
 
 from mcp.server.mcpserver import MCPServer
+from test_recommendations import BEARING_ENTRIES
 
 from predictive_maintenance_mcp.mcp_tools.decision_support_tools import register
 
@@ -184,6 +185,39 @@ class TestCallerSuppliedFaultTypesStayCompatible:
             ctx=mock_ctx, severity_zone="C", fault_types=[fault_type]
         )
         assert action in result
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("zone", ["A", "B", "C", "D"])
+    @pytest.mark.parametrize("fault_type", sorted(BEARING_ENTRIES))
+    async def test_bearing_fault_types_get_no_maintenance_action(
+        self, tools, mock_ctx, fault_type, zone
+    ):
+        tool = tools["generate_maintenance_recommendations"]
+        zone_only = await tool(ctx=mock_ctx, severity_zone=zone)
+        result = await tool(ctx=mock_ctx, severity_zone=zone, fault_types=[fault_type])
+        urgency = zone_only[zone_only.index("[") : zone_only.index("]") + 1]
+        assert result == (
+            f"{zone_only}\n\n2. {urgency} {BEARING_ENTRIES[fault_type]}\n"
+            f"   Fault type supplied by the caller ({fault_type}); this tool does "
+            f"not verify it."
+        )
+
+    def test_the_description_names_which_fault_types_get_an_action(self, mcp):
+        tool = next(
+            t
+            for t in mcp._tool_manager._tools.values()
+            if t.name == "generate_maintenance_recommendations"
+        )
+        text = " ".join(tool.description.split())
+        assert (
+            "Combines ISO zone-based urgency with maintenance actions for "
+            "misalignment, unbalance and looseness." in text
+        )
+        assert (
+            "these exclusions are instructions to the caller, not a check. Bearing "
+            "fault types return no maintenance action, because the tool cannot "
+            "verify where a fault type came from." in text
+        )
 
     def test_the_description_does_not_claim_to_check_provenance(self, mcp):
         tool = next(
