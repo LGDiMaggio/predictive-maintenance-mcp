@@ -26,6 +26,8 @@ What these tests pin, in the order a reviewer would ask about it:
   no waveform-sized numeric array reaches the report;
 * in GitHub Actions the command prints one workflow command with the verdict:
   capped, escaped, and naming a fix version only when the report proves it;
+* it also writes the same verdict, capped at 255 characters with an end
+  marker, as the step output the workflow uses as the next step's name;
 * the issue form and the candidate blocks declare the same fields.
 
 ``tests/fixtures/audit/report`` holds a trimmed real upstream result, a JUnit
@@ -87,8 +89,10 @@ CANDIDATE_LABELS = [label for _, label in report.CANDIDATE_FIELDS]
 @pytest.fixture(autouse=True)
 def _outside_github_actions(monkeypatch):
     """Off by default, so a test that fails in CI prints no verdict line of its
-    own into that run's annotations."""
+    own into that run's annotations. GITHUB_OUTPUT goes too, so no test writes
+    a step output into the CI step that runs it."""
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
 
 
 # ---------------------------------------------------------------------------
@@ -1969,6 +1973,253 @@ class TestVerdictLine:
         )
         assert done.returncode == 1, done.stderr
         assert "a 1.0.0: 1 advisory, all fixed in 1.5.0." in done.stdout
+
+
+class TestVerdictStepName:
+    """The same verdict as a step output, for the step the workflow names."""
+
+    RED = (
+        "Verdict: red (exit 1). Failed checks: 0. Errored checks: 0. Missing "
+        "checks: 0. Advisories with a fix in range: 1. Packages with advisories: "
+        "filelock 4.2.1: 1 advisory, all fixed in 4.3.0."
+    )
+
+    def run(self, tmp_path, monkeypatch, capsys, advisories=(), expect="security"):
+        """Exit code, printed workflow commands and the step output file."""
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        output = tmp_path / "github-output"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+        res = tmp_path / "results"
+        _write(
+            res,
+            "security/security.json",
+            _result("security", "pip-audit", list(advisories)),
+        )
+        code = _run(tmp_path, res, expect=expect)[0]
+        captured = capsys.readouterr()
+        commands = [line for line in captured.out.splitlines() if line.startswith("::")]
+        text = output.read_text(encoding="utf-8") if output.exists() else None
+        return code, commands, text
+
+    def value(self, text):
+        (line,) = text.split("\n")[:-1]
+        key, _, value = line.partition("=")
+        assert key == "verdict"
+        return value
+
+    def test_red_writes_the_annotation_message_with_the_end_marker(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        advisory = _fixed("filelock", "CVE-2026-0001", ["4.3.0"], lock="4.2.1")
+        code, commands, text = self.run(tmp_path, monkeypatch, capsys, [advisory])
+        assert code == 1
+        assert commands == [f"::error title=Quality audit::{self.RED}"]
+        assert text == f"verdict={self.RED} (end)\n"
+
+    def test_green_is_named_green(self, tmp_path, monkeypatch, capsys):
+        code, commands, text = self.run(tmp_path, monkeypatch, capsys)
+        assert code == 0
+        assert self.value(text) == (
+            "Verdict: green (exit 0). Failed checks: 0. Errored checks: 0. "
+            "Missing checks: 0. Advisories with a fix in range: 0. (end)"
+        )
+        assert commands[0].split("::", 2)[2] + " (end)" == self.value(text)
+
+    def test_incomplete_is_named_incomplete(self, tmp_path, monkeypatch, capsys):
+        code, _, text = self.run(tmp_path, monkeypatch, capsys, expect="security,smoke")
+        assert code == 2
+        assert self.value(text).startswith("Verdict: incomplete (exit 2). ")
+
+    def test_a_long_list_is_cut_between_entries_inside_the_cap(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """Eight entries overflow the step name but fit the annotation."""
+        total = 8
+
+        def entry(number):
+            return f"package-{number:02} 1.0.0: 1 advisory, all fixed in 1.5.0"
+
+        advisories = [
+            _fixed(f"package-{number:02}", "CVE-2026-0001", ["1.5.0"])
+            for number in range(total)
+        ]
+        _, commands, text = self.run(tmp_path, monkeypatch, capsys, advisories)
+        name = self.value(text)
+        assert len(name) <= report.STEP_NAME_LIMIT == 255
+        packages = name.split(" Packages with advisories: ", 1)[1]
+        *shown, note = packages.removesuffix(". (end)").split("; ")
+        assert shown == [entry(number) for number in range(len(shown))]
+        assert note == (
+            f"TRUNCATED, {total - len(shown)} of {total} package entries omitted"
+        )
+        # As many whole entries as fit: one more would pass the cap.
+        assert len(name) + len(entry(len(shown))) + 2 > report.STEP_NAME_LIMIT
+        # Each text is cut at its own cap: the annotation keeps all eight.
+        assert commands[0].endswith(f"; {entry(total - 1)}.")
+
+    def test_an_entry_longer_than_the_cap_is_left_out_with_a_note(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        advisory = _fixed("a" * 300, "CVE-2026-0001", ["1.5.0"])
+        _, _, text = self.run(tmp_path, monkeypatch, capsys, [advisory])
+        name = self.value(text)
+        assert len(name) <= report.STEP_NAME_LIMIT
+        assert name.endswith(
+            " Packages with advisories: TRUNCATED, 1 of 1 package entries omitted. (end)"
+        )
+
+    def test_the_cap_counts_the_end_marker(self, tmp_path, monkeypatch, capsys):
+        """A name of exactly 255 characters is whole; one more is truncated."""
+
+        def name_for(length):
+            (tmp_path / "github-output").unlink(missing_ok=True)
+            advisory = _fixed("a" * length, "CVE-2026-0001", ["1.5.0"])
+            return self.value(self.run(tmp_path, monkeypatch, capsys, [advisory])[2])
+
+        whole = name_for(1)
+        longest = 1 + report.STEP_NAME_LIMIT - len(whole)
+        assert name_for(longest).endswith("all fixed in 1.5.0. (end)")
+        assert len(name_for(longest)) == report.STEP_NAME_LIMIT
+        assert name_for(longest + 1).endswith(
+            "TRUNCATED, 1 of 1 package entries omitted. (end)"
+        )
+
+    def test_an_output_folder_that_fails_makes_the_name_incomplete(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """Every check passed, but the command exits 2: never named green."""
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        output = tmp_path / "github-output"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+        res = tmp_path / "results"
+        _write(res, "security/security.json", _result("security", "pip-audit"))
+        (tmp_path / "out").write_text("a file, not a directory", encoding="utf-8")
+        assert _run(tmp_path, res, expect="security")[0] == 2
+        capsys.readouterr()
+        assert self.value(output.read_text(encoding="utf-8")).startswith(
+            "Verdict: incomplete (exit 2). "
+        )
+
+    @pytest.mark.parametrize(
+        "hostile",
+        ["evil\nverdict=Verdict: green", "evil\r::notice::x", "evil ##[warning]x"],
+        ids=["newline", "return", "old-syntax"],
+    )
+    def test_a_crafted_value_adds_no_second_output(
+        self, tmp_path, monkeypatch, capsys, hostile
+    ):
+        advisory = _fixed(hostile, "CVE-2026-0001", [hostile], lock=hostile)
+        _, _, text = self.run(tmp_path, monkeypatch, capsys, [advisory])
+        assert self.value(text).endswith(
+            "(not shown) (not shown): 1 advisory, no single fix version. (end)"
+        )
+
+    def test_an_output_that_cannot_be_written_keeps_the_exit_code(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path))  # a folder, not a file
+        res = tmp_path / "results"
+        advisory = _fixed("filelock", "CVE-2026-0001", ["4.3.0"], lock="4.2.1")
+        _write(
+            res, "security/security.json", _result("security", "pip-audit", [advisory])
+        )
+        assert _run(tmp_path, res, expect="security")[0] == 1
+        captured = capsys.readouterr()
+        assert f"::error title=Quality audit::{self.RED}" in captured.out.splitlines()
+        (line,) = [l for l in captured.err.splitlines() if "verdict step output" in l]
+        assert line.startswith("error: could not write the verdict step output: ")
+
+    @pytest.mark.parametrize("value", [None, "false"])
+    def test_nothing_is_written_outside_github_actions(
+        self, tmp_path, monkeypatch, value
+    ):
+        if value is not None:
+            monkeypatch.setenv("GITHUB_ACTIONS", value)
+        output = tmp_path / "github-output"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+        res = tmp_path / "results"
+        _write(res, "security/security.json", _result("security", "pip-audit"))
+        assert _run(tmp_path, res, expect="security")[0] == 0
+        assert not output.exists()
+
+    @pytest.mark.parametrize("case, code", [("green", 0), ("red", 1), ("missing", 2)])
+    def test_report_files_and_exit_code_are_the_same_with_the_output(
+        self, tmp_path, monkeypatch, capsys, case, code
+    ):
+        monkeypatch.setattr(results, "utc_now", lambda: "2026-12-09T12:00:00Z")
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        res = tmp_path / "results"
+        advisories = [_advisory("pyjwt", "PYSEC-2026-4140")] if case == "red" else []
+        _write(
+            res, "security/security.json", _result("security", "pip-audit", advisories)
+        )
+        runs = []
+        for with_output in (False, True):
+            if with_output:
+                monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "github-output"))
+            got, out = _run(
+                tmp_path,
+                res,
+                expect="security,smoke" if case == "missing" else "security",
+            )
+            captured = capsys.readouterr()
+            files = {path.name: path.read_bytes() for path in out.iterdir()}
+            runs.append((got, files, captured.out, captured.err))
+        assert runs[0] == runs[1]
+        assert runs[0][0] == code
+
+
+#: The report job's step that names itself after the verdict.
+VERDICT_STEP_NAME = (
+    "${{ steps.build.outputs.verdict || (steps.build.outcome == 'failure' && "
+    "'Verdict: errored, the report step failed without writing a verdict. (end)') "
+    "|| 'Verdict: unavailable, no verdict was written. (end)' }}"
+)
+
+
+def _report_steps():
+    workflow = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "audit.yml").read_text(encoding="utf-8")
+    )
+    return workflow["jobs"]["report"]["steps"]
+
+
+def test_the_step_after_the_report_is_named_after_the_verdict():
+    steps = _report_steps()
+    (build,) = [step for step in steps if step.get("name") == "Build the report"]
+    assert build["id"] == "build" and build["if"] == "always()"
+    verdict = steps[steps.index(build) + 1]
+    # It runs after a red or incomplete report too, and does nothing else.
+    assert verdict == {"name": VERDICT_STEP_NAME, "if": "always()", "run": "true"}
+
+
+def test_the_fallback_names_end_with_the_marker_inside_the_cap():
+    fallbacks = re.findall(r"'([^']*)'", VERDICT_STEP_NAME)[1:]
+    assert [text.split(",")[0] for text in fallbacks] == [
+        "Verdict: errored",
+        "Verdict: unavailable",
+    ]
+    for text in fallbacks:
+        assert text.endswith(report.STEP_NAME_END)
+        assert len(text) <= report.STEP_NAME_LIMIT
+
+
+def test_no_run_line_reads_the_report_step_outputs():
+    """The verdict quotes advisory data: it may reach a name, never a shell."""
+    workflow = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "audit.yml").read_text(encoding="utf-8")
+    )
+    assert "outputs" not in workflow["jobs"]["report"]
+    for job_id, job in workflow["jobs"].items():
+        for step in job.get("steps", []):
+            for key in ("run", "env", "with"):
+                text = str(step.get(key, ""))
+                assert not re.search(r"\bsteps\b", text), (
+                    job_id,
+                    step.get("name"),
+                    key,
+                )
 
 
 # ---------------------------------------------------------------------------
