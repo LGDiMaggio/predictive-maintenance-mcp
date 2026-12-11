@@ -44,9 +44,11 @@ short allow-list, which would hide exactly the variables a real host passes.
 The checkout's ``data/`` and ``reports/`` are listed before and after, and
 any difference fails the run.
 
-Observations that never fail the run (``--installed`` mode): whether the
-installed package finds bearing 6205 in its catalog, and which folders the
-server creates when launched once in an empty directory WITHOUT
+With ``--installed``, the installed package must also find every bearing of
+``CATALOG_BEARINGS`` in its catalog, each with its source.
+
+An observation that never fails the run (``--installed`` mode): which folders
+the server creates when launched once in an empty directory WITHOUT
 ``PDM_PROJECT_DIR`` (the ``uvx`` and registry install path; the one
 deliberate exception to the sandbox rule, still confined to a temporary
 directory). The import location of ``predictive_maintenance_mcp`` is always
@@ -145,7 +147,8 @@ CHAIN_TOOLS = (
 UNKNOWN_SIGNAL_ID = "pmm-audit-no-such-signal"
 REFUSAL_REMEDY = "load_signal"
 
-CATALOG_BEARING = "6205"
+#: The bearings of the packaged catalog.
+CATALOG_BEARINGS = ("6203", "6205", "UER204")
 
 #: Run by the interpreter under test, from an empty directory: where does the
 #: package import from, and which version do source and metadata declare?
@@ -867,32 +870,38 @@ async def _check_refusal(era: str, client: Client, clock: _Deadline, run: _Run) 
         )
 
 
-async def _observe_catalog(client: Client, clock: _Deadline, run: _Run) -> None:
-    result = await _call(
-        client, clock, "search_bearing_catalog", {"bearing_id": CATALOG_BEARING}
-    )
-    content = result.structured_content
-    if isinstance(content, dict) and isinstance(content.get("result"), dict):
-        content = content["result"]
-    if result.is_error or not isinstance(content, dict):
-        state = "error"
-    elif content.get("status") == "not_found":
-        state = "not_found"
-    else:
-        state = "found" if content.get("designation") else "error"
-    run.facts["bearing_catalog_6205"] = state
-    if state != "found":
-        run.add(
-            _finding(
-                "bearing-catalog-not-shipped",
-                "install",
-                "medium",
-                f"search_bearing_catalog {CATALOG_BEARING}",
-                f"The installed package does not find bearing {CATALOG_BEARING} "
-                f"in its catalog ({state})",
-                excerpt=_text(result) or None,
-            )
+async def _check_catalog(client: Client, clock: _Deadline, run: _Run) -> None:
+    states = run.facts["bearing_catalog"] = {}
+    for bearing in CATALOG_BEARINGS:
+        result = await _call(
+            client, clock, "search_bearing_catalog", {"bearing_id": bearing}
         )
+        content = result.structured_content
+        if isinstance(content, dict) and isinstance(content.get("result"), dict):
+            content = content["result"]
+        if result.is_error or not isinstance(content, dict):
+            state = "error"
+        elif content.get("status") == "not_found":
+            state = "not_found"
+        elif content.get("designation") != bearing:
+            state = "error"
+        else:
+            state = "found" if str(content.get("source") or "").strip() else "no source"
+        states[bearing] = state
+        if state != "found":
+            run.add(
+                _finding(
+                    "bearing-catalog-not-shipped",
+                    "install",
+                    "high",
+                    f"search_bearing_catalog {bearing}",
+                    f"The installed package does not serve bearing {bearing} "
+                    f"from its catalog ({state})",
+                    excerpt=_text(result) or None,
+                ),
+                gate="fail",
+                era="legacy",
+            )
 
 
 async def _run_era(
@@ -914,7 +923,7 @@ async def _run_era(
             await _run_chain(client, clock, root, run)
         await _check_refusal(era, client, clock, run)
         if era == "legacy" and config.installed:
-            await _observe_catalog(client, clock, run)
+            await _check_catalog(client, clock, run)
 
     outcome = await _launch(params, era, config, body)
     run.fact(
@@ -1184,8 +1193,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--installed",
         action="store_true",
-        help="installed-package mode: adds the catalog and default-launch "
-        "observations",
+        help="installed-package mode: adds the catalog check and the "
+        "default-launch observation",
     )
     parser.add_argument(
         "--expect-installed-under",

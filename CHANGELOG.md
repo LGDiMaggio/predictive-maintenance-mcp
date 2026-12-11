@@ -911,6 +911,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the gear mesh frequency. No tool changes (plugin 1.5.6).
 
 ### Fixed
+- The installed package includes the bearing catalog, so
+  `search_bearing_catalog` finds its three bearings (6203, 6205 and UER204)
+  without a clone of the repository.
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
   `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
   refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
