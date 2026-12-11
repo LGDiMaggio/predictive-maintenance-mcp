@@ -4,9 +4,11 @@ Version/count drift is a documented recurring failure here (CITATION.cff
 forgotten in past bumps; four different stale tool counts across doc
 surfaces at once — audit 4.2/4.7). This guard pins:
 
-- ONE package version across ``pyproject.toml``, ``src/__init__.py``,
-  ``server.json`` (both version fields), ``CITATION.cff``, and the README
-  citation block;
+- ONE build version across ``pyproject.toml`` and ``src/__init__.py``, and
+  ONE released version across ``server.json`` (both version fields: what an
+  MCP client installs from PyPI), ``CITATION.cff``, the README citation block
+  and ``docs/index.html``. Between releases the build version carries a
+  ``.devN`` suffix; without one, the two must be equal;
 - the plugin manifest version (``plugin/.claude-plugin/plugin.json``)
   == the plugin entry in ``.claude-plugin/marketplace.json``;
 - every "N tools / N prompts / N endpoints / N resources" claim in
@@ -86,8 +88,8 @@ _BIBTEX_VERSION_RE = re.compile(r"\bversion\s*=\s*\{([^}]+)\}")
 # ---------------------------------------------------------------------------
 
 
-def collect_package_versions() -> dict[str, str]:
-    """Every place the PACKAGE version is declared."""
+def collect_build_versions() -> dict[str, str]:
+    """Every place that says which version this source tree builds."""
     versions = {}
     versions["pyproject.toml"] = tomllib.loads(_read("pyproject.toml"))["project"][
         "version"
@@ -95,7 +97,12 @@ def collect_package_versions() -> dict[str, str]:
     m = re.search(r'^__version__ = "([^"]+)"', _read("src/__init__.py"), re.M)
     assert m, "src/__init__.py: __version__ not found"
     versions["src/__init__.py"] = m.group(1)
+    return versions
 
+
+def collect_released_versions() -> dict[str, str]:
+    """Every public place that names the last released version."""
+    versions = {}
     server_json = json.loads(_read("server.json"))
     versions["server.json (top-level)"] = server_json["version"]
     versions["server.json (packages[0])"] = server_json["packages"][0]["version"]
@@ -132,11 +139,43 @@ def collect_package_versions() -> dict[str, str]:
     return versions
 
 
+def version_violations(build: dict[str, str], released: dict[str, str]) -> list[str]:
+    """What is wrong between the build version and the released one."""
+    problems = [
+        f"{label} version strings diverged: {versions}"
+        for label, versions in (("build", build), ("released", released))
+        if len(set(versions.values())) != 1
+    ]
+    if problems:
+        return problems
+    (built,), (public,) = set(build.values()), set(released.values())
+    if built != public and not re.fullmatch(r"\d+\.\d+\.\d+\.dev\d+", built):
+        return [f"build version {built} is no development version, but {public} is out"]
+    return []
+
+
 class TestPackageVersionAlignment:
-    def test_single_package_version_everywhere(self):
-        versions = collect_package_versions()
-        distinct = sorted(set(versions.values()))
-        assert len(distinct) == 1, f"Version strings diverged: {versions}"
+    def test_the_repository_declares_one_build_and_one_released_version(self):
+        build, released = collect_build_versions(), collect_released_versions()
+        assert version_violations(build, released) == []
+
+    @pytest.mark.parametrize("built", ["1.2.3", "1.3.0.dev0"])
+    def test_a_release_and_a_development_version_pass(self, built):
+        assert version_violations({"a": built, "b": built}, {"c": "1.2.3"}) == []
+
+    @pytest.mark.parametrize(
+        "build, released, expected",
+        [
+            (("1.3.0.dev0", "1.2.3"), ("1.2.3", "1.2.3"), "build version strings"),
+            (("1.2.3", "1.2.3"), ("1.2.3", "1.2.2"), "released version strings"),
+            (("1.3.0", "1.3.0"), ("1.2.3", "1.2.3"), "is no development version"),
+        ],
+    )
+    def test_each_disagreement_is_reported(self, build, released, expected):
+        (problem,) = version_violations(
+            dict(zip("ab", build)), dict(zip("cd", released))
+        )
+        assert expected in problem
 
     def test_plugin_manifest_versions_match(self):
         plugin_version = json.loads(_read("plugin/.claude-plugin/plugin.json"))[
@@ -649,7 +688,7 @@ def scan_landing_page_claims(text: str, expected: dict[str, int | str]) -> list[
     fixtures (same shape as the CWRU drift guard).
 
     *expected* carries the plugin component counts, the CI coverage minimum
-    under ``"coverage"``, and the package version under ``"version"``. The
+    under ``"coverage"``, and the released version under ``"version"``. The
     page describes the published package, so any tool, endpoint, prompt or
     resource count (SURFACE_KINDS) is itself a finding.
     """
@@ -726,7 +765,7 @@ def landing_expected(surface_counts, component_counts) -> dict[str, int | str]:
         **surface_counts,
         **component_counts,
         "coverage": int(pyproject["tool"]["coverage"]["report"]["fail_under"]),
-        "version": pyproject["project"]["version"],
+        "version": json.loads(_read("server.json"))["version"],
     }
 
 

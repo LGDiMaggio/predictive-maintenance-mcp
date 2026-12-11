@@ -15,6 +15,7 @@ from typing import Optional
 
 from mcp.server.mcpserver import MCPServer
 
+from . import __version__
 from .config import (
     CACHE_DIR,
     DATA_DIR,
@@ -193,6 +194,7 @@ configure_logging()
 # ---------------------------------------------------------------------------
 mcp = MCPServer(
     "Predictive Maintenance",
+    version=__version__,
     instructions="""
     MCP server for predictive maintenance and industrial machinery diagnostics.
 
@@ -404,7 +406,7 @@ mcp = MCPServer(
 
     Workflow Prompts (use these for guided analysis):
     - diagnose_bearing() - Complete bearing diagnostic workflow with evidence-based decision tree
-    - diagnose_gear() - Gear fault detection workflow
+    - diagnose_gear() - Gear spectrum inspection (experimental)
     - quick_diagnostic_report() - Fast screening analysis (non-definitive)
     - guided_signal_import(filepath) - Step-by-step import of a text export
     """,

@@ -1344,6 +1344,20 @@ def import_id(
     Raises:
         ValueError: For a malformed digest or size, or from the normalizer.
     """
+    return import_id_from_digests(
+        source_sha256, size_bytes, config_digest(interpretation)
+    )
+
+
+def import_id_from_digests(
+    source_sha256: str, size_bytes: int, interpretation_digest: str
+) -> str:
+    """:func:`import_id` from the interpretation's :func:`config_digest`
+    instead of the interpretation.
+
+    Raises:
+        ValueError: For a malformed source digest or size.
+    """
     if not _is_hex64(source_sha256):
         raise ValueError(
             "source_sha256 must be the 64-character lowercase hex SHA-256 of the "
@@ -1355,14 +1369,8 @@ def import_id(
         or size_bytes < 0
     ):
         raise ValueError("size_bytes must be a non-negative integer.")
-    payload = b"\x00".join(
-        (
-            source_sha256.encode("ascii"),
-            str(size_bytes).encode("ascii"),
-            config_digest(interpretation).encode("ascii"),
-        )
-    )
-    return hashlib.sha256(_IMPORT_ID_DOMAIN + payload).hexdigest()
+    payload = f"{source_sha256}\x00{size_bytes}\x00{interpretation_digest}"
+    return hashlib.sha256(_IMPORT_ID_DOMAIN + payload.encode("ascii")).hexdigest()
 
 
 def channel_interpretation(

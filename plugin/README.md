@@ -6,7 +6,7 @@ Industrial-grade predictive maintenance skills, agents, and workflows for Claude
 
 The `predictive-maintenance-mcp` MCP server must be installed and connected. Until a version newer than 0.13.0 is published, install the server from the `main` branch, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes.
 
-An installation from the `main` branch reports the same version number, 0.13.0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
 > **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
 
@@ -77,7 +77,7 @@ Skills activate automatically when Claude detects relevant context.
 | Skill | Trigger Examples | Description |
 |---|---|---|
 | **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Full bearing fault diagnostic workflow |
-| **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear fault detection via spectral analysis |
+| **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear spectrum inspection (experimental) |
 | **quick-screening** | "quick check", "is this machine healthy" | Fast health screening (<30s) |
 | **report-generation** | "generate report", "create PDF", "compare these signals" | Server-written diagnostic report (HTML, PDF), report files and multi-signal comparison |
 | **anomaly-detection** | "train model", "detect anomalies" | ML-based anomaly detection (SVM, LOF) |
@@ -85,6 +85,8 @@ Skills activate automatically when Claude detects relevant context.
 | **documentation-search** | "search manual", "look up bearing" | RAG search across manuals and catalogs |
 | **prognostics** | "trend analysis", "remaining useful life" | Within-recording screening + multi-measurement RUL |
 | **shaft-order-evidence** | "is this unbalance", "misalignment or looseness" | Experimental shaft-order evidence; attributes no fault (unreleased tool) |
+
+**gear-diagnosis**: Experimental. This workflow helps inspect a spectrum around the gear mesh frequency. The server has no gear fault test, so it cannot confirm or rule out a gear fault.
 
 ### Agents (2)
 

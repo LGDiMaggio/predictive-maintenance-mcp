@@ -35,6 +35,11 @@ jobs:
       - name: Build package
         run: python -m build
 
+      # Blocking. The tag, the version in the package files and server.json, and
+      # the two built file names must agree, or nothing is uploaded anywhere.
+      - name: Check the version of the tag, the release files and the built files
+        run: python tools/release_checks.py tag "$GITHUB_REF_NAME" dist
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -86,9 +91,39 @@ jobs:
       - name: Install the wheel into a fresh venv and run the stdio smoke harness
         run: python -m tools.audit package-smoke --dist dist --artifact wheel --variant release-py3.11
 
+  # Asks the MCP Registry to check server.json without publishing it, before the
+  # PyPI upload that cannot be undone. No login and no write permission; the
+  # tool is pinned by version and checksum.
+  registry-check:
+    name: Validate server.json for the MCP Registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Download mcp-publisher and check its checksum
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.23
+          MCP_PUBLISHER_SHA256: d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/mcp-publisher.tar.gz" "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$MCP_PUBLISHER_SHA256  $RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+
+      - name: Validate server.json
+        run: '"$RUNNER_TEMP/mcp-publisher" validate server.json'
+
   publish-testpypi:
     name: Publish to TestPyPI
-    needs: [build, smoke]
+    needs: [build, smoke, registry-check]
     runs-on: ubuntu-latest
     environment:
       name: testpypi

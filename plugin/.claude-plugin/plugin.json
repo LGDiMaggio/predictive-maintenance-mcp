@@ -1,7 +1,7 @@
 {
   "name": "predictive-maintenance",
-  "version": "1.5.5",
-  "description": "Industrial-grade predictive maintenance skills, agents, and workflows for the predictive-maintenance-mcp server. Provides domain expertise for vibration analysis, bearing/gear fault diagnosis, anomaly detection, ISO 20816-3 compliance, and diagnostic report generation.",
+  "version": "1.5.7",
+  "description": "Industrial-grade predictive maintenance skills, agents, and workflows for the predictive-maintenance-mcp server. Provides domain expertise for vibration analysis, bearing fault diagnosis, gear spectrum inspection (experimental), anomaly detection, ISO 20816-3 compliance, and diagnostic report generation.",
   "author": {
     "name": "Luigi Di Maggio",
     "email": "luigi.dimaggio@polito.it",

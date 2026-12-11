@@ -415,6 +415,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- The server reports its version when a client connects. An installation from
+  the main branch reports the development version 0.14.0.dev0.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -901,11 +903,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   may already contain the observed line and cannot corroborate itself. The
   bearing check's next step follows the same wording. So does the plugin's
   bearing-diagnosis skill. Plugin version 1.5.1.
+- **The gear workflow is an experimental spectrum inspection with no fault
+  verdict.** The `diagnose_gear` prompt, the plugin's gear-diagnosis skill and
+  the diagnostic-pipeline agent describe the pattern around the gear mesh
+  frequency and never state that a gear fault is confirmed or ruled out: the
+  server has no gear fault test. They no longer call `check_bearing_faults` at
+  the gear mesh frequency. No tool changes (plugin 1.5.6).
 
 ### Fixed
 - The installed package includes the bearing catalog, so
   `search_bearing_catalog` finds its three bearings (6203, 6205 and UER204)
   without a clone of the repository.
+- **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
+  `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
+  refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
+  `\??\`. A name on the base directory's own share, relative names and local absolute paths under the base are
+  unchanged.
 - **Signals sampled at 1002 Hz or less no longer fail with a misleading band-edge message.** At these rates the
   default envelope band, from 500 Hz to just below the Nyquist frequency, is empty, and three tools refused with a
   message asking the caller to re-specify band edges it had not passed. `generate_diagnostic_report` now produces
@@ -1227,6 +1240,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime stage now replaces the base image's site-packages instead of copying
   over it, so a second `pip`, `setuptools`, `wheel` or `packaging` of another
   version no longer remains in the image.
+- **Imports no longer stop at 250 records.** A source index lets validation
+  skip records of other files. A damaged record proven to belong to another
+  file no longer blocks an import.
 
 ## [0.13.0] - 2026-08-14
 
