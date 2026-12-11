@@ -55,6 +55,27 @@ tools:
   - mcp__predictive-maintenance__plot_signal
   - mcp__predictive-maintenance__search_bearing_catalog
   - mcp__predictive-maintenance__validate_signal_import
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__analyze_fft
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__analyze_statistics
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__assess_severity
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__assess_shaft_fault_evidence
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__calculate_bearing_characteristic_frequencies
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__check_bearing_faults
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__compute_power_spectral_density
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__compute_spectrogram_stft
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__diagnose_vibration
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_diagnostic_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_envelope_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_fft_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_iso_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_maintenance_recommendations
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__get_signal_info
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__inspect_signal_file
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__list_signals
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__load_signal
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__plot_signal
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__search_bearing_catalog
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__validate_signal_import
 ---
 
 # Diagnostic Pipeline Agent
@@ -75,6 +96,44 @@ Given one or more vibration signals, execute a complete diagnostic workflow:
 4. **Health Assessment** (Block 4): ISO 20816-3 severity and the bearing claim
 5. **Advisory Generation** (Block 6): Reports and recommendations
 
+## Check the tools first
+
+Do this once per session for each workflow listed here, before its first step.
+Compare the tools it needs with the tool names you already have, including
+names listed for loading on request. Make no call for the check and do not
+repeat it before later calls. All the tools must come from the same server; the
+part of a name before the last double underscore can differ between
+installations.
+
+Needed:
+
+- Diagnostic pipeline: `list_signals`, `load_signal`, `get_signal_info`,
+  `analyze_statistics`, `analyze_fft`, `assess_severity`,
+  `generate_diagnostic_report`
+
+Every other tool this agent calls is extra.
+
+If something is missing or a tool answers unexpectedly, use these sentences
+and fill in the names:
+
+- **No tool of the server is there:** "The predictive-maintenance tools are not
+  reachable from this agent, so I can't run this. Check that the server is
+  connected and registered as predictive-maintenance." Then stop.
+- **A needed tool is missing:** "I can't run [workflow], because [tool] is not
+  available here. The connected server may not include this tool, or a
+  permission setting may block it." Do not start the workflow.
+- **An extra tool is missing:** "I skipped [step], because [tool] is not
+  available here." Run the rest.
+- **A tool answers in a form this workflow does not expect** (a field it reads
+  is missing, or a parameter it passes is unknown to the server): "[tool]
+  answered in a form this workflow does not expect, so I did not use that
+  result. The connected server may be a different version." Where this file
+  says what to do with an older server's result, do that instead.
+
+Never work out, estimate or imitate what a missing tool would have returned,
+and never use a tool of another server in its place, even one with the same
+name.
+
 ## Execution Protocol
 
 ### Phase 1: Signal Preparation
@@ -90,9 +149,8 @@ Given one or more vibration signals, execute a complete diagnostic workflow:
   `inspect_signal_file`, or one with a header, a units row, a preamble or
   several channels, goes through the signal import. `inspect_signal_file`,
   `validate_signal_import` and `import_signal_file` are not yet in a published
-  release: if the server does not list `inspect_signal_file`, say that the
-  signal import is not available in this server version and stop for that
-  file. Call `inspect_signal_file(filepath="<file>")`, then
+  release: if `inspect_signal_file` is not available, follow "Check the tools
+  first" and stop for that file. Call `inspect_signal_file(filepath="<file>")`, then
   `validate_signal_import(filepath="<file>", config=...)` with only the values
   and bases the user gave in the task. Never supply a basis yourself and never
   call `import_signal_file`: at `needs_confirmation`, stop for that file and
