@@ -55,6 +55,27 @@ tools:
   - mcp__predictive-maintenance__plot_signal
   - mcp__predictive-maintenance__search_bearing_catalog
   - mcp__predictive-maintenance__validate_signal_import
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__analyze_fft
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__analyze_statistics
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__assess_severity
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__assess_shaft_fault_evidence
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__calculate_bearing_characteristic_frequencies
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__check_bearing_faults
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__compute_power_spectral_density
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__compute_spectrogram_stft
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__diagnose_vibration
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_diagnostic_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_envelope_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_fft_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_iso_report
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__generate_maintenance_recommendations
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__get_signal_info
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__inspect_signal_file
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__list_signals
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__load_signal
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__plot_signal
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__search_bearing_catalog
+  - mcp__plugin_predictive-maintenance_predictive-maintenance__validate_signal_import
 ---
 
 # Diagnostic Pipeline Agent
