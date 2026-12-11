@@ -268,12 +268,11 @@ states, and say that an omitted group or support type uses the default group
   check_bearing_faults or diagnose_vibration, or unbalance, misalignment or
   looseness taken from a strongest spectral line at 1x or 2x in
   diagnose_vibration or from a status of assess_shaft_fault_evidence: the
-  tool does not verify fault
-  types, and its fault-type actions are maintenance actions for an established
-  fault. Pass fault_types only when the user states an independently
-  established fault (for example by inspection), in the canonical vocabulary
-  (outer_race, inner_race, ball, cage, misalignment, unbalance, looseness),
-  never BPFO/BPFI acronyms
+  tool does not verify fault types. Never pass outer_race, inner_race, ball or
+  cage: a current server returns no maintenance action for them, and an older
+  one returns a replacement that its evidence does not support. Pass
+  misalignment, unbalance or looseness only when the user states an
+  independently established fault (for example by inspection)
 
 ### Phase 7: Summary
 Present a concise summary to the user:

@@ -55,10 +55,10 @@ async def generate_maintenance_recommendations(
 ) -> str:
     """Generate maintenance recommendations based on severity and fault types.
 
-    Combines ISO zone-based urgency with fault-specific maintenance
-    actions. This tool intentionally does NOT accept a confidence
-    value: any number supplied by the caller would be echoed into
-    advisory output without evidential basis.
+    Combines ISO zone-based urgency with maintenance actions for
+    misalignment, unbalance and looseness. This tool intentionally does
+    NOT accept a confidence value: any number supplied by the caller
+    would be echoed into advisory output without evidential basis.
 
     Args:
         ctx: MCP context. Unused — see this module's docstring on logging.
@@ -77,7 +77,9 @@ async def generate_maintenance_recommendations(
             diagnose_vibration or from a status of
             assess_shaft_fault_evidence. The tool cannot establish where a
             fault type came from: these exclusions are instructions to the
-            caller, not a check. None for zone-only advice.
+            caller, not a check. Bearing fault types return no maintenance
+            action, because the tool cannot verify where a fault type came
+            from. None for zone-only advice.
 
     Returns:
         Formatted string listing all maintenance recommendations.
