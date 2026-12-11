@@ -15,7 +15,6 @@ from predictive_maintenance_mcp.document_reader import (
     calculate_bearing_frequencies,
     extract_text_from_pdf,
     HAS_PDF,
-    HAS_OCR,
 )
 
 # ── Bearing frequency calculations ─────────────────────────────────────────

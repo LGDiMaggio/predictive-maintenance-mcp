@@ -47,7 +47,7 @@ def bench_signal_repository(signal_sizes: dict[str, int]):
     """Benchmark signal load/get times."""
     print("\n=== Signal Repository ===")
     repo = SignalRepository()
-    import tempfile, os
+    import tempfile
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for label, n_samples in signal_sizes.items():
@@ -72,7 +72,7 @@ def bench_signal_repository(signal_sizes: dict[str, int]):
             print(f"    Get:  {get_ms:8.2f} ms")
 
     # Benchmark 100 signals memory usage
-    print(f"\n  100-signal memory test:")
+    print("\n  100-signal memory test:")
     repo2 = SignalRepository()
     with tempfile.TemporaryDirectory() as tmpdir:
         for i in range(100):

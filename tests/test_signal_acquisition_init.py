@@ -25,7 +25,6 @@ class TestSignalAcquisitionImports:
 
     def test_import_signal_repository(self):
         from predictive_maintenance_mcp.signal_acquisition import (
-            SignalRepository,
             get_repository,
         )
 
