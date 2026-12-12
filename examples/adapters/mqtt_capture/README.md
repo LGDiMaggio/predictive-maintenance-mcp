@@ -1,0 +1,84 @@
+# MQTT vibration capture adapter
+
+Run this read-only subscriber next to a trusted MQTT broker or gateway. It
+reassembles finite vibration bursts into headerless files accepted by
+`load_signal`. The MCP server does not connect to the broker and needs no new
+dependency. This is a reference adapter for a declared message format, not a
+driver for a specific sensor.
+
+## Run
+
+From the repository root, in a Python 3.11+ environment:
+
+```sh
+python -m pip install -r examples/adapters/mqtt_capture/requirements.txt
+python examples/adapters/mqtt_capture/bridge.py \
+  --chunks-topic lab/vibration/chunks \
+  --metadata-topic lab/vibration/metadata \
+  --output data/signals/mqtt
+```
+
+Use `--host` and `--port` for a different broker. Use `--tls` and the system
+trust store for remote brokers. If authentication is needed, set
+`MQTT_USERNAME` and `MQTT_PASSWORD` in the environment; do not put credentials
+in the topic names or command arguments.
+
+### Message contract
+
+Send UTF-8 JSON objects with a unique `capture_id` per acquisition. IDs are
+1–80 lowercase ASCII characters: letters, digits, underscores and hyphens,
+starting with a letter or digit. Never reuse an ID for a different acquisition.
+On the metadata topic, send one declaration per capture:
+
+```json
+{"capture_id":"burst-001","sample_count":4,"sampling_rate":25600,"signal_unit":"g","sample_format":"float32","byte_order":"little"}
+```
+
+On the chunks topic, send zero-based `index` values with the same `total`
+in every chunk. These example messages may arrive in either order:
+
+```json
+{"capture_id":"burst-001","index":1,"total":2,"values":[1.25,3.5]}
+{"capture_id":"burst-001","index":0,"total":2,"values":[0.5,-2.0]}
+```
+
+Use either `values` or `data_b64` (base64-encoded raw bytes) throughout a
+capture. Both support single-channel `float32` and `float64`, with little or
+big endian bytes. Supported units are `g`, `m/s2`, `mm/s`, and `m/s`. Binary
+payloads must already be calibrated into the declared unit. The adapter does not
+guess calibration or infer a unit. For flat vendor payloads, pass
+`--field-map path/to/fields.json` with overrides such as
+`{"capture_id":"burstId","index":"part","values":"samples"}`. Field names must
+be unique; nested/vendor-specific envelopes need normalization upstream.
+
+### Delivery and files
+
+- The subscriber requests QoS 1 with a clean session. Publish at QoS 1 for
+  at-least-once delivery while connected. Duplicate chunks are expected.
+  Missing chunks are not recovered during a disconnect; replay a full capture
+  with its original ID if the producer supports it.
+- Metadata may arrive before or after chunks. Retained metadata is safe only
+  with a unique, immutable capture ID. A single retained topic holds only the
+  most recent declaration. Do not retain chunks; retained replays are ignored.
+- A capture is emitted only when all declared chunk indexes and matching metadata
+  are present and the sample count and values validate. Conflicting data seen
+  before publication rejects the pending capture. A completed ID is not rewritten.
+- Incomplete captures expire 30 seconds after their first message (configurable via
+  `--ttl`); expiry is applied on the next received message. The adapter buffers
+  at most 16 captures, 4 MiB per capture, and accepts at most 4,096 chunks per
+  capture. These are application limits, not broker packet-size limits.
+- Use one writer per output directory on a local filesystem that supports hard
+  links (such as ext4 or NTFS). The companion is published before the final
+  `.bin`. A process crash between those steps can leave an orphan companion,
+  but never a partially written capture. With the adapter stopped, remove an
+  orphan companion before replaying that ID. Existing files are never overwritten.
+
+Read the finished capture with
+`load_signal(filepath="mqtt/capture-burst-001.bin")`. For a different server
+data directory, adjust `--output` and the relative path together.
+
+## Run the unit tests
+
+```sh
+python -m unittest discover -s examples/adapters/mqtt_capture -p 'test_bridge.py' -v
+```
