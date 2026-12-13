@@ -1527,81 +1527,92 @@ At least three members, every one a recorded measurement of this point, comparab
 
 ## Example 9: End-to-End Diagnostic Session
 
-Use one shipped recording to go from loading a signal to opening an HTML
+Generate a reproducible signal, inspect it, and open the integrated HTML
 report. Run these calls in order in the **same MCP session**: the server
-keeps the loaded signal in memory. The examples below use
-`real_train/OuterRaceFault_1.csv`; the sampling rate, unit, shaft speed and
-expected frequencies come from its companion metadata. The shaft speed is
-25 Hz, so the diagnostic calls use 1,500 RPM. Treat the filename as a
-dataset label, not as a diagnosis.
+keeps the loaded signal in memory. This example demonstrates the tools'
+behavior on a synthetic signal, not their ability to detect defects on a
+real machine.
 
-### 1. Load the recording and check its metadata
+### 1. Generate and load a signal
 
 ```python
-load_signal(filepath="real_train/OuterRaceFault_1.csv", signal_id="outer_race_demo")
+generate_test_signal(signal_type="bearing_fault", noise_level=0.3, random_seed=42)
+load_signal(filepath="<filepath returned by generate_test_signal>", signal_id="session_demo")
 ```
 
-This run returned `signal_id: outer_race_demo`, `num_samples: 585936`,
-`sampling_rate: 97656.0` and `signal_unit: g`. Use the returned ID in all
-following calls.
+The generator writes a ten-second signal with 10 Hz impacts modulating
+a 1 kHz carrier, plus seeded noise. Copy its returned `filepath` into
+the second call. The generator already registers the signal; we reload it
+under the neutral ID `session_demo` for the rest of the example.
+The loader returned `num_samples: 100000`, `sampling_rate: 10000.0`
+and `signal_unit: g`. Treat the generator type as a label, not a diagnosis.
 
 ### 2. Screen the signal in the time domain
 
 ```python
-analyze_statistics(signal_id="outer_race_demo")
+analyze_statistics(signal_id="session_demo")
 ```
 
-The time-domain output returned an RMS of about **0.721 g**, a crest
-factor of **6.096** and kurtosis of **0.168** (rounded). These describe the
-recording; the acceleration RMS is not an ISO velocity severity result.
+This run returned an RMS of about **0.446 g**, a crest factor of
+**4.856** and excess kurtosis of **0.159**
+(Fisher convention, zero for Gaussian noise). The acceleration RMS is not
+an ISO velocity severity result. The last digits can vary with library
+versions.
 
 ### 3. Find peaks in the envelope spectrum
 
 ```python
-analyze_envelope(signal_id="outer_race_demo", segment_duration=None)
+analyze_envelope(signal_id="session_demo", segment_duration=None)
 ```
 
-Using the full six-second recording and the default 500–5,000 Hz filter
-band, the server returned envelope peaks at **80.50 Hz** and **161.00 Hz**
-among its results. Use the bearing check to test the expected lines rather
-than inferring a fault from a peak alone.
+Using the full ten seconds and the default 500–5,000 Hz filter band,
+the server returned its top five envelope peaks at **10, 20, 30, 40 and
+50 Hz**. Compare them with the expected bearing lines rather than treating
+a peak as a diagnosis.
 
 ### 4. Check the expected bearing lines
 
-The companion metadata supplies expected frequencies, but no bearing
-designation. Use the explicit-frequency route:
+Use a catalog bearing (6205) and a stated speed of 1,500 rpm (25 Hz) for
+this demonstration. On a real machine, pass the speed measured during
+the recording and the actual bearing designation.
 
 ```python
-check_bearing_faults(
-    signal_id="outer_race_demo",
-    rpm=1500,
-    frequencies={"BPFO": 81.125, "BPFI": 118.875, "BSF": 63.91, "FTF": 14.8375},
-)
+check_bearing_faults(signal_id="session_demo", rpm=1500, bearing_id="6205")
 ```
 
-The server returned `outcome: several_types`. Its `overall_assessment`
-was:
+The expected cage line (FTF) is **9.96 Hz**. The check matched the
+10.00 Hz peak and returned `outcome: indicated`, with only the cage
+line supported. The match occurs because the generator's impact rate
+happens to be close to the chosen bearing's cage line at the stated
+speed, not because the signal contains a cage defect.
 
-> The envelope evidence of this single spectrum is consistent with more than one fault type, and none is singled out: the outer-race line (BPFO) at 80.50 Hz (35.2 dB) for an outer-race defect and the inner-race line (BPFI) at 117.83 Hz (16.1 dB) for an inner-race defect. They are listed by level above the local noise floor, which does not rank them. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault.
+The server returned this `overall_assessment`:
+
+> The envelope evidence of this single spectrum is consistent with a cage defect, but also with another periodic source at this frequency, such as an electrical supply line, another machine component, a shaft harmonic if the declared speed is not the actual one, residue of the band-pass filter on a record with little broadband noise, or the difference frequency of two strong tones inside the analysed band. One spectrum cannot tell them apart, so no single fault type is named from it: the cage line (FTF) at 10.00 Hz stands 41.7 dB above the local noise floor, and the further lines the check counts lie in the same spectrum and are not independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault.
 
 ### 5. Generate and open the integrated HTML report
 
 ```python
-generate_diagnostic_report(signal_id="outer_race_demo", rpm=1500, formats=["html"])
+generate_diagnostic_report(signal_id="session_demo", rpm=1500, formats=["html"])
 ```
 
 Open the file at `files[0].file_path` on the machine running the server.
-In a source checkout this is
-`reports/diagnostic_report_outer_race_demo_<timestamp>.html`. The report
-runs its own analysis; it does not import the explicit frequencies from
-step 4. With no verified bearing designation supplied, the report
-returned `bearing_check.status: not_requested` and stated:
+The report runs its own analysis. It did not reuse the bearing
+designation or result from step 4: without a bearing ID in this call,
+it returned `bearing_check.status: not_requested` and this `verdict`:
 
 > No bearing fault verdict was reached, because characteristic-frequency matching was not attempted.
 
-The report uses its default machine group and support type in this
-example. They illustrate the report format, not a verified ISO severity
-assessment of the dataset's test rig.
+To run the report's own bearing check, pass the designation explicitly:
+
+```python
+generate_diagnostic_report(signal_id="session_demo", rpm=1500, bearing_id="6205", formats=["html"])
+```
+
+That report returned `bearing_check.status: assessed`. Its verdict
+includes the same single-spectrum assessment quoted in step 4.
+The default machine group and support type illustrate the report
+format, not a verified ISO severity assessment.
 
 ---
 
