@@ -204,8 +204,7 @@ class TestFFTAnalysis:
         peaks, _ = find_peaks(magnitudes, height=np.max(magnitudes) * 0.01)
         peak_freqs = frequencies[peaks]
 
-        # This is a soft check - shaft harmonics may not always be dominant
-        # But we should at least have some peaks
+        # This test only requires some spectral peaks, not dominant shaft harmonics.
         assert len(peak_freqs) > 0, "No peaks detected in spectrum"
 
 

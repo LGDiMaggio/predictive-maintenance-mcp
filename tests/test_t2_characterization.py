@@ -71,7 +71,7 @@ def test_today_corrupt_inputs_are_refused_as_the_golden_records(t2_sandbox):
 
 
 def test_today_the_composer_on_a_controlled_union_result_matches_the_golden(
-    t2_sandbox,  # noqa: F401  (pytest fixture)
+    t2_sandbox,
 ):
     check_golden(
         "composer_controlled_union",
