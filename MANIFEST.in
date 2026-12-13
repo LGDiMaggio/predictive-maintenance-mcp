@@ -1,6 +1,7 @@
 # Include documentation
 include README.md
 include LICENSE
+include DCO
 include CONTRIBUTING.md
 include EXAMPLES.md
 include CHANGELOG.md
