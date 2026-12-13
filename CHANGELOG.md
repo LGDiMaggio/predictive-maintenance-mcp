@@ -913,6 +913,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are available, and says which one is missing. It skips a step whose tool is
   missing and never replaces a missing tool with its own estimate (plugin
   1.5.9).
+- The diagnostic-pipeline agent also lists its tools under the names Claude
+  Code gives them when a plugin starts the server itself, so the agent keeps
+  its tools in that setup. The plugin does not start the server yet (plugin
+  1.5.10).
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
