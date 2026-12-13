@@ -322,6 +322,25 @@ def test_the_handshake_and_the_real_lists_come_while_the_tools_load(
     assert called["id"] == 4 and not called["result"].get("isError")
 
 
+def test_a_change_stream_is_acknowledged_while_the_tools_load(start):
+    """A 2026-07-28 client may wait for the acknowledgement of its
+    ``subscriptions/listen`` before it counts the server as connected."""
+    server = start()
+    server.send("server/discover", {"_meta": META}, 1)
+    assert server.reply()["id"] == 1
+
+    listen = {"_meta": META, "notifications": {"toolsListChanged": True}}
+    server.send("subscriptions/listen", listen, 2)
+    acknowledged = server.reply(SILENCE_S * 4)
+    server.send("tools/call", {**MEMORY, "_meta": META}, 3)
+
+    assert acknowledged["method"] == "notifications/subscriptions/acknowledged"
+    server.assert_silent()
+    server.release()
+    called = server.reply()
+    assert called["id"] == 3 and not called["result"].get("isError")
+
+
 def test_requests_sent_while_loading_are_all_answered_in_full(start, live):
     server = start()
     server.initialize()

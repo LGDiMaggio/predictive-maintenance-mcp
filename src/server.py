@@ -205,7 +205,11 @@ configure_logging()
 # ---------------------------------------------------------------------------
 
 #: Requests answered without the tools. Every other request waits for them.
-ANSWERED_WHILE_LOADING = frozenset({"initialize", "server/discover", "ping"})
+#: ``subscriptions/listen`` opens a stream of change events and needs no tool;
+#: a client may wait for its acknowledgement before it counts as connected.
+ANSWERED_WHILE_LOADING = frozenset(
+    {"initialize", "server/discover", "ping", "subscriptions/listen"}
+)
 
 #: Answered from the prepared catalog while the tools load, when it applies.
 LISTED = frozenset(
