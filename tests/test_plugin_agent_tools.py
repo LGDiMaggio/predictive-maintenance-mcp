@@ -2,9 +2,11 @@
 
 A plugin agent's ``tools`` frontmatter is an allowlist: a tool it does not name
 is not available to the agent (Claude Code subagents documentation). Each agent
-keeps Read, Glob, Grep and Bash and lists, by name for a server registered as
-``predictive-maintenance``, exactly the server tools its own instructions call:
-no wildcard, no other built-in tool, no other server, no unused server tool.
+keeps Read, Glob, Grep and Bash and lists exactly the server tools its own
+instructions call: no wildcard, no other built-in tool, no other server, no
+unused server tool. Claude Code names a tool after the way its server was
+registered, so each tool is listed twice: for a server the user registered as
+``predictive-maintenance``, and for one the plugin itself would start.
 """
 
 import json
@@ -18,6 +20,8 @@ from test_documented_calls import REPO_ROOT, extract_calls
 
 SERVER = "predictive-maintenance"
 PREFIX = f"mcp__{SERVER}__"
+BUNDLED_PREFIX = f"mcp__plugin_{SERVER}_{SERVER}__"
+PREFIXES = (PREFIX, BUNDLED_PREFIX)
 BUILT_INS = ["Read", "Glob", "Grep", "Bash"]
 #: Agents that run a workflow. The deprecated signal-explorer stub calls no
 #: tool; tests/test_plugin_executability.py holds its shape.
@@ -44,15 +48,17 @@ def tool_violations(text: str) -> list[str]:
     if listed[: len(BUILT_INS)] != BUILT_INS:
         out.append(f"the built-in tools are not {BUILT_INS}: {listed[:4]}")
     for entry in listed[len(BUILT_INS) :]:
-        if not isinstance(entry, str) or not entry.startswith(PREFIX):
+        if not isinstance(entry, str) or not entry.startswith(PREFIXES):
             out.append(f"{entry!r} is not a tool of the {SERVER} server")
         elif "*" in entry:
             out.append(f"{entry!r} is a wildcard")
-    granted = {
-        e[len(PREFIX) :]
-        for e in listed
-        if isinstance(e, str) and e.startswith(PREFIX) and "*" not in e
-    }
+    names = [e for e in listed if isinstance(e, str) and "*" not in e]
+    granted, bundled = (
+        {e[len(prefix) :] for e in names if e.startswith(prefix)} for prefix in PREFIXES
+    )
+    out += [
+        f"{name} is not listed under both names" for name in sorted(granted ^ bundled)
+    ]
     called = {name for name, _, _ in extract_calls(body) if name in INVENTORY}
     out += [
         f"{name} is listed but is not a registered tool"
@@ -114,6 +120,7 @@ MUTATIONS = {
     "add a tool of another server": _add("mcp__vibration-analysis__load_signal"),
     "add a tool the server does not register": _add(f"{PREFIX}delete_everything"),
     "drop a called tool (list_signals)": _drop(f"{PREFIX}list_signals"),
+    "drop the bundled name of a called tool": _drop(f"{BUNDLED_PREFIX}list_signals"),
     "drop Bash": _drop("Bash"),
 }
 

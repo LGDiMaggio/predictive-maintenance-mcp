@@ -16,7 +16,45 @@ Supports OneClassSVM and LocalOutlierFactor novelty detection with PCA
 visualization. The models flag statistical outliers for the engineer to
 investigate — they supplement, and never replace, physics-based diagnosis.
 
-**Prerequisite**: The `predictive-maintenance-mcp` MCP server must be connected.
+## Check the tools first
+
+Do this once per session for each workflow listed here, before its first step.
+Compare the tools it needs with the tool names you already have, including
+names listed for loading on request. Make no call for the check and do not
+repeat it before later calls. All the tools must come from the same server; the
+part of a name before the last double underscore can differ between
+installations.
+
+Needed:
+
+- Training an anomaly model: `list_signals`, `load_signal`,
+  `train_anomaly_model`, `predict_anomalies`
+- Predicting with an anomaly model: `load_signal`, `predict_anomalies`
+
+Every other tool this skill calls is extra.
+
+If something is missing or a tool answers unexpectedly, use these sentences
+and fill in the names:
+
+- **No tool of the server is there:** "I can't find the predictive-maintenance
+  server, so I can't run this. Check that it is installed, registered and
+  connected:
+  https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md"
+  Then stop.
+- **A needed tool is missing:** "I can't run [workflow], because [tool] is not
+  available here. The connected server may not include this tool, or a
+  permission setting may block it." Do not start the workflow.
+- **An extra tool is missing:** "I skipped [step], because [tool] is not
+  available here." Run the rest.
+- **A tool answers in a form this workflow does not expect** (a field it reads
+  is missing, or a parameter it passes is unknown to the server): "[tool]
+  answered in a form this workflow does not expect, so I did not use that
+  result. The connected server may be a different version." Where this file
+  says what to do with an older server's result, do that instead.
+
+Never work out, estimate or imitate what a missing tool would have returned,
+and never use a tool of another server in its place, even one with the same
+name.
 
 ## Workflow
 
