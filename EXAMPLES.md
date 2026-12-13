@@ -1307,7 +1307,7 @@ The system uses **3 complementary methods**:
 
 #### 2. Structured Extraction (Hints - Fast Lookup)
 ```
-extract_manual_specs("test_pump_manual.pdf")
+extract_manual_specs(file_name="test_pump_manual.pdf")
 ```
 - Regex-based extraction provides quick hints
 - Bearings: SKF 6205-2RS, NSK 6206
@@ -1317,7 +1317,7 @@ extract_manual_specs("test_pump_manual.pdf")
 
 #### 3. Catalog Lookup (Fallback - Missing Geometry)
 ```
-lookup_bearing_in_catalog("6205")
+search_bearing_catalog(bearing_id="6205")
 ```
 - Local database with common bearings
 - Provides geometry when not in manual
