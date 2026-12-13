@@ -128,6 +128,17 @@ class BridgeTests(unittest.TestCase):
             self.bridge.accept("chunk", chunk(0, 1, 2, total=5000))
         self.assertEqual(list(self.output.iterdir()), [])
 
+    def test_json_recursion_rejection_preserves_in_progress_capture(self):
+        self.bridge.accept("metadata", metadata())
+        self.bridge.accept("chunk", chunk(0, 1, 2))
+        part = chunk(1, 3, 4)
+        with patch("bridge.json.loads", side_effect=RecursionError):
+            with self.assertRaisesRegex(ValueError, "too deeply nested"):
+                self.bridge.accept("chunk", part)
+        self.assertEqual(list(self.output.iterdir()), [])
+        capture = self.bridge.accept("chunk", part)
+        self.assertEqual(struct.unpack("<4f", capture.read_bytes()), (1, 2, 3, 4))
+
     def test_failed_data_publication_rolls_back_metadata(self):
         self.bridge.accept("metadata", metadata())
         self.bridge.accept("chunk", chunk(0, 1, 2))

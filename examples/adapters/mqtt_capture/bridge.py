@@ -170,7 +170,10 @@ class Collector:
             return None
         if len(payload) > 2 * self.max_bytes + 2048:
             raise ValueError("message exceeds size limit")
-        msg = json.loads(payload, object_pairs_hook=_unique_object)
+        try:
+            msg = json.loads(payload, object_pairs_hook=_unique_object)
+        except RecursionError as exc:
+            raise ValueError("JSON payload is too deeply nested") from exc
         if not isinstance(msg, dict):
             raise ValueError("payload must be a JSON object")
 
