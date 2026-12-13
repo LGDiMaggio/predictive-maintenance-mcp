@@ -35,6 +35,15 @@ DEFAULT_FIELDS = {
 }
 
 
+class PublicationError(OSError):
+    """A complete, valid capture could not be published."""
+
+    def __init__(self, capture_id, cause):
+        self.capture_id = capture_id
+        self.cause = cause
+        super().__init__(f"could not publish capture {capture_id}")
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -203,14 +212,19 @@ class Collector:
                 self._chunk(msg, get, state)
             if state.metadata is None or len(state.chunks) != state.total:
                 return None
-            self._finish(target, state)
-        except (ValueError, TypeError, KeyError, OverflowError, struct.error, OSError):
+            data, meta = self._assemble(state)
+        except (ValueError, TypeError, KeyError, OverflowError, struct.error):
             self._reject(state)
             raise
+        try:
+            _publish(target, data, meta)
+        except OSError as exc:
+            self._reject(state)
+            raise PublicationError(key, exc) from exc
         del self.pending[key]
         return target
 
-    def _finish(self, target, state):
+    def _assemble(self, state):
         meta = state.metadata.copy()
         count = meta.pop("sample_count")
         fmt = ENDIAN[meta["byte_order"]] + FORMATS[meta["sample_format"]]
@@ -226,7 +240,7 @@ class Collector:
             raise ValueError("byte count does not match metadata")
         if not all(math.isfinite(x) for (x,) in struct.iter_unpack(fmt, data)):
             raise ValueError("capture contains non-finite samples")
-        _publish(target, data, meta)
+        return data, meta
 
 
 def _publish(target, data, metadata):
@@ -252,6 +266,19 @@ def _publish(target, data, metadata):
             raise
 
 
+def handle_message(collector, topics, message):
+    kind = topics.get(message.topic)
+    if kind is None:
+        return
+    try:
+        path = collector.accept(kind, message.payload, retained=message.retain)
+    except (ValueError, TypeError, KeyError, OverflowError, struct.error) as exc:
+        LOG.warning("rejected MQTT payload: %s", type(exc).__name__)
+    else:
+        if path is not None:
+            LOG.info("published %s", path.name)
+
+
 def mqtt_client(collector, chunks_topic, metadata_topic):
     import paho.mqtt.client as mqtt
 
@@ -273,24 +300,7 @@ def mqtt_client(collector, chunks_topic, metadata_topic):
             LOG.error("broker rejected at least one topic subscription")
 
     def on_message(_connection, _data, message):
-        if message.topic not in topics:
-            return
-        try:
-            path = collector.accept(
-                topics[message.topic], message.payload, retained=message.retain
-            )
-        except (
-            ValueError,
-            TypeError,
-            KeyError,
-            OverflowError,
-            struct.error,
-            OSError,
-        ) as exc:
-            LOG.warning("rejected MQTT payload: %s", type(exc).__name__)
-        else:
-            if path is not None:
-                LOG.info("published %s", path.name)
+        handle_message(collector, topics, message)
 
     client.on_connect = on_connect
     client.on_subscribe = on_subscribe
@@ -328,8 +338,19 @@ def main():
     try:
         client.loop_forever()
     except KeyboardInterrupt:
+        pass
+    except PublicationError as exc:
+        LOG.error(
+            "could not publish capture %s (%s, errno=%s)",
+            exc.capture_id,
+            type(exc.cause).__name__,
+            exc.cause.errno,
+        )
+        return 1
+    finally:
         client.disconnect()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -63,22 +63,28 @@ be unique; nested/vendor-specific envelopes need normalization upstream.
 - A capture is emitted only when all declared chunk indexes and matching metadata
   are present and the sample count and values validate. Conflicting data seen
   before publication rejects the pending capture. A completed ID is not rewritten.
-- Incomplete captures expire 30 seconds after their first message (configurable via
-  `--ttl`); expiry is applied on the next received message. The adapter buffers
-  at most 16 captures, 4 MiB per capture, and accepts at most 4,096 chunks per
-  capture. These are application limits, not broker packet-size limits.
+- Incomplete and rejected captures occupy one of 16 slots until their TTL
+  expires (30 seconds from the first message by default, configurable via
+  `--ttl`). The adapter checks expiry on the next received message. Each
+  capture is limited to 4 MiB and 4,096 chunks. Array payloads use eight
+  buffer bytes per sample regardless of the declared output format, so their
+  maximum is 524,288 samples per capture. These are application limits, not
+  broker packet-size limits.
 - Use one writer per output directory on a local filesystem that supports hard
   links (such as ext4 or NTFS). The companion is published before the final
   `.bin`. A process crash between those steps can leave an orphan companion,
   but never a partially written capture. With the adapter stopped, remove an
   orphan companion before replaying that ID. Existing files are never overwritten.
+  Invalid messages are skipped. If writing a complete capture fails, the
+  adapter logs the capture ID and exits nonzero rather than dropping later
+  captures while appearing healthy.
 
 Read the finished capture with
 `load_signal(filepath="mqtt/capture-burst-001.bin")`. For a different server
 data directory, adjust `--output` and the relative path together.
 
-## Run the unit tests
+## Run the adapter tests
 
 ```sh
-python -m unittest discover -s examples/adapters/mqtt_capture -p 'test_bridge.py' -v
+python -m pytest tests/test_examples_mqtt_capture_adapter.py
 ```

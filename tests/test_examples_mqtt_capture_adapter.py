@@ -1,12 +1,20 @@
 import base64
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
-from bridge import Collector
+import pytest
+from mcp.server.mcpserver import MCPServer
+
+from examples.adapters.mqtt_capture import bridge
+from examples.adapters.mqtt_capture.bridge import Collector
+from predictive_maintenance_mcp.mcp_tools.acquisition_tools import register
+from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
 
 
 def message(**fields):
@@ -132,7 +140,7 @@ class BridgeTests(unittest.TestCase):
         self.bridge.accept("metadata", metadata())
         self.bridge.accept("chunk", chunk(0, 1, 2))
         part = chunk(1, 3, 4)
-        with patch("bridge.json.loads", side_effect=RecursionError):
+        with patch.object(bridge.json, "loads", side_effect=RecursionError):
             with self.assertRaisesRegex(ValueError, "too deeply nested"):
                 self.bridge.accept("chunk", part)
         self.assertEqual(list(self.output.iterdir()), [])
@@ -142,8 +150,6 @@ class BridgeTests(unittest.TestCase):
     def test_failed_data_publication_rolls_back_metadata(self):
         self.bridge.accept("metadata", metadata())
         self.bridge.accept("chunk", chunk(0, 1, 2))
-        import os
-
         link = os.link
 
         def fail_data(src, dest):
@@ -151,11 +157,97 @@ class BridgeTests(unittest.TestCase):
                 raise OSError("simulated failure")
             link(src, dest)
 
-        with patch("bridge.os.link", side_effect=fail_data):
-            with self.assertRaises(OSError):
+        with patch.object(bridge.os, "link", side_effect=fail_data):
+            with self.assertRaises(bridge.PublicationError) as caught:
                 self.bridge.accept("chunk", chunk(1, 3, 4))
+        self.assertEqual(caught.exception.capture_id, "burst-1")
         self.assertEqual(list(self.output.iterdir()), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
+TOPICS = {"captures/chunk": "chunk", "captures/metadata": "metadata"}
+
+
+def dispatch(collector, kind, payload, *, retain=False):
+    bridge.handle_message(
+        collector,
+        TOPICS,
+        SimpleNamespace(topic=f"captures/{kind}", payload=payload, retain=retain),
+    )
+
+
+def test_main_stops_on_write_failure(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "bridge.py",
+            "--chunks-topic",
+            "captures/chunk",
+            "--metadata-topic",
+            "captures/metadata",
+            "--output",
+            str(tmp_path),
+        ],
+    )
+    client = Mock()
+    after_failure = Mock()
+
+    def make_client(collector, _chunks_topic, _metadata_topic):
+        def run_loop():
+            dispatch(collector, "metadata", metadata())
+            dispatch(collector, "chunk", chunk(0, 1, 2))
+            dispatch(collector, "chunk", chunk(1, 3, 4))
+            after_failure()
+
+        client.loop_forever.side_effect = run_loop
+        return client
+
+    monkeypatch.setattr(bridge, "mqtt_client", make_client)
+    monkeypatch.setattr(
+        bridge,
+        "_publish",
+        Mock(side_effect=PermissionError(13, "private path or value")),
+    )
+    assert bridge.main() == 1
+    after_failure.assert_not_called()
+    client.disconnect.assert_called_once()
+    assert list(tmp_path.iterdir()) == []
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert errors == ["could not publish capture burst-1 (PermissionError, errno=13)"]
+    assert "private path or value" not in caplog.text
+
+
+def test_callback_does_not_swallow_unexpected_errors():
+    collector = Mock()
+    collector.accept.side_effect = RuntimeError("unexpected")
+    with pytest.raises(RuntimeError, match="unexpected"):
+        dispatch(collector, "chunk", b"{}")
+
+
+@pytest.mark.asyncio
+async def test_callback_capture_loads_through_registered_mcp_tool(
+    sandbox_data_dir, caplog
+):
+    out = sandbox_data_dir / "mqtt"
+    collector = Collector(out)
+    dispatch(collector, "metadata", metadata(), retain=True)
+    dispatch(collector, "chunk", chunk(1, 1.25, 3.5))
+    dispatch(collector, "chunk", b'{"private":')
+    assert "rejected MQTT payload" in caplog.text
+    assert "private" not in caplog.text
+    assert list(out.iterdir()) == []
+    dispatch(collector, "chunk", chunk(0, 0.5, -2.0))
+
+    server = MCPServer("test-mqtt-adapter")
+    register(server)
+    tools = {tool.name: tool.fn for tool in server._tool_manager._tools.values()}
+    repo = get_repository()
+    signal_id = "mqtt_adapter_fixture"
+    try:
+        result = await tools["load_signal"](
+            ctx=AsyncMock(), filepath="mqtt/capture-burst-1.bin", signal_id=signal_id
+        )
+        assert result.sampling_rate == 25600
+        assert result.signal_unit == "g"
+        assert repo.get_signal(signal_id).tolist() == [0.5, -2.0, 1.25, 3.5]
+    finally:
+        repo.clear_signal(signal_id)
