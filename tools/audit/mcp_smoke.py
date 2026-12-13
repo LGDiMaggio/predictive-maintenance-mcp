@@ -551,8 +551,14 @@ class _Deadline:
     is entered and left inside it; per-phase timeouts only move its deadline.
     """
 
-    def __init__(self, request_timeout: float) -> None:
+    def __init__(
+        self, request_timeout: float, startup_timeout: Optional[float] = None
+    ) -> None:
         self.request_timeout = request_timeout
+        #: For the session's first tools/call: over stdio the server may still
+        #: be loading its tools then, behind a prepared tool list.
+        self.startup_timeout = startup_timeout
+        self.calls = 0
         self.scope: Optional[anyio.CancelScope] = None
         self.phase = "spawn"
         self.seconds = request_timeout
@@ -600,7 +606,7 @@ async def _launch(
     client_kwargs: dict[str, Any] = {"message_handler": record_noise}
     if era == "legacy":
         client_kwargs["mode"] = "legacy"
-    clock = _Deadline(config.timeout_request)
+    clock = _Deadline(config.timeout_request, config.timeout_startup)
     started = time.perf_counter()
     # The server writes to this file's descriptor and _read_tail reads the
     # bytes back; text mode only because stdio_client types errlog as TextIO.
@@ -785,7 +791,9 @@ def _check_discovery(
 async def _call(
     client: Client, clock: _Deadline, name: str, arguments: dict[str, Any]
 ) -> Any:
-    clock.start(f"tools/call {name}")
+    first = clock.calls == 0
+    clock.calls += 1
+    clock.start(f"tools/call {name}", clock.startup_timeout if first else None)
     return await client.call_tool(name, arguments)
 
 
@@ -1246,13 +1254,16 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--timeout-startup",
         type=_positive_seconds,
         default=DEFAULT_TIMEOUT_STARTUP,
-        help="seconds allowed for spawn plus handshake (default: 120)",
+        help=(
+            "seconds allowed for spawn plus handshake, then for the tool list "
+            "and the first tool call of each launch (default: 120)"
+        ),
     )
     parser.add_argument(
         "--timeout-request",
         type=_positive_seconds,
         default=DEFAULT_TIMEOUT_REQUEST,
-        help="seconds allowed per request after the handshake (default: 60)",
+        help="seconds allowed per later request (default: 60)",
     )
     parser.add_argument("--variant", default=None, help="free label for the run")
 
