@@ -1,0 +1,21 @@
+{
+  "userConfig": {
+    "project_dir": {
+      "type": "directory",
+      "title": "Data folder",
+      "description": "Folder for your signals, reports and asset history. It must already exist.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "predictive-maintenance": {
+      "command": "uvx",
+      "args": ["predictive-maintenance-mcp==<released version>"],
+      "env": {
+        "PDM_PROJECT_DIR": "${user_config.project_dir}",
+        "PMM_LEDGER_DIR": "${user_config.project_dir}/data/ledger",
+        "PMM_IMPORT_DIR": "${user_config.project_dir}/data/imports"
+      }
+    }
+  }
+}

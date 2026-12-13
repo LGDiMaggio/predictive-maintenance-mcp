@@ -21,6 +21,10 @@ Version 0.13.0 also does not include the bearing catalog, and the tools listed u
 
 If you run version 0.13.0 of the server, run it over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
 
+### Missing tools
+
+Before a workflow starts, the plugin compares the tools it needs with the tools Claude can call, once per session. If a needed tool is missing, the workflow does not start and Claude tells you which one. If only an extra step needs it, Claude skips that step and tells you. It never replaces a missing tool with its own estimate. The check reads tool names only, so it does not recognize an older server that has a tool of the same name: for bearing results from version 0.13.0, the limits above apply.
+
 ## Installation
 
 ### From Marketplace

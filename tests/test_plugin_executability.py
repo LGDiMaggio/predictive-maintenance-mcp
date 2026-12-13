@@ -25,7 +25,7 @@ import re
 import pytest
 
 from _semantic_guards import PLUGIN_DIR, extract_calls, flat, plugin_markdown
-from test_plugin_agent_tools import INVENTORY, PREFIX, _split, tool_violations
+from test_plugin_agent_tools import INVENTORY, PREFIX, PREFIXES, _split, tool_violations
 
 USER_ACT_TOOLS = (
     "declare_healthy_baseline",
@@ -211,18 +211,16 @@ def test_a_pre_approval_is_reported(source):
 
 
 def test_a_user_act_tool_in_an_allowlist_is_reported_although_the_tool_guard_passes():
-    tool = f"{PREFIX}declare_healthy_baseline"
-    text = (
-        _plugin()[PIPELINE]
-        .replace(
-            f"  - {PREFIX}diagnose_vibration\n",
-            f"  - {PREFIX}declare_healthy_baseline\n  - {PREFIX}diagnose_vibration\n",
+    text = _plugin()[PIPELINE].replace("\r\n", "\n")
+    for prefix in PREFIXES:
+        tool = f"{prefix}declare_healthy_baseline"
+        text = text.replace(
+            f"  - {prefix}diagnose_vibration\n",
+            f"  - {tool}\n  - {prefix}diagnose_vibration\n",
             1,
         )
-        .replace("\r\n", "\n")
-    )
+        assert tool in text
     text += '\nCall `declare_healthy_baseline(point_id="<point>")`.\n'
-    assert tool in text
     assert tool_violations(text) == []
     assert executability_violations(PIPELINE, text) == [
         f"{PIPELINE}: grants declare_healthy_baseline, which needs the user's own act"
