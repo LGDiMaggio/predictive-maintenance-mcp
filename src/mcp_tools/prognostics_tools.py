@@ -287,7 +287,9 @@ def _fitting_segment_duration(
         )
         if 1 <= fits <= MAX_TREND_SEGMENTS:
             return printed
-    return n_samples / sampling_rate
+    # Not reached at this limit: every length from the shortest that fits to
+    # the whole series fits, and printing moves a length by far fewer samples.
+    return n_samples / sampling_rate  # pragma: no cover
 
 
 def _extract_feature_series(
