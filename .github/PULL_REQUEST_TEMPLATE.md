@@ -22,6 +22,7 @@
 - [ ] Documentation updated (README, EXAMPLES.md, etc.)
 - [ ] No hardcoded paths or credentials
 - [ ] Error messages are clear and helpful
+- [ ] Every commit is signed off (`git commit -s`), certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
 
 ## Related Issues
 <!-- Use "Fixes #123" to auto-close the issue when this PR is merged -->
