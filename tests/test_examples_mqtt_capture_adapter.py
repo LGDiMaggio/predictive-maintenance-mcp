@@ -2,6 +2,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import random
 import struct
 import tempfile
 from types import SimpleNamespace
@@ -86,6 +87,7 @@ class BridgeTests(unittest.TestCase):
         self.bridge.accept("chunk", chunk(0, 1.0, 2.0))
         with self.assertRaisesRegex(ValueError, "conflicting duplicate"):
             self.bridge.accept("chunk", chunk(0, 2.0, 3.0))
+        self.assertNotIn("burst-1", self.bridge.pending)
         self.assertIsNone(self.bridge.accept("chunk", chunk(1, 3.0, 4.0)))
         self.assertEqual(list(self.output.iterdir()), [])
 
@@ -93,6 +95,7 @@ class BridgeTests(unittest.TestCase):
         self.bridge.accept("metadata", metadata())
         with self.assertRaisesRegex(ValueError, "conflicting metadata"):
             self.bridge.accept("metadata", metadata(sampling_rate=12800))
+        self.assertNotIn("burst-1", self.bridge.pending)
         self.assertIsNone(self.bridge.accept("chunk", chunk(0, 1, 2)))
         self.assertIsNone(self.bridge.accept("chunk", chunk(1, 3, 4)))
         self.assertEqual(list(self.output.iterdir()), [])
@@ -105,14 +108,14 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(list(self.output.iterdir()), [])
 
     def test_array_mapping_and_big_endian(self):
-        bridge = Collector(
+        collector = Collector(
             self.output, fields={"capture_id": "id", "values": "samples"}
         )
         meta = json.loads(metadata(sample_format="float64", byte_order="big"))
         meta["id"] = meta.pop("capture_id")
-        bridge.accept("metadata", json.dumps(meta).encode())
+        collector.accept("metadata", json.dumps(meta).encode())
         item = {"id": "burst-1", "index": 0, "total": 1, "samples": [1, -2, 3.25, 4]}
-        path = bridge.accept("chunk", json.dumps(item).encode())
+        path = collector.accept("chunk", json.dumps(item).encode())
         self.assertEqual(struct.unpack(">4d", path.read_bytes()), (1, -2, 3.25, 4))
 
     def test_retained_chunk_is_ignored(self):
@@ -147,6 +150,15 @@ class BridgeTests(unittest.TestCase):
         capture = self.bridge.accept("chunk", part)
         self.assertEqual(struct.unpack("<4f", capture.read_bytes()), (1, 2, 3, 4))
 
+    def test_real_deeply_nested_payload_rejected_without_breaking_in_flight(self):
+        self.bridge.accept("metadata", metadata())
+        self.bridge.accept("chunk", chunk(0, 1, 2))
+        nested = b"[" * 100_000 + b"]" * 100_000
+        with self.assertRaises(ValueError):
+            self.bridge.accept("chunk", nested)
+        capture = self.bridge.accept("chunk", chunk(1, 3, 4))
+        self.assertEqual(struct.unpack("<4f", capture.read_bytes()), (1, 2, 3, 4))
+
     def test_failed_data_publication_rolls_back_metadata(self):
         self.bridge.accept("metadata", metadata())
         self.bridge.accept("chunk", chunk(0, 1, 2))
@@ -163,6 +175,117 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(caught.exception.capture_id, "burst-1")
         self.assertEqual(list(self.output.iterdir()), [])
 
+    def test_limits_enforce_errors_while_in_flight_capture_completes(self):
+        now = 0
+        collector = Collector(
+            self.output,
+            ttl=5,
+            max_active=2,
+            max_bytes=16,
+            clock=lambda: now,
+        )
+        # Start a valid capture in flight (4 float32 samples = 16 bytes)
+        collector.accept("metadata", metadata(capture_id="good-1"))
+        collector.accept("chunk", chunk(0, 1.0, 2.0, capture_id="good-1"))
+
+        # 1. Message size limit (> 2 * max_bytes + 2048)
+        oversized = b'{"capture_id":"oversize","pad":"' + b"x" * 2100 + b'"}'
+        with self.assertRaisesRegex(ValueError, "message exceeds size limit"):
+            collector.accept("metadata", oversized)
+
+        # 2. Sample count cap (max_bytes // 4 == 4 for float32)
+        with self.assertRaisesRegex(ValueError, r"expected an integer in \[1, 4\]"):
+            collector.accept(
+                "metadata", metadata(capture_id="too-many-samples", sample_count=5)
+            )
+
+        # 3. Array length limit (max_bytes // 8 == 2)
+        with self.assertRaisesRegex(ValueError, "invalid or oversized sample array"):
+            collector.accept(
+                "chunk",
+                message(capture_id="big-array", index=0, total=1, values=[1, 2, 3]),
+            )
+
+        # 4. Buffer limit (two 12-byte chunks = 24 > 16)
+        collector.accept("chunk", chunk(0, 1, 2, 3, capture_id="big-buf"))
+        with self.assertRaisesRegex(ValueError, "capture exceeds buffer limit"):
+            collector.accept("chunk", chunk(1, 4, 5, 6, capture_id="big-buf"))
+        self.assertNotIn("big-buf", collector.pending)
+
+        # 5. Captures in flight limit (max_active=2: good-1 + good-2 fill slots)
+        collector.accept("metadata", metadata(capture_id="good-2"))
+        with self.assertRaisesRegex(ValueError, "too many captures in flight"):
+            collector.accept("metadata", metadata(capture_id="overflow-1"))
+        # Later chunk for refused capture is dropped silently without taking a slot
+        self.assertIsNone(
+            collector.accept("chunk", chunk(0, 1, 2, capture_id="overflow-1"))
+        )
+
+        # Already in-flight capture still completes cleanly
+        capture = collector.accept("chunk", chunk(1, 3.0, 4.0, capture_id="good-1"))
+        self.assertEqual(struct.unpack("<4f", capture.read_bytes()), (1, 2, 3, 4))
+
+    def test_blocked_table_evicts_oldest_and_expires(self):
+        now = 0
+        collector = Collector(
+            self.output,
+            ttl=5,
+            max_active=1,
+            max_blocked=2,
+            clock=lambda: now,
+        )
+        collector.accept("metadata", metadata(capture_id="active-1"))
+        for idx in (1, 2, 3):
+            with self.assertRaisesRegex(ValueError, "too many captures in flight"):
+                collector.accept("metadata", metadata(capture_id=f"refused-{idx}"))
+        # Oldest ("refused-1") evicted when "refused-3" arrived
+        self.assertEqual(list(collector.blocked.keys()), ["refused-2", "refused-3"])
+        now = 6
+        collector._expire(now)
+        self.assertEqual(collector.blocked, {})
+
+    def test_seeded_multi_producer_recovers_within_one_ttl(self):
+        rng = random.Random(2026)
+        now = 0.0
+        ttl = 10.0
+        collector = Collector(self.output, ttl=ttl, max_active=16, clock=lambda: now)
+        published_after_attack = 0
+
+        for sec in range(45):
+            now = float(sec)
+            events: list[tuple[str, bytes]] = []
+            # 4 healthy producers sending 1 valid capture/sec each (metadata + 2 chunks)
+            for prod in range(4):
+                cid = f"p{prod}-s{sec:02d}"
+                events.append(("metadata", metadata(capture_id=cid)))
+                events.append(("chunk", chunk(0, 1.0, 2.0, capture_id=cid)))
+                events.append(("chunk", chunk(1, 3.0, 4.0, capture_id=cid)))
+            # 5th producer sends invalid metadata + chunks for the first 20 seconds
+            if sec < 20:
+                for burst in range(6):
+                    bad_id = f"bad-s{sec:02d}-b{burst}"
+                    events.append(
+                        (
+                            "metadata",
+                            metadata(capture_id=bad_id, sampling_rate=-1),
+                        )
+                    )
+                    events.append(("chunk", chunk(0, 0.0, 0.0, capture_id=bad_id)))
+                    events.append(("chunk", chunk(1, 0.0, 0.0, capture_id=bad_id)))
+
+            rng.shuffle(events)
+            for kind, payload in events:
+                try:
+                    result = collector.accept(kind, payload)
+                except ValueError:
+                    continue
+                if result is not None and sec >= 20 + int(ttl):
+                    published_after_attack += 1
+
+        # All 4 producers * 15 seconds after (attack_end + 1 TTL) publish cleanly
+        self.assertEqual(published_after_attack, 4 * 15)
+        self.assertEqual(collector.pending, {})
+
 
 TOPICS = {"captures/chunk": "chunk", "captures/metadata": "metadata"}
 
@@ -173,6 +296,87 @@ def dispatch(collector, kind, payload, *, retain=False):
         TOPICS,
         SimpleNamespace(topic=f"captures/{kind}", payload=payload, retain=retain),
     )
+
+
+def test_discarded_and_refused_captures_logged_once_without_payload(tmp_path, caplog):
+    now = 0
+    collector = Collector(tmp_path, ttl=5, max_active=1, clock=lambda: now)
+    with caplog.at_level("WARNING", logger="mqtt-capture"):
+        dispatch(collector, "metadata", metadata(capture_id="c-1"))
+        # Conflicting metadata discards c-1 and logs once
+        dispatch(
+            collector,
+            "metadata",
+            metadata(capture_id="c-1", sampling_rate=12800),
+        )
+        # Follow-up messages for discarded c-1 are silently dropped
+        dispatch(collector, "chunk", chunk(0, 1, 2, capture_id="c-1"))
+        dispatch(collector, "chunk", chunk(1, 3, 4, capture_id="c-1"))
+
+        # Fill the single slot, then trigger a refused capture
+        dispatch(collector, "metadata", metadata(capture_id="c-2"))
+        dispatch(collector, "metadata", metadata(capture_id="c-3"))
+        dispatch(collector, "chunk", chunk(0, 1, 2, capture_id="c-3"))
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings == [
+        "rejected capture c-1: conflicting metadata",
+        "refused capture c-3: too many captures in flight",
+    ]
+
+
+def test_main_refuses_credentials_without_tls_for_remote_host(tmp_path, monkeypatch):
+    monkeypatch.setenv("MQTT_USERNAME", "sensor-user")
+    monkeypatch.setenv("MQTT_PASSWORD", "super-secret-pw")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "bridge.py",
+            "--host",
+            "broker.example.com",
+            "--chunks-topic",
+            "captures/chunk",
+            "--metadata-topic",
+            "captures/metadata",
+            "--output",
+            str(tmp_path),
+        ],
+    )
+    make_client = Mock()
+    monkeypatch.setattr(bridge, "mqtt_client", make_client)
+    with pytest.raises(SystemExit) as exc:
+        bridge.main()
+    assert exc.value.code == 2
+    make_client.assert_not_called()
+
+
+def test_main_allows_credentials_on_loopback_or_with_explicit_opt_in(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("MQTT_USERNAME", "sensor-user")
+    monkeypatch.setenv("MQTT_PASSWORD", "super-secret-pw")
+    for extra_args in (
+        ["--host", "127.0.0.1"],
+        ["--host", "broker.example.com", "--allow-insecure-auth"],
+    ):
+        client = Mock()
+        monkeypatch.setattr(bridge, "mqtt_client", Mock(return_value=client))
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "bridge.py",
+                *extra_args,
+                "--chunks-topic",
+                "captures/chunk",
+                "--metadata-topic",
+                "captures/metadata",
+                "--output",
+                str(tmp_path),
+            ],
+        )
+        assert bridge.main() == 0
+        client.username_pw_set.assert_called_once_with("sensor-user", "super-secret-pw")
+        client.connect.assert_called_once()
 
 
 def test_main_stops_on_write_failure(tmp_path, monkeypatch, caplog):
