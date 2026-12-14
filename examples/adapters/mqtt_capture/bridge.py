@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 from dataclasses import dataclass, field
+import ipaddress
 import json
 import logging
 import math
@@ -21,6 +22,7 @@ ENDIAN = {"little": "<", "big": ">"}
 UNITS = {"g", "m/s2", "mm/s", "m/s"}
 CAPTURE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
 MAX_CHUNKS = 4096
+MAX_BLOCKED = 1024
 DEFAULT_FIELDS = {
     "capture_id": "capture_id",
     "index": "index",
@@ -44,6 +46,22 @@ class PublicationError(OSError):
         super().__init__(f"could not publish capture {capture_id}")
 
 
+class _CaptureRejected(ValueError):
+    """Internal marker for a capture rejection already logged with its ID."""
+
+
+def _is_loopback_host(host: str) -> bool:
+    stripped = host.strip().lower()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        stripped = stripped[1:-1]
+    if stripped.rstrip(".") == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(stripped).is_loopback
+    except ValueError:
+        return False
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -65,6 +83,18 @@ def _number(value):
     return float(value)
 
 
+def _rejection_reason(exc: Exception) -> str:
+    if isinstance(exc, KeyError):
+        return "missing required field"
+    if isinstance(exc, OverflowError):
+        return "numeric value out of range"
+    if isinstance(exc, struct.error):
+        return "invalid binary sample data"
+    if isinstance(exc, TypeError):
+        return "invalid field type"
+    return str(exc) or "invalid capture payload"
+
+
 @dataclass
 class _Burst:
     deadline: float
@@ -72,7 +102,6 @@ class _Burst:
     total: int | None = None
     chunks: dict[int, tuple[str, bytes]] = field(default_factory=dict)
     size: int = 0
-    rejected: bool = False
 
 
 class Collector:
@@ -86,11 +115,18 @@ class Collector:
         ttl=30.0,
         max_active=16,
         max_bytes=4 * 1024 * 1024,
+        max_blocked=MAX_BLOCKED,
         clock=time.monotonic,
     ):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
-        if not math.isfinite(ttl) or ttl <= 0 or max_active < 1 or max_bytes < 8:
+        if (
+            not math.isfinite(ttl)
+            or ttl <= 0
+            or max_active < 1
+            or max_bytes < 8
+            or max_blocked < 1
+        ):
             raise ValueError("limits and TTL must be positive")
         self.fields = DEFAULT_FIELDS | (fields or {})
         if (
@@ -104,21 +140,29 @@ class Collector:
         self.ttl = ttl
         self.max_active = max_active
         self.max_bytes = max_bytes
+        self.max_blocked = max_blocked
         self.clock = clock
         self.pending: dict[str, _Burst] = {}
+        self.blocked: dict[str, float] = {}
 
     def _expire(self, now):
         for key in list(self.pending):
             if self.pending[key].deadline <= now:
-                state = self.pending.pop(key)
-                if not state.rejected:
-                    LOG.warning("dropped expired capture %s", key)
+                self.pending.pop(key)
+                LOG.warning("dropped expired capture %s", key)
+        for key in list(self.blocked):
+            if self.blocked[key] <= now:
+                del self.blocked[key]
 
-    def _reject(self, state):
-        state.rejected = True
-        state.chunks.clear()
-        state.size = 0
-        state.metadata = None
+    def _block(self, key, now, *, verb=None, reason=None):
+        self.pending.pop(key, None)
+        if key in self.blocked:
+            return
+        while len(self.blocked) >= self.max_blocked:
+            self.blocked.pop(next(iter(self.blocked)))
+        self.blocked[key] = now + self.ttl
+        if verb is not None and reason is not None:
+            LOG.warning("%s capture %s: %s", verb, key, reason)
 
     def _metadata(self, msg, get):
         fmt, unit = get("sample_format"), get("signal_unit")
@@ -148,7 +192,13 @@ class Collector:
             raise ValueError("provide exactly one chunk payload")
         if has_binary:
             mode = "binary"
-            data = base64.b64decode(get("data_b64"), validate=True)
+            raw_b64 = get("data_b64")
+            if not isinstance(raw_b64, str):
+                raise ValueError("invalid base64 chunk payload")
+            try:
+                data = base64.b64decode(raw_b64, validate=True)
+            except ValueError as exc:
+                raise ValueError("invalid base64 chunk payload") from exc
         else:
             mode = "array"
             values = get("values")
@@ -193,15 +243,15 @@ class Collector:
         if not isinstance(key, str) or not CAPTURE_ID.fullmatch(key):
             raise ValueError("invalid capture ID")
         target = self.directory / f"capture-{key}.bin"
-        if target.exists():
+        if target.exists() or key in self.blocked:
             return None
         if key not in self.pending:
             if len(self.pending) >= self.max_active:
-                raise ValueError("too many captures in flight")
+                reason = "too many captures in flight"
+                self._block(key, now, verb="refused", reason=reason)
+                raise _CaptureRejected(reason)
             self.pending[key] = _Burst(now + self.ttl)
         state = self.pending[key]
-        if state.rejected:
-            return None
         try:
             if kind == "metadata":
                 meta = self._metadata(msg, get)
@@ -213,13 +263,14 @@ class Collector:
             if state.metadata is None or len(state.chunks) != state.total:
                 return None
             data, meta = self._assemble(state)
-        except (ValueError, TypeError, KeyError, OverflowError, struct.error):
-            self._reject(state)
-            raise
+        except (ValueError, TypeError, KeyError, OverflowError, struct.error) as exc:
+            reason = _rejection_reason(exc)
+            self._block(key, now, verb="rejected", reason=reason)
+            raise _CaptureRejected(reason) from exc
         try:
             _publish(target, data, meta)
         except OSError as exc:
-            self._reject(state)
+            self._block(key, now)
             raise PublicationError(key, exc) from exc
         del self.pending[key]
         return target
@@ -272,6 +323,8 @@ def handle_message(collector, topics, message):
         return
     try:
         path = collector.accept(kind, message.payload, retained=message.retain)
+    except _CaptureRejected:
+        return
     except (ValueError, TypeError, KeyError, OverflowError, struct.error) as exc:
         LOG.warning("rejected MQTT payload: %s", type(exc).__name__)
     else:
@@ -286,6 +339,7 @@ def mqtt_client(collector, chunks_topic, metadata_topic):
     if len(topics) != 2 or any(not t or "+" in t or "#" in t for t in topics):
         raise ValueError("configure two distinct, exact MQTT topics")
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, clean_session=True)
+    client.suppress_exceptions = False
 
     def on_connect(connection, _data, _flags, reason, _properties):
         if reason.is_failure:
@@ -313,6 +367,11 @@ def main():
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--port", type=int)
     parser.add_argument("--tls", action="store_true", help="use system trusted CAs")
+    parser.add_argument(
+        "--allow-insecure-auth",
+        action="store_true",
+        help="allow sending MQTT credentials without TLS to a non-loopback host",
+    )
     parser.add_argument("--chunks-topic", required=True)
     parser.add_argument("--metadata-topic", required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -325,11 +384,21 @@ def main():
     )
     if not isinstance(fields, dict):
         parser.error("field map must be a JSON object")
-    collector = Collector(args.output, fields, ttl=args.ttl)
-    client = mqtt_client(collector, args.chunks_topic, args.metadata_topic)
     username, password = os.getenv("MQTT_USERNAME"), os.getenv("MQTT_PASSWORD")
     if password is not None and username is None:
         parser.error("MQTT_PASSWORD requires MQTT_USERNAME")
+    if (
+        username is not None
+        and not args.tls
+        and not args.allow_insecure_auth
+        and not _is_loopback_host(args.host)
+    ):
+        parser.error(
+            "refusing to send MQTT credentials without --tls to a non-loopback host "
+            "(pass --allow-insecure-auth on a trusted network)"
+        )
+    collector = Collector(args.output, fields, ttl=args.ttl)
+    client = mqtt_client(collector, args.chunks_topic, args.metadata_topic)
     if username is not None:
         client.username_pw_set(username, password)
     if args.tls:
