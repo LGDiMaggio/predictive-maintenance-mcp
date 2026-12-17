@@ -23,6 +23,9 @@ UNITS = {"g", "m/s2", "mm/s", "m/s"}
 CAPTURE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
 MAX_CHUNKS = 4096
 MAX_BLOCKED = 1024
+WARNING_INTERVAL = 60.0
+WARNING_BURST = 5
+WARNING_COUNTER_MAX = 2**31 - 1
 DEFAULT_FIELDS = {
     "capture_id": "capture_id",
     "index": "index",
@@ -47,7 +50,7 @@ class PublicationError(OSError):
 
 
 class _CaptureRejected(ValueError):
-    """Internal marker for a capture rejection already logged with its ID."""
+    """Internal marker for a capture rejection already handled with its ID."""
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -144,12 +147,38 @@ class Collector:
         self.clock = clock
         self.pending: dict[str, _Burst] = {}
         self.blocked: dict[str, float] = {}
+        self._warning_deadline = None
+        self._warning_count = 0
+        self._suppressed = dict.fromkeys(
+            ("payload", "rejected", "refused", "expired"), 0
+        )
+
+    def warn(self, category, message, *args):
+        """Share a bounded warning budget across all invalid-input paths."""
+        now = self.clock()
+        if self._warning_deadline is None or now >= self._warning_deadline:
+            if any(self._suppressed.values()):
+                LOG.warning(
+                    "suppressed MQTT warnings (payload=%d, rejected=%d, refused=%d, expired=%d; counts capped)",
+                    *(self._suppressed[key] for key in self._suppressed),
+                )
+            self._warning_deadline = now + WARNING_INTERVAL
+            self._warning_count = 0
+            for key in self._suppressed:
+                self._suppressed[key] = 0
+        if self._warning_count < WARNING_BURST:
+            LOG.warning(message, *args)
+            self._warning_count += 1
+        else:
+            self._suppressed[category] = min(
+                self._suppressed[category] + 1, WARNING_COUNTER_MAX
+            )
 
     def _expire(self, now):
         for key in list(self.pending):
             if self.pending[key].deadline <= now:
                 self.pending.pop(key)
-                LOG.warning("dropped expired capture %s", key)
+                self.warn("expired", "dropped expired capture %s", key)
         for key in list(self.blocked):
             if self.blocked[key] <= now:
                 del self.blocked[key]
@@ -162,13 +191,19 @@ class Collector:
             self.blocked.pop(next(iter(self.blocked)))
         self.blocked[key] = now + self.ttl
         if verb is not None and reason is not None:
-            LOG.warning("%s capture %s: %s", verb, key, reason)
+            self.warn(verb, "%s capture %s: %s", verb, key, reason)
 
     def _metadata(self, msg, get):
         fmt, unit = get("sample_format"), get("signal_unit")
-        order = msg.get(self.fields["byte_order"], "little")
+        order_field = self.fields["byte_order"]
+        order = msg.get(order_field)
         rate = _number(get("sampling_rate"))
-        if fmt not in FORMATS or unit not in UNITS or order not in ENDIAN or rate <= 0:
+        if (
+            fmt not in FORMATS
+            or unit not in UNITS
+            or (order_field in msg and order not in ENDIAN)
+            or rate <= 0
+        ):
             raise ValueError("unsupported or invalid signal declaration")
         width = struct.calcsize(FORMATS[fmt])
         count = _int(get("sample_count"), 1, self.max_bytes // width)
@@ -260,6 +295,13 @@ class Collector:
                 state.metadata = meta
             else:
                 self._chunk(msg, get, state)
+            if (
+                state.metadata is not None
+                and state.metadata["byte_order"] is None
+                and state.chunks
+                and next(iter(state.chunks.values()))[0] == "binary"
+            ):
+                raise ValueError("binary captures require explicit byte_order")
             if state.metadata is None or len(state.chunks) != state.total:
                 return None
             data, meta = self._assemble(state)
@@ -278,6 +320,9 @@ class Collector:
     def _assemble(self, state):
         meta = state.metadata.copy()
         count = meta.pop("sample_count")
+        # Only array captures can reach assembly without a declared byte order.
+        if meta["byte_order"] is None:
+            meta["byte_order"] = "little"
         fmt = ENDIAN[meta["byte_order"]] + FORMATS[meta["sample_format"]]
         width = struct.calcsize(fmt)
         data = b"".join(state.chunks[index][1] for index in range(state.total))
@@ -326,7 +371,7 @@ def handle_message(collector, topics, message):
     except _CaptureRejected:
         return
     except (ValueError, TypeError, KeyError, OverflowError, struct.error) as exc:
-        LOG.warning("rejected MQTT payload: %s", type(exc).__name__)
+        collector.warn("payload", "rejected MQTT payload: %s", type(exc).__name__)
     else:
         if path is not None:
             LOG.info("published %s", path.name)

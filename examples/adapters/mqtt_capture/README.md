@@ -26,6 +26,11 @@ credentials without `--tls` to a non-loopback host (`localhost`, `127.0.0.0/8`,
 or `::1`). On an isolated, trusted plant network where TLS is not used, pass
 `--allow-insecure-auth` explicitly to opt in.
 
+Configure two distinct, exact topics; MQTT topic wildcards (`+` or `#`) are
+not supported. If the broker refuses a connection or subscription, the
+adapter logs an error and keeps running. Connection refusal can be retried by
+the MQTT client; a refused subscription is not retried until reconnect.
+
 ### Message contract
 
 Send UTF-8 JSON objects with a unique `capture_id` per acquisition. IDs are
@@ -47,7 +52,9 @@ in every chunk. These example messages may arrive in either order:
 
 Use either `values` or `data_b64` (base64-encoded raw bytes) throughout a
 capture. Both support single-channel `float32` and `float64`, with little or
-big endian bytes. Supported units are `g`, `m/s2`, `mm/s`, and `m/s`. Binary
+big endian bytes. Metadata for a `data_b64` capture must explicitly declare
+`byte_order` as `little` or `big`; without it the capture is rejected. For
+`values`, `byte_order` is optional and defaults to little endian. Supported units are `g`, `m/s2`, `mm/s`, and `m/s`. Binary
 payloads must already be calibrated into the declared unit. The adapter does not
 guess calibration or infer a unit. For flat vendor payloads, pass
 `--field-map path/to/fields.json` with overrides such as
@@ -57,7 +64,7 @@ be unique; nested/vendor-specific envelopes need normalization upstream.
 ### Delivery, security, and files
 
 - **Publisher trust:** Any client able to publish on the chunks or metadata
-  topic is trusted—it can create captures that `load_signal` reads as
+  topic is trusted: it can create captures that `load_signal` reads as
   measurements, discard captures in flight, or occupy all active slots. Limit
   publishing on both topics to the acquisition producers with broker ACLs.
 - The subscriber requests QoS 1 with a clean session. Publish at QoS 1 for
@@ -78,7 +85,11 @@ be unique; nested/vendor-specific envelopes need normalization upstream.
   new or pending capture (invalid or conflicting metadata, conflicting
   duplicate chunk, inconsistent chunk count, mixed encodings, non-finite
   samples, or buffer/count limit violation) discards that whole capture
-  immediately, frees its active slot, and logs the capture ID and reason once.
+  immediately and frees its active slot. Rejection, refusal and expiry details
+  share a warning budget with malformed payloads: at most five individual
+  warnings per 60-second window, followed by a summary of suppressed counts
+  by category at the next warning event after the window. Publication errors
+  are always logged.
   Refused captures (when all 16 active slots are full) and rejected capture IDs
   are remembered outside the active slot table in a bounded table (up to 1,024
   IDs, oldest evicted first) until their TTL expires, so later messages for
@@ -90,8 +101,10 @@ be unique; nested/vendor-specific envelopes need normalization upstream.
   The adapter checks expiry on the next received message. Each capture is
   limited to 4 MiB and 4,096 chunks. Array payloads use eight buffer bytes per
   sample regardless of the declared output format, so their maximum is 524,288
-  samples per capture. These are application limits, not broker packet-size
-  limits.
+  samples per capture. Each MQTT message has a JSON size limit of 8 MiB plus
+  2 KiB, checked before its capture ID is read. Split large array captures
+  into multiple chunks; the encoded size depends on how the numbers are
+  written. These are application limits, not broker packet-size limits.
 - Use one writer per output directory on a local filesystem that supports hard
   links (such as ext4 or NTFS). The companion is published before the final
   `.bin`. A process crash between those steps can leave an orphan companion,

@@ -30,6 +30,7 @@ def metadata(**overrides):
                 "sample_count": 4,
                 "sampling_rate": 25600,
                 "signal_unit": "g",
+                "byte_order": "little",
             }
             | overrides
         )
@@ -247,43 +248,69 @@ class BridgeTests(unittest.TestCase):
     def test_seeded_multi_producer_recovers_within_one_ttl(self):
         rng = random.Random(2026)
         now = 0.0
-        ttl = 10.0
-        collector = Collector(self.output, ttl=ttl, max_active=16, clock=lambda: now)
-        published_after_attack = 0
+        ttl = 5.0
+        collector = Collector(self.output, ttl=ttl, max_active=2, clock=lambda: now)
 
-        for sec in range(45):
-            now = float(sec)
-            events: list[tuple[str, bytes]] = []
-            # 4 healthy producers sending 1 valid capture/sec each (metadata + 2 chunks)
-            for prod in range(4):
-                cid = f"p{prod}-s{sec:02d}"
-                events.append(("metadata", metadata(capture_id=cid)))
-                events.append(("chunk", chunk(0, 1.0, 2.0, capture_id=cid)))
-                events.append(("chunk", chunk(1, 3.0, 4.0, capture_id=cid)))
-            # 5th producer sends invalid metadata + chunks for the first 20 seconds
-            if sec < 20:
-                for burst in range(6):
-                    bad_id = f"bad-s{sec:02d}-b{burst}"
-                    events.append(
-                        (
-                            "metadata",
-                            metadata(capture_id=bad_id, sampling_rate=-1),
-                        )
-                    )
-                    events.append(("chunk", chunk(0, 0.0, 0.0, capture_id=bad_id)))
-                    events.append(("chunk", chunk(1, 0.0, 0.0, capture_id=bad_id)))
+        def send(at, kind, payload):
+            nonlocal now
+            now = at
+            return collector.accept(kind, payload)
 
+        holders = ["holding-0", "holding-1"]
+        refused = ["refused-0", "refused-1"]
+        for cid in holders:
+            send(0, "metadata", metadata(capture_id=cid))
+        self.assertEqual(len(collector.pending), collector.max_active)
+
+        # Declarations are refused while holders fill the table. Delayed
+        # fragments from these producers cannot complete without declarations.
+        for cid in refused:
+            with self.assertRaisesRegex(ValueError, "too many captures in flight"):
+                send(0.9, "metadata", metadata(capture_id=cid))
+        for cid in holders:
+            self.assertIsNotNone(
+                send(1, "chunk", chunk(0, 1, 2, 3, 4, capture_id=cid, total=1))
+            )
+        rng.shuffle(refused)
+        for offset, cid in enumerate(refused):
+            send(1.2 + offset * 0.1, "chunk", chunk(0, 1, 2, capture_id=cid))
+        end_of_bad_traffic = now
+
+        # Normal offered load fits exactly in two active slots. On the old
+        # code, both delayed fragments squat for a full TTL, refusing every
+        # legitimate attempt before this deadline.
+        recovered = set()
+        for tick in range(2, 6):
+            ids = [f"valid-{producer}-{tick}" for producer in range(2)]
+            events = [
+                (kind, body)
+                for cid in ids
+                for kind, body in (
+                    ("metadata", metadata(capture_id=cid)),
+                    ("chunk", chunk(0, 1, 2, capture_id=cid)),
+                    ("chunk", chunk(1, 3, 4, capture_id=cid)),
+                )
+            ]
             rng.shuffle(events)
-            for kind, payload in events:
+            for offset, (kind, body) in enumerate(events):
                 try:
-                    result = collector.accept(kind, payload)
+                    result = send(tick + offset * 0.05, kind, body)
                 except ValueError:
                     continue
-                if result is not None and sec >= 20 + int(ttl):
-                    published_after_attack += 1
+                if result and now <= end_of_bad_traffic + ttl:
+                    self.assertEqual(
+                        struct.unpack("<4f", result.read_bytes()), (1, 2, 3, 4)
+                    )
+                    recovered.add(result.stem)
 
-        # All 4 producers * 15 seconds after (attack_end + 1 TTL) publish cleanly
-        self.assertEqual(published_after_attack, 4 * 15)
+        self.assertEqual(
+            recovered,
+            {
+                f"capture-valid-{producer}-{tick}"
+                for tick in range(2, 6)
+                for producer in range(2)
+            },
+        )
         self.assertEqual(collector.pending, {})
 
 
@@ -323,6 +350,81 @@ def test_discarded_and_refused_captures_logged_once_without_payload(tmp_path, ca
         "rejected capture c-1: conflicting metadata",
         "refused capture c-3: too many captures in flight",
     ]
+
+
+@pytest.mark.parametrize("metadata_first", [True, False])
+def test_binary_requires_declared_byte_order(tmp_path, metadata_first):
+    collector = Collector(tmp_path)
+    fields = json.loads(metadata())
+    del fields["byte_order"]
+    inputs = [
+        ("metadata", json.dumps(fields).encode()),
+        ("chunk", chunk(0, 1, 2, 3, 4, total=1)),
+    ]
+    if not metadata_first:
+        inputs.reverse()
+    assert collector.accept(*inputs[0]) is None
+    with pytest.raises(ValueError, match="explicit byte_order"):
+        collector.accept(*inputs[1])
+    assert not collector.pending
+    assert not list(tmp_path.iterdir())
+
+
+def test_explicit_big_endian_binary_and_array_default(tmp_path):
+    collector = Collector(tmp_path, fields={"byte_order": "order"})
+
+    def declaration(cid, **overrides):
+        values = json.loads(metadata(capture_id=cid))
+        del values["byte_order"]
+        return json.dumps(values | overrides).encode()
+
+    expected = (0.5, -2.0, 1.25, 3.5)
+    for cid, payload, order, fmt in (
+        (
+            "be",
+            {"data_b64": base64.b64encode(struct.pack(">4f", *expected)).decode()},
+            {"order": "big"},
+            ">4f",
+        ),
+        ("array", {"values": expected}, {}, "<4f"),
+    ):
+        collector.accept("metadata", declaration(cid, **order))
+        capture = collector.accept(
+            "chunk", message(capture_id=cid, index=0, total=1, **payload)
+        )
+        assert struct.unpack(fmt, capture.read_bytes()) == expected
+        sidecar = capture.with_name(capture.stem + "_metadata.json")
+        assert json.loads(sidecar.read_text())["byte_order"] == order.get(
+            "order", "little"
+        )
+
+
+def test_invalid_traffic_shares_warning_budget_and_reports_counts(tmp_path, caplog):
+    now = 0.0
+    collector = Collector(tmp_path, ttl=5, max_active=1, clock=lambda: now)
+    with caplog.at_level("WARNING", logger="mqtt-capture"):
+        for _ in range(100):
+            dispatch(collector, "chunk", b"private-not-json")
+        for idx in range(100):
+            dispatch(
+                collector,
+                "metadata",
+                metadata(capture_id=f"bad-{idx}", sampling_rate=-1),
+            )
+        dispatch(collector, "metadata", metadata(capture_id="held"))
+        dispatch(collector, "metadata", metadata(capture_id="refused"))
+        now = 5
+        dispatch(collector, "chunk", b"private-not-json")
+        assert len(caplog.records) == 5
+        assert "private" not in caplog.text
+        now = 60
+        dispatch(collector, "chunk", b"private-not-json")
+        assert len(caplog.records) == 7
+        assert (
+            "payload=96, rejected=100, refused=1, expired=1"
+            in caplog.records[-2].message
+        )
+        assert "rejected MQTT payload" in caplog.records[-1].message
 
 
 def test_main_refuses_credentials_without_tls_for_remote_host(tmp_path, monkeypatch):
@@ -397,6 +499,8 @@ def test_main_stops_on_write_failure(tmp_path, monkeypatch, caplog):
 
     def make_client(collector, _chunks_topic, _metadata_topic):
         def run_loop():
+            for _ in range(20):
+                dispatch(collector, "chunk", b"not-json")
             dispatch(collector, "metadata", metadata())
             dispatch(collector, "chunk", chunk(0, 1, 2))
             dispatch(collector, "chunk", chunk(1, 3, 4))
