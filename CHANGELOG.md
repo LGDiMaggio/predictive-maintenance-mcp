@@ -917,6 +917,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Code gives them when a plugin starts the server itself, so the agent keeps
   its tools in that setup. The plugin does not start the server yet (plugin
   1.5.10).
+- **`generate_maintenance_recommendations` no longer returns a bearing
+  replacement.** For `outer_race`, `inner_race`, `ball` and `cage` it now says
+  that it gives no maintenance action and that bearing work needs the
+  inspection or other evidence that establishes the fault. The accepted values
+  and the zone and machine-level actions do not change. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0
+  rule.
 - Over stdio, the server lists its tools at once and loads its scientific libraries before the first tool call, so a slow first start is less likely to make the client give up. The list comes from a file generated from the same tools: the server uses it only when it was generated for the installed versions, and checks it against the real tools before any call runs. Otherwise it loads everything first, as before.
 
 ### Fixed
