@@ -1,5 +1,7 @@
 # Machinery Diagnostics - Complete Examples
 
+> **Some sample answers below come from an earlier version.** Examples 2, 4 and 7 call a bearing fault detected or confirmed, and Examples 2 and 4 advise replacing the bearing, from one recording. One recording cannot establish a bearing fault or its type. Today the server says what the evidence is consistent with, and asks for a comparison or other independent evidence.
+
 This guide provides step-by-step examples of complete diagnostic workflows using the Machinery Diagnostics MCP Server.
 
 ## Table of Contents
@@ -1594,11 +1596,7 @@ Save analysis results over time to track:
 - Anomaly ratio progression (ML models)
 
 ### Tip 10: Safety First
-If ISO returns Zone D or envelope shows strong BPFI/BPFO:
-- **Stop operation immediately**
-- **Inspect bearing visually**
-- **Do not restart until repaired**
-- High anomaly ratios (>50%) also warrant immediate inspection
+If the ISO assessment returns Zone D, the server recommends stopping the machine and inspecting it. The person responsible for the machine decides, with operating context the server does not have. A line at a bearing frequency, or a high anomaly ratio, in one recording is a lead to check. It is not a reason on its own to stop the machine or work on the bearing.
 
 ---
 

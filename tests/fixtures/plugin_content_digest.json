@@ -55,6 +55,10 @@
     {
       "version": "1.5.10",
       "digest": "dc1fce26efa7c43c69f139aee0913cf5d9dfeef11856daeb06009f65ff8cfbe1"
+    },
+    {
+      "version": "1.5.11",
+      "digest": "4f31fcef51aa209c46fd346f19ddbd91fb375225edcb615c5ca91747d50e90df"
     }
   ]
 }
