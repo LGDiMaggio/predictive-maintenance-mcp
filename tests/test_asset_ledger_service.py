@@ -3602,6 +3602,7 @@ class TestCorroborationRuleLineages:
         before = assess_change(view, ASSET, POINT)
 
         written = 0
+        response = None
         for call in range(3):
             response = reprocess(
                 store,
