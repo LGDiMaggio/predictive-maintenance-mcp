@@ -27,7 +27,7 @@ from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_all_bearing_faults,
 )
 
-NO_MODEL = "nonexistent_model_shaft_order_line"
+NO_MODEL = None
 ROUTINE = "Continue routine monitoring per maintenance schedule."
 
 #: The approved model-facing sentences, rendered (W1-R and W2-R of the owner

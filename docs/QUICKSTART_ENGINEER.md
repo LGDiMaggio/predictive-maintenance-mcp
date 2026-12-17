@@ -44,6 +44,7 @@ Name it `<signal name>_metadata.json`, next to the signal (`drive_end.csv` and `
 ### The shaft speed and the bearing
 
 - Every diagnosis needs the shaft speed. State it in the prompt ("the shaft runs at 1480 rpm") or declare it in the `measurement` object; without a source the diagnosis is refused rather than defaulted.
+- Use the speed measured during the recording, not the nameplate value. If the speed is off by a percent or two, other lines, such as shaft or supply harmonics, can look like bearing lines. A correct speed removes this error only: a healthy bearing can still show bearing lines.
 - Fault-frequency matching needs the bearing: a designation present in the catalog (for example `6205`), the four characteristic frequencies in Hz, or the geometry (number of rolling elements, ball and pitch diameters). Give it in the prompt, or ask the server to read it from the machine manual (next section).
 
 ### Example

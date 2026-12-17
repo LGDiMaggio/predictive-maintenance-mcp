@@ -110,7 +110,7 @@ RATE_TEST_LEVEL = 0.001
 SENSITIVITY_BAR = 0.95
 
 #: No anomaly model: these scenarios isolate the bearing evidence.
-NO_MODEL = "nonexistent_model_bearing_specificity"
+NO_MODEL = None
 
 #: A recommendation to replace a bearing, in any of the usual words.
 BEARING_REPLACEMENT = re.compile(
