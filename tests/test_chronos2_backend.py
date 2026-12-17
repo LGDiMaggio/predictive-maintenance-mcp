@@ -807,9 +807,7 @@ def test_server_start_starts_the_opt_in_preload_once(monkeypatch):
 
     order: list[str] = []
     monkeypatch.setattr(srv, "_setup_environment", lambda: order.append("setup"))
-    monkeypatch.setattr(
-        srv.chronos2_backend, "preload_if_requested", lambda: order.append("preload")
-    )
+    monkeypatch.setattr(cb, "preload_if_requested", lambda: order.append("preload"))
     monkeypatch.setattr(
         srv.mcp, "run", MagicMock(side_effect=lambda **_: order.append("run"))
     )
