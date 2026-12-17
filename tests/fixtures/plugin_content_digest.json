@@ -57,8 +57,12 @@
       "digest": "dc1fce26efa7c43c69f139aee0913cf5d9dfeef11856daeb06009f65ff8cfbe1"
     },
     {
+      "version": "1.5.11",
+      "digest": "4f31fcef51aa209c46fd346f19ddbd91fb375225edcb615c5ca91747d50e90df"
+    },
+    {
       "version": "1.5.12",
-      "digest": "f81366700781d8d5984ea99988cb20df0ec92b4ec96bbe16e5f55ea4978a31b3"
+      "digest": "382196b09c84e746e9742de74151aa21e6604eaca37b3189e8fad33a07c8d09d"
     }
   ]
 }

@@ -45,6 +45,7 @@ resource as a tool). This guard makes silent drift impossible:
   roles, quantities, units, sensitivity units and sources, DC policies, time
   units, dialect and encoding tokens, value statuses, validation outcomes),
   both ways, and the role row must name exactly the importable roles.
+- ``EXAMPLES.md`` gets the same call-shape sweep.
 
 If this test fails after an intentional signature change, fix the docs, not
 the guard: the docs are a public API surface.
@@ -101,6 +102,7 @@ README = REPO_ROOT / "README.md"
 TOOL_CATALOG = REPO_ROOT / "docs" / "TOOL_CATALOG.md"
 ADAPTER_GUIDE = REPO_ROOT / "docs" / "ADAPTER_GUIDE.md"
 IMPORT_GUIDE = REPO_ROOT / "docs" / "IMPORT_GUIDE.md"
+EXAMPLES = REPO_ROOT / "EXAMPLES.md"
 
 # A documented call: snake_case identifier (>= 1 underscore, all lowercase —
 # every registered endpoint matches this) IMMEDIATELY followed by "(" so that
@@ -1390,6 +1392,24 @@ class TestImportGuideDocumentedCalls:
             "validate_signal_import",
             "import_signal_file",
         } <= calls, calls
+
+
+# ---------------------------------------------------------------------------
+# EXAMPLES.md: every documented call is executable
+# ---------------------------------------------------------------------------
+
+
+class TestExamplesDocumentedCalls:
+    def test_all_calls_executable(self, endpoints):
+        text = EXAMPLES.read_text(encoding="utf-8")
+        violations = validate_documented_calls(text, endpoints, "EXAMPLES.md")
+        assert violations == [], "\n".join(violations)
+
+    def test_examples_contain_calls(self):
+        """Anti-rot: the examples DO contain call snippets to validate
+        (protects against a regression that silently matches nothing)."""
+        total = len(extract_calls(EXAMPLES.read_text(encoding="utf-8")))
+        assert total >= 5, f"only {total} documented calls found in EXAMPLES.md"
 
 
 # ---------------------------------------------------------------------------

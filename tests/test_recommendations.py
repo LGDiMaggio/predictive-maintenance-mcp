@@ -1,10 +1,24 @@
 """Tests for decision_support.recommendations — ISO 13374 Block 6."""
 
 import pytest
+from test_bearing_specificity import BEARING_MAINTENANCE
 
 from predictive_maintenance_mcp.decision_support.recommendations import (
     generate_recommendations,
 )
+
+#: The exact entry of each bearing fault type: it withholds an action.
+BEARING_ENTRIES = {
+    fault: f"Bearing {element}: no maintenance action from this tool. Plan bearing "
+    f"work only from the inspection or other evidence that establishes the fault "
+    f"and its extent."
+    for fault, element in (
+        ("outer_race", "outer race"),
+        ("inner_race", "inner race"),
+        ("ball", "rolling element"),
+        ("cage", "cage"),
+    )
+}
 
 
 class TestGenerateRecommendations:
@@ -77,15 +91,31 @@ class TestGenerateRecommendations:
         assert "BPFO" in msg
         assert "outer_race" in msg and "looseness" in msg
 
-    def test_caller_supplied_fault_keeps_its_action_and_is_not_called_detected(self):
-        """T1 PR C: the action texts are unchanged; the description says the
-        fault type came from the caller and is not verified, never that it
-        was detected."""
+    @pytest.mark.parametrize("spelling", [str.lower, str.upper])
+    @pytest.mark.parametrize("zone", ["A", "B", "C", "D", "X"])
+    @pytest.mark.parametrize("fault", sorted(BEARING_ENTRIES))
+    def test_a_bearing_fault_type_returns_no_maintenance_action(
+        self, fault, zone, spelling
+    ):
+        """No zone and no spelling turns an unverified bearing fault type into
+        work on the bearing; the zone's own entry comes first, unchanged."""
+        zone_only = generate_recommendations(zone)
+        recs = generate_recommendations(zone, fault_types=[spelling(fault)])
+
+        assert recs[:1] == zone_only
+        assert [(r["action"], r["urgency"]) for r in recs[1:]] == [
+            (BEARING_ENTRIES[fault], zone_only[0]["urgency"])
+        ]
+        assert not BEARING_MAINTENANCE.search(recs[1]["action"])
+
+    def test_caller_supplied_fault_is_not_called_detected(self):
+        """The description says the fault type came from the caller and is not
+        verified, never that it was detected."""
         recs = generate_recommendations("B", fault_types=["outer_race"])
 
         assert [(r["action"], r["urgency"]) for r in recs] == [
             ("Schedule inspection", "medium"),
-            ("Replace bearing, check alignment", "medium"),
+            (BEARING_ENTRIES["outer_race"], "medium"),
         ]
         assert recs[1]["description"] == (
             "Fault type supplied by the caller (outer_race); this tool does not "
@@ -98,7 +128,7 @@ class TestGenerateRecommendations:
 
         assert recs[0]["action"] == "Immediate shutdown recommended"
         assert recs[0]["urgency"] == "critical"
-        assert recs[1]["action"] == "Replace bearing, inspect shaft condition"
+        assert recs[1]["action"] == BEARING_ENTRIES["inner_race"]
 
     def test_vocabulary_covers_canonical_bearing_faults(self):
         """VALID_FAULT_TYPES includes every canonical bearing fault."""

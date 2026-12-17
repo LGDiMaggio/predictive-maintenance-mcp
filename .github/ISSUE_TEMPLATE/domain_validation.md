@@ -35,4 +35,4 @@ assignees: ''
 
 ## Data Shared
 <!-- If you're sharing anonymized data for our test suite, describe it here -->
-- [ ] I'm attaching anonymized vibration data that can be included in the project (CC BY-NC-SA 4.0)
+- [ ] I'm attaching anonymized vibration data that I have the right to share, and I state its source and license below

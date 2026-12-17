@@ -194,6 +194,20 @@ class TestPluginRecommendationCalls:
         ]
         assert offending == [], "\n".join(offending)
 
+    def test_the_pipeline_agent_never_passes_a_bearing_fault_type(self):
+        """Also on an older server, whose table answers a bearing fault type
+        with a replacement."""
+        agent = REPO_ROOT / "plugin" / "agents" / "diagnostic-pipeline.md"
+        flat = " ".join(agent.read_text(encoding="utf-8").split())
+        assert (
+            "the tool does not verify fault types. Never pass outer_race, "
+            "inner_race, ball or cage: a current server returns no maintenance "
+            "action for them, and an older one returns a replacement that its "
+            "evidence does not support. Pass misalignment, unbalance or looseness "
+            "only when the user states an independently established fault (for "
+            "example by inspection)"
+        ) in flat
+
     def test_a_workflow_that_checks_with_a_speed_reports_with_it(self):
         """Without a speed the envelope report's shaft-order and sideband
         tests do not run, so a plugin file that passes rpm to
