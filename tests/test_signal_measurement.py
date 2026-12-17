@@ -1075,7 +1075,16 @@ class TestPackaging:
             for name in setuptools_config["packages"]
             if name.startswith("predictive_maintenance_mcp.")
         }
-        assert declared == on_disk
+        # The one data-only package: it ships the bearing catalog from its
+        # place outside src/ and must hold no source.
+        data_only = {"bearing_catalogs": "resources/bearing_catalogs"}
+        assert declared == on_disk | set(data_only)
+        for sub, folder in data_only.items():
+            assert (
+                setuptools_config["package-dir"][f"predictive_maintenance_mcp.{sub}"]
+                == folder
+            )
+            assert not list((REPO_ROOT / folder).rglob("*.py"))
         for sub in on_disk:
             assert setuptools_config["package-dir"][
                 f"predictive_maintenance_mcp.{sub}"

@@ -102,6 +102,7 @@ packages = [
     "predictive_maintenance_mcp.prognostics",
     "predictive_maintenance_mcp.asset_ledger",
     "predictive_maintenance_mcp.mcp_tools",
+    "predictive_maintenance_mcp.bearing_catalogs",
 ]
 
 [tool.setuptools.package-dir]
@@ -115,6 +116,11 @@ predictive_maintenance_mcp = "src"
 "predictive_maintenance_mcp.mcp_tools" = "src/mcp_tools"
 "predictive_maintenance_mcp.prognostics" = "src/prognostics"
 "predictive_maintenance_mcp.asset_ledger" = "src/asset_ledger"
+# Data only: the bearing catalog, shipped from its one place in the repository.
+"predictive_maintenance_mcp.bearing_catalogs" = "resources/bearing_catalogs"
+
+[tool.setuptools.package-data]
+"predictive_maintenance_mcp.bearing_catalogs" = ["common_bearings_catalog.json"]
 
 [project.optional-dependencies]
 docs = [

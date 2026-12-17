@@ -465,6 +465,14 @@ def generate_envelope_report(signal_id: str) -> dict[str, Any]:
     return {"file_path": _write(target, "<html></html>")}
 
 
+def search_bearing_catalog(bearing_id: str) -> dict[str, Any]:
+    if MODE == "catalog-missing" or (MODE == "catalog-incomplete" and bearing_id == "UER204"):
+        return {"status": "not_found", "bearing_id": bearing_id}
+    if MODE == "catalog-without-source":
+        return {"designation": bearing_id, "source": " "}
+    return {"designation": bearing_id, "source": "a stub reference"}
+
+
 def rogue_tool() -> dict[str, Any]:
     return {}
 
@@ -480,6 +488,8 @@ for function in (
     app.tool()(function)
 if MODE == "extra-tool":
     app.tool()(rogue_tool)
+if MODE.startswith("catalog"):
+    app.tool()(search_bearing_catalog)
 if MODE == "schema-required-not-a-list":
     app._tool_manager.get_tool("analyze_envelope").parameters = {
         "type": "object",
@@ -674,6 +684,48 @@ class TestProtocolVersion:
         assert finding.evidence["versions"]["negotiated"]
         # An observation, not a verdict: the run still passes.
         assert result.status == "pass"
+
+
+class TestInstalledCatalog:
+    """An installed package must find every bearing of its catalog."""
+
+    def _installed(self, chain_stub, mode, tmp_path):
+        inventory = tmp_path / "catalog-inventory.json"
+        names = (*mcp_smoke.CHAIN_TOOLS, "search_bearing_catalog")
+        inventory.write_text(
+            json.dumps({"tools": {name: {} for name in names}}), encoding="utf-8"
+        )
+        return _run(chain_stub(mode), inventory, installed=True)
+
+    def test_a_complete_catalog_passes(self, chain_stub, tmp_path):
+        result = self._installed(chain_stub, "catalog", tmp_path)
+        assert (result.status, _rule(result, "bearing-catalog-not-shipped")) == (
+            "pass",
+            [],
+        )
+        assert result.facts["bearing_catalog"] == {
+            "6203": "found",
+            "6205": "found",
+            "UER204": "found",
+        }
+
+    @pytest.mark.parametrize(
+        "mode, missing",
+        [
+            ("catalog-missing", ["6203", "6205", "UER204"]),
+            ("catalog-incomplete", ["UER204"]),
+            ("catalog-without-source", ["6203", "6205", "UER204"]),
+        ],
+    )
+    def test_a_bearing_that_is_not_served_with_its_source_fails(
+        self, chain_stub, tmp_path, mode, missing
+    ):
+        result = self._installed(chain_stub, mode, tmp_path)
+        assert (result.status, result.exit_code) == ("fail", 1)
+        findings = _rule(result, "bearing-catalog-not-shipped")
+        assert sorted(f.subject for f in findings) == [
+            f"search_bearing_catalog {name}" for name in missing
+        ]
 
 
 class TestInstallationProbe:
