@@ -21,6 +21,7 @@ before they listen.
 
 import asyncio
 import json
+import logging
 import os
 import queue
 import re
@@ -558,3 +559,403 @@ def test_a_network_transport_loads_everything_before_it_listens(transport):
     assert seen["tools"] == 44
     assert seen["catalog_used"] is False
     assert seen["threads"] == []
+
+
+# ---------------------------------------------------------------------------
+# The same decisions, driven directly in this process: the loader, the wait,
+# the background load and main's choice of start, with fakes in place of the
+# tool modules and of the server's run loop.
+# ---------------------------------------------------------------------------
+
+
+class _Request:
+    def __init__(self, request_id, method):
+        self.request_id = request_id
+        self.method = method
+
+
+class _Records(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.DEBUG)
+        self.messages: list[str] = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+@pytest.fixture
+def records():
+    from predictive_maintenance_mcp import server
+
+    handler = _Records()
+    server.logger.addHandler(handler)
+    yield handler.messages
+    server.logger.removeHandler(handler)
+
+
+@pytest.fixture
+def no_tool_modules(monkeypatch):
+    """Registration and the transport record, observed instead of done."""
+    from predictive_maintenance_mcp import mcp_tools
+    from predictive_maintenance_mcp.mcp_tools import import_tools
+
+    events: list = []
+    monkeypatch.setattr(
+        import_tools,
+        "configure_server_transport",
+        lambda *args: events.append(("transport", args)),
+    )
+    monkeypatch.setattr(
+        mcp_tools, "register_all", lambda target: events.append(("register", target))
+    )
+    return events
+
+
+def test_the_loader_records_the_transport_then_registers_then_verifies(
+    no_tool_modules,
+):
+    from predictive_maintenance_mcp import server
+
+    loader = server._ToolLoader()
+    loader.load(("stdio", "127.0.0.1"), verify=lambda: no_tool_modules.append("verify"))
+    loader.load(("stdio", "127.0.0.1"), verify=lambda: no_tool_modules.append("again"))
+
+    assert no_tool_modules == [
+        ("transport", ("stdio", "127.0.0.1")),
+        ("register", server._server),
+        "verify",
+    ]
+    assert loader.ready and loader.error is None
+
+
+def test_a_failed_load_is_final_and_raised_again(no_tool_modules):
+    from predictive_maintenance_mcp import server
+
+    failure = RuntimeError("the prepared catalog does not match the server's tools")
+
+    def verify():
+        raise failure
+
+    loader = server._ToolLoader()
+    with pytest.raises(RuntimeError) as first:
+        loader.load(("stdio", "127.0.0.1"), verify=verify)
+    with pytest.raises(RuntimeError) as second:
+        loader.load(("stdio", "127.0.0.1"), verify=lambda: None)
+
+    assert first.value is failure and second.value is failure
+    assert loader.error is failure and not loader.ready
+    assert [event[0] for event in no_tool_modules] == ["transport", "register"]
+
+
+def test_an_attribute_error_while_loading_mcp_is_named_as_a_load_failure(monkeypatch):
+    from predictive_maintenance_mcp import server
+
+    class Mismatched:
+        def load(self, transport=None, verify=None):
+            raise AttributeError("module 'numpy' has no attribute 'float'")
+
+    monkeypatch.setattr(server, "_tools", Mismatched())
+    with pytest.raises(ImportError) as failed:
+        server.__getattr__("mcp")
+
+    assert str(failed.value) == (
+        "The server could not load its tools and cannot run. "
+        "AttributeError: module 'numpy' has no attribute 'float'"
+    )
+    assert isinstance(failed.value.__cause__, AttributeError)
+
+
+def test_a_call_waits_for_the_tools_and_a_change_stream_does_not(monkeypatch):
+    import anyio
+
+    from predictive_maintenance_mcp import server
+
+    loader = server._ToolLoader()
+    monkeypatch.setattr(server, "_tools", loader)
+    ran: list = []
+
+    async def call_next(request):
+        ran.append(request.method)
+        return request.request_id
+
+    async def scenario():
+        monkeypatch.setattr(server, "_arrival_order", anyio.Lock())
+        answers: list = []
+
+        async def call():
+            answers.append(
+                await server._wait_for_tools(_Request(3, "tools/call"), call_next)
+            )
+
+        with anyio.fail_after(10):
+            async with anyio.create_task_group() as group:
+                group.start_soon(call)
+                await anyio.sleep(SILENCE_S)
+                assert ran == []
+                listen = _Request(4, "subscriptions/listen")
+                assert await server._wait_for_tools(listen, call_next) == 4
+                assert ran == ["subscriptions/listen"]
+                loader.ready = True
+        return answers
+
+    assert anyio.run(scenario) == [3]
+    assert ran == ["subscriptions/listen", "tools/call"]
+
+
+def test_a_failed_load_is_the_error_of_a_waiting_call(monkeypatch):
+    import anyio
+
+    from predictive_maintenance_mcp import server
+
+    loader = server._ToolLoader()
+    loader.error = ImportError("DLL load failed while importing _stats")
+    monkeypatch.setattr(server, "_tools", loader)
+
+    async def call_next(request):
+        pytest.fail("a call ran after a failed load")
+
+    async def scenario():
+        monkeypatch.setattr(server, "_arrival_order", anyio.Lock())
+        with anyio.fail_after(10), pytest.raises(server.MCPError) as failed:
+            await server._wait_for_tools(_Request(3, "tools/call"), call_next)
+        return failed.value
+
+    error = anyio.run(scenario)
+    assert error.error.code == server.INTERNAL_ERROR
+    assert str(error) == (
+        "The server could not load its tools and cannot run. "
+        "ImportError: DLL load failed while importing _stats"
+    )
+
+
+def test_a_failed_background_load_is_logged_and_ends_the_process(monkeypatch, records):
+    from predictive_maintenance_mcp import server
+
+    seen: list = []
+    exits: list = []
+
+    class Failing:
+        def load(self, transport=None, verify=None):
+            seen.append((transport, verify))
+            raise ImportError("DLL load failed while importing _stats")
+
+    class Ended(BaseException):
+        pass
+
+    def end(code):
+        exits.append(code)
+        raise Ended
+
+    monkeypatch.setattr(server, "_tools", Failing())
+    monkeypatch.setattr(server, "_FAILURE_NOTICE_S", 0)
+    monkeypatch.setattr(server.os, "_exit", end)
+    monkeypatch.setattr(
+        server,
+        "_preload_forecast_model",
+        lambda: pytest.fail("preloaded after a failure"),
+    )
+    with pytest.raises(Ended):
+        server._load_in_background("127.0.0.1")
+
+    assert exits == [1]
+    assert seen == [(("stdio", "127.0.0.1"), server._prepared.verify)]
+    assert records == [
+        "The server could not load its tools and cannot run. "
+        "ImportError: DLL load failed while importing _stats"
+    ]
+
+
+def test_a_background_load_is_followed_by_the_optional_preload(monkeypatch):
+    from predictive_maintenance_mcp import server
+
+    order: list = []
+
+    class Loads:
+        def load(self, transport=None, verify=None):
+            order.append("load")
+
+    monkeypatch.setattr(server, "_tools", Loads())
+    monkeypatch.setattr(
+        server, "_preload_forecast_model", lambda: order.append("preload")
+    )
+    server._load_in_background("127.0.0.1")
+
+    assert order == ["load", "preload"]
+
+
+@pytest.mark.parametrize("ready", [False, True])
+def test_while_loading_from_a_catalog_the_lists_come_from_it(
+    monkeypatch, live, tmp_path, ready
+):
+    from predictive_maintenance_mcp import server
+
+    def mark(data):
+        for kind in ("tools", "prompts"):
+            data[kind][0]["title"] = "FROM THE CATALOG"
+        for kind in ("resources", "resource_templates"):
+            data[kind] = [{"name": "from-catalog", "uri": "file:///from-catalog"}]
+        data["resource_templates"] = [
+            {"name": "from-catalog", "uriTemplate": "file:///{name}"}
+        ]
+
+    catalog = server._PreparedCatalog()
+    catalog.source = _catalog_with(live, tmp_path, mark)
+    catalog.active = True
+    loader = server._ToolLoader()
+    loader.ready = ready
+    monkeypatch.setattr(server, "_prepared", catalog)
+    monkeypatch.setattr(server, "_tools", loader)
+
+    async def lists():
+        served = server._server
+        return {
+            "tools": await served.list_tools(),
+            "prompts": await served.list_prompts(),
+            "resources": await served.list_resources(),
+            "resource_templates": await served.list_resource_templates(),
+        }
+
+    got = asyncio.run(lists())
+    from_catalog = [
+        got["tools"][0].title,
+        got["prompts"][0].title,
+        [r.name for r in got["resources"]],
+        [t.name for t in got["resource_templates"]],
+    ]
+    if ready:
+        assert from_catalog != [
+            "FROM THE CATALOG",
+            "FROM THE CATALOG",
+            ["from-catalog"],
+            ["from-catalog"],
+        ]
+        assert len(got["tools"]) == len(live["tools"])
+    else:
+        assert from_catalog == [
+            "FROM THE CATALOG",
+            "FROM THE CATALOG",
+            ["from-catalog"],
+            ["from-catalog"],
+        ]
+
+
+def test_a_missing_package_or_parent_is_not_installed():
+    from predictive_maintenance_mcp import server
+
+    assert server._installed("json")
+    assert not server._installed("pmm_no_such_module")
+    assert not server._installed("pmm_no_such_parent.child")
+
+
+@pytest.fixture
+def main_here(monkeypatch, no_tool_modules):
+    """main() in this process: the run loop, the thread and the exit observed."""
+    from predictive_maintenance_mcp import server
+
+    seen: dict = {"events": no_tool_modules, "runs": [], "exits": [], "thread": []}
+    catalog = server._PreparedCatalog()
+    monkeypatch.setattr(server, "_prepared", catalog)
+    monkeypatch.setattr(sys, "argv", ["predictive-maintenance-mcp"])
+    for name in ("MCP_TRANSPORT", "MCP_HOST", "MCP_PORT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(server, "_setup_environment", lambda: None)
+    monkeypatch.setattr(
+        server, "_preload_forecast_model", lambda: seen["events"].append("preload")
+    )
+    loaded = threading.Event()
+
+    def in_background(host):
+        seen["thread"].append((threading.current_thread().name, host))
+        loaded.set()
+
+    monkeypatch.setattr(server, "_load_in_background", in_background)
+    monkeypatch.setattr(server.os, "_exit", lambda code: seen["exits"].append(code))
+    seen["catalog"], seen["loaded"] = catalog, loaded
+    return seen
+
+
+def _with_loader(monkeypatch, server, ready=False):
+    loader = server._ToolLoader()
+    loader.ready = ready
+    monkeypatch.setattr(server, "_tools", loader)
+    return loader
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_with_a_usable_catalog_main_serves_first_and_loads_in_a_thread(
+    monkeypatch, main_here, failed
+):
+    from predictive_maintenance_mcp import server
+
+    loader = _with_loader(monkeypatch, server)
+    monkeypatch.setattr(main_here["catalog"], "refusal", lambda: None)
+
+    def run(**options):
+        assert main_here["loaded"].wait(10)
+        main_here["runs"].append(options)
+        if failed:
+            loader.error = ImportError("DLL load failed while importing _stats")
+
+    monkeypatch.setattr(server._server, "run", run)
+    server.main()
+
+    assert main_here["catalog"].active
+    assert main_here["thread"] == [(server.LOADING_THREAD, server.DEFAULT_HOST)]
+    assert main_here["runs"] == [{"transport": "stdio"}]
+    # The client left while the tools were still loading: the process ends.
+    assert main_here["exits"] == [1 if failed else 0]
+    assert main_here["events"] == []
+
+
+def test_without_a_usable_catalog_main_loads_everything_first(
+    monkeypatch, main_here, records
+):
+    from predictive_maintenance_mcp import server
+
+    loads: list = []
+
+    class Loader:
+        ready, error = False, None
+
+        def load(self, transport=None, verify=None):
+            loads.append((transport, verify))
+            self.ready = True
+
+    monkeypatch.setattr(server, "_tools", Loader())
+    reason = "the prepared catalog was generated for other versions of pydantic"
+    monkeypatch.setattr(main_here["catalog"], "refusal", lambda: reason)
+    monkeypatch.setattr(
+        server._server, "run", lambda **options: main_here["runs"].append(options)
+    )
+    server.main()
+
+    assert loads == [(None, None)]
+    assert not main_here["catalog"].active
+    assert main_here["thread"] == []
+    assert main_here["events"] == [
+        ("transport", ("stdio", server.DEFAULT_HOST)),
+        "preload",
+    ]
+    assert main_here["runs"] == [{"transport": "stdio"}]
+    assert main_here["exits"] == []
+    assert f"Loading the tools before answering: {reason}." in records
+
+
+def test_with_a_missing_library_main_stops_before_it_answers(monkeypatch, main_here):
+    from predictive_maintenance_mcp import server
+
+    _with_loader(monkeypatch, server)
+    monkeypatch.setattr(main_here["catalog"], "refusal", lambda: None)
+    monkeypatch.setattr(server, "_installed", lambda name: name != "scipy")
+    monkeypatch.setattr(
+        server._server, "run", lambda **options: pytest.fail("the server answered")
+    )
+    with pytest.raises(SystemExit) as stopped:
+        server.main()
+
+    assert str(stopped.value) == (
+        "The server cannot start: scipy not installed. "
+        "Reinstall the package with its dependencies."
+    )
+    assert not main_here["catalog"].active
+    assert main_here["thread"] == []

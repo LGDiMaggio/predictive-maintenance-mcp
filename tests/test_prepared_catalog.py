@@ -271,3 +271,87 @@ def test_the_lists_do_not_depend_on_the_configuration(live, tmp_path):
         seen.append(json.loads(done.stdout.splitlines()[-1]))
 
     assert seen[0] == seen[1] == live
+
+
+def _catalog_file(tmp_path, data: dict, name: str):
+    from predictive_maintenance_mcp import server
+
+    path = tmp_path / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    catalog = server._PreparedCatalog()
+    catalog.source = path
+    return catalog
+
+
+def test_a_catalog_that_cannot_be_read_is_refused_by_name(tmp_path):
+    from predictive_maintenance_mcp import server
+
+    absent = server._PreparedCatalog()
+    absent.source = tmp_path / "absent.json"
+    garbled = _catalog_file(tmp_path, {}, "garbled.json")
+    garbled.source.write_text("{not json", encoding="utf-8")
+
+    assert absent.refusal().startswith(
+        "the prepared catalog cannot be read (FileNotFoundError: "
+    )
+    assert garbled.refusal().startswith(
+        "the prepared catalog cannot be read (JSONDecodeError: "
+    )
+
+
+def test_a_catalog_generated_for_this_installation_applies(tmp_path):
+    from predictive_maintenance_mcp import server
+
+    catalog = _catalog_file(tmp_path, {"key": server.catalog_key()}, "here.json")
+
+    assert catalog.refusal() is None
+
+
+def test_a_missing_catalog_package_counts_as_another_version(monkeypatch, tmp_path):
+    from predictive_maintenance_mcp import server
+
+    catalog = _catalog_file(tmp_path, {"key": server.catalog_key()}, "here.json")
+    installed = server.metadata.version
+
+    def version(name):
+        if name == "pydantic-core":
+            raise server.metadata.PackageNotFoundError(name)
+        return installed(name)
+
+    monkeypatch.setattr(server.metadata, "version", version)
+
+    assert server.catalog_key()["pydantic-core"] == ""
+    assert catalog.refusal() == (
+        "the prepared catalog was generated for other versions of pydantic-core"
+    )
+
+
+def test_entries_without_a_description_pass_through_unchanged():
+    from predictive_maintenance_mcp import server
+
+    catalog = {
+        "tools": [{"name": "t"}],
+        "prompts": [{"name": "p", "description": None}],
+        "resources": [{"name": "r", "uri": "file:///r"}],
+        "resource_templates": [],
+    }
+
+    assert server.as_this_python(catalog) == catalog
+
+
+def test_verify_names_the_lists_that_differ(live, tmp_path):
+    from predictive_maintenance_mcp import server
+
+    same = {"key": server.catalog_key(), **json.loads(json.dumps(live))}
+    changed = json.loads(json.dumps(same))
+    changed["tools"][0]["description"] += " Changed."
+    changed["prompts"][0]["description"] = "Changed."
+
+    _catalog_file(tmp_path, same, "same.json").verify()
+    with pytest.raises(RuntimeError) as differs:
+        _catalog_file(tmp_path, changed, "changed.json").verify()
+
+    assert str(differs.value).startswith(
+        "the prepared catalog does not match the server's tools, prompts. "
+        "Reinstall the package"
+    )
