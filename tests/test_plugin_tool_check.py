@@ -65,6 +65,12 @@ UNEXPECTED = (
     'connected server may be a different version." Where this file says what to '
     "do with an older server's result, do that instead."
 )
+DUPLICATE = (
+    '"The predictive-maintenance server is registered twice, by the plugin and by '
+    "hand, so I see each of its tools twice. Remove the one you registered by hand "
+    'with `claude mcp remove predictive-maintenance`, then restart Claude Code." '
+    "Until then, use only the tools of the server the plugin started."
+)
 NO_IMITATION = (
     "Never work out, estimate or imitate what a missing tool would have returned, "
     "and never use a tool of another server in its place, even one with the same "
@@ -127,6 +133,7 @@ def rule_violations(source: str, text: str) -> list[str]:
         NEEDED_MISSING,
         EXTRA_MISSING,
         UNEXPECTED,
+        DUPLICATE,
         NO_IMITATION,
     )
     return [rule for rule in rules if flat(rule) not in body]
@@ -208,6 +215,10 @@ def test_one_removed_tool_stops_only_the_workflows_that_need_it():
         ("Never work out, estimate", "If you can, work out, estimate"),
         ("never use a tool of another server", "you may use a tool of another server"),
         ("I did not use that", "I adapted that"),
+        (
+            "use only the tools of the server the plugin started",
+            "use the tools of both servers",
+        ),
     ],
 )
 def test_a_weakened_rule_is_reported(old, new):
