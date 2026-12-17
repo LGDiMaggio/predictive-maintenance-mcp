@@ -917,6 +917,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Code gives them when a plugin starts the server itself, so the agent keeps
   its tools in that setup. The plugin does not start the server yet (plugin
   1.5.10).
+- `analyze_signal_trend` refuses a call that needs more than 20000 segments,
+  and names a `segment_duration` that fits.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
