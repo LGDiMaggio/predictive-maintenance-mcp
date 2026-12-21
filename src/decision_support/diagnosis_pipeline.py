@@ -24,6 +24,7 @@ import scipy
 import sklearn
 
 from ..config import MODELS_DIR
+from ..file_text import LABEL_CHARS, escape_file_text
 from ..path_safety import ModelPaths, resolve_model_paths
 from ..signal_processing import features as _features
 from ..signal_processing.spectral import (
@@ -59,7 +60,7 @@ from ..diagnostics.bearing_claims import (
 from ..diagnostics.iso20816 import assess_severity_with_axis
 from .advisory import ACCEPTABLE_ZONES, NOT_COMPUTED, score_evidence_strength
 from .anomaly_labels import health_label
-from .statements import STATEMENTS
+from .statements import STATEMENTS, rates_text, shown_rate
 
 logger = logging.getLogger(__name__)
 
@@ -465,46 +466,120 @@ def _model_not_computed(
     )
 
 
+def _shown_model_name(model_name: str) -> str:
+    """The caller's name as a sentence may quote it: escaped, with its quotes
+    escaped so it cannot close the quotation, and cut when it is long. A name
+    the models folder can hold, unless it is that long, is unchanged."""
+    text, cut = escape_file_text(model_name, cap=LABEL_CHARS)
+    return text.replace("'", "\\'") + ("..." if cut else "")
+
+
+def _unusable_model(reason_key: str, remedy_key: str, **values: Any) -> dict:
+    """The not-computed section for a named model that cannot be used."""
+    return _anomaly_not_computed(
+        reason=STATEMENTS[reason_key].format(**values),
+        remedy=STATEMENTS[remedy_key].format(**values),
+    )
+
+
+def _incompatible_signal(
+    fs: float, signal_unit: Optional[str], manifest: dict[str, Any], model_name: str
+) -> Optional[dict]:
+    """The not-computed section for a signal whose rate or unit the model was
+    not trained on, or None when both match.
+
+    The rate comes first and is compared exactly with every training rate.
+    """
+    rates = [float(rate) for rate in manifest["sampling_rates"]]
+    training_unit = manifest["signal_unit"]
+    if float(fs) not in rates:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_rate",
+            "diagnosis_anomaly_remedy_rate",
+            signal_rate=shown_rate(fs),
+            model_name=model_name,
+            training_rates=rates_text(rates),
+        )
+    if signal_unit is None:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_no_unit",
+            "diagnosis_anomaly_remedy_no_unit",
+            model_name=model_name,
+            training_unit=training_unit,
+        )
+    if signal_unit != training_unit:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_other_unit",
+            "diagnosis_anomaly_remedy_other_unit",
+            signal_unit=signal_unit,
+            model_name=model_name,
+            training_unit=training_unit,
+        )
+    return None
+
+
 def _run_anomaly_detection(
     signal: np.ndarray,
     fs: float,
-    model_name: str = "bearing_health_model",
+    model_name: Optional[str],
+    signal_unit: Optional[str],
 ) -> Optional[dict]:
-    """Run anomaly detection using a pre-trained OneClassSVM model.
+    """Run anomaly detection with the saved model the caller names.
 
-    The model's files are checked against its manifest before anything is
-    un-pickled (:func:`check_saved_model`). No sampling-rate or unit check
-    is made here.
+    Without a name no model file is read. A named model always gives a
+    section. Before it is un-pickled, its files are checked against its
+    manifest (:func:`check_saved_model`), then the signal's rate and unit
+    against the ones it was trained on.
 
     Args:
         signal: 1D vibration signal.
         fs: Sampling frequency (Hz).
-        model_name: Name prefix for the model's files.
+        model_name: Name prefix for the model's files; None or an empty string
+            names no model.
+        signal_unit: The signal's declared unit, normalized, or None when it
+            declares none.
 
     Returns:
-        Dict with anomaly_ratio, overall_health, anomaly_score, num_segments;
-        a not-computed section (``status``, ``reason``, ``remedy``) when the
-        model was saved by an earlier version, cannot be loaded, does not match
-        its manifest or was built with another feature version, or when the
-        signal is shorter than one of its segments, in that order; or None if
-        the model was not found or the prediction fails for another reason.
+        None when no model is named. Otherwise a dict with anomaly_ratio,
+        overall_health, anomaly_score, num_segments, or a not-computed section
+        (``status``, ``reason``, ``remedy``) for the first of these that
+        applies: no model has that name; it was saved by an earlier version,
+        cannot be loaded, does not match its manifest or was built with
+        another feature version; the signal's rate, then its unit, is not one
+        the model was trained on; the signal is shorter than one of its
+        segments; the check fails for another reason.
     """
+    if not model_name:
+        return None
+    shown_name = _shown_model_name(model_name)
     try:
-        # Defense in depth: model_name is currently a constant, but route it
-        # through the same containment helper so a future user-controlled caller
-        # stays safe. Kept inside the try so an invalid name degrades to None
-        # (this function's contract) instead of aborting the whole diagnosis.
-        _model_paths = resolve_model_paths(MODELS_DIR, model_name)
-        model_path = _model_paths.model
-
-        if not model_path.exists():
-            logger.info(f"Anomaly model not found at {model_path}, skipping.")
-            return None
+        # The name comes from the caller: an invalid one names no model, and
+        # every path built from it stays inside the models folder.
+        try:
+            _model_paths = resolve_model_paths(MODELS_DIR, model_name)
+            model_found = _model_paths.model.exists()
+        except ValueError:
+            model_found = False
+        if not model_found:
+            logger.info(f"Anomaly model '{shown_name}' not found.")
+            return _unusable_model(
+                "diagnosis_anomaly_reason_not_found",
+                "diagnosis_anomaly_remedy_not_found",
+                model_name=shown_name,
+            )
 
         saved = check_saved_model(_model_paths)
         if saved.problem is not None:
             logger.info(f"Anomaly model '{model_name}' not used: {saved.problem}")
             return _model_not_computed(saved.problem, model_name, saved.manifest)
+        incompatible = _incompatible_signal(
+            fs, signal_unit, saved.manifest or {}, model_name
+        )
+        if incompatible is not None:
+            logger.info(
+                f"Anomaly model '{model_name}' not used: {incompatible['reason']}"
+            )
+            return incompatible
         try:
             model, scaler, pca = load_checked_model(saved)
         except ModelNotLoadable as exc:
@@ -561,7 +636,11 @@ def _run_anomaly_detection(
 
     except Exception as e:
         logger.warning(f"Anomaly detection failed: {e}")
-        return None
+        return _unusable_model(
+            "diagnosis_anomaly_reason_failed",
+            "diagnosis_anomaly_remedy_failed",
+            model_name=shown_name,
+        )
 
 
 def diagnose_vibration(
@@ -573,7 +652,7 @@ def diagnose_vibration(
     machine_group: Literal[1, 2] = 2,
     support_type: Literal["rigid", "flexible"] = "rigid",
     signal_unit: Optional[str] = None,
-    anomaly_model_name: str = "bearing_health_model",
+    anomaly_model_name: Optional[str] = None,
     unchecked_bearing: Optional[dict] = None,
     acquisition_eligibility: str = UNKNOWN,
     num_balls: Optional[int] = None,
@@ -591,16 +670,17 @@ def diagnose_vibration(
        says whether it ran)
     5. ISO 20816-3 severity assessment (zone boundaries from
        ISO 10816-3:2009)
-    6. Anomaly detection (OneClassSVM, if model available)
+    6. Anomaly detection (only with the model named in anomaly_model_name)
     7. Synthesis into overall diagnosis
 
     The pipeline DEGRADES instead of failing when the ISO verdict cannot be
     produced honestly: with an undeclared signal unit, or a sampling rate
     that cannot cover the ISO evaluation band (Nyquist < 1 kHz), the
     ``iso_severity`` block becomes a structured refusal
-    (``status: "refused"`` + ``reason`` + ``remedy``) while the spectral,
-    bearing, and anomaly blocks still run. Units are never guessed from
-    signal amplitude. The bearing check degrades the same way when it
+    (``status: "refused"`` + ``reason`` + ``remedy``) while the spectral
+    and bearing blocks still run. A named anomaly model also needs the
+    declared unit. Units are never guessed from signal amplitude. The
+    bearing check degrades the same way when it
     cannot run: a sampling rate that leaves the envelope band empty
     (fs <= 1002 Hz), a ``bearing_id`` the catalog lacks, or a caller's own
     ``unchecked_bearing``, gives ``bearing_faults`` None and a
@@ -629,7 +709,10 @@ def diagnose_vibration(
             (aliases like 'm/s²' are normalized). None means undeclared:
             the ISO severity block is refused with a remedy naming
             ``load_signal(signal_unit=...)``.
-        anomaly_model_name: Name of trained anomaly model (default: 'bearing_health_model').
+        anomaly_model_name: Name of the trained anomaly model to use. None or
+            an empty string names no model: none is read, and
+            ``anomaly_detection`` is None. A named model that cannot be used
+            gives a section with ``status: "not_computed"``.
         unchecked_bearing: A ``not_computed`` ``bearing_check`` block the
             caller determined without a ``bearing_id`` (the MCP tool's point
             that declares fault orders only). Reported, synthesized and
@@ -768,8 +851,8 @@ def diagnose_vibration(
         bearing_check = _bearing_check("assessed")
 
     # 5. ISO severity — assessed only on a DECLARED unit and a sufficient
-    # sampling rate; otherwise a schema-level refusal (the other blocks
-    # above/below still run).
+    # sampling rate; otherwise a schema-level refusal (the spectral and
+    # bearing blocks above still run).
     if declared_unit is None:
         iso_result = _refused_iso_block(
             signal_id=signal_id,
@@ -812,8 +895,10 @@ def diagnose_vibration(
                 ),
             )
 
-    # 6. Anomaly detection
-    anomaly_result = _run_anomaly_detection(signal, fs, model_name=anomaly_model_name)
+    # 6. Anomaly detection, only with a model the caller names
+    anomaly_result = _run_anomaly_detection(
+        signal, fs, model_name=anomaly_model_name, signal_unit=declared_unit
+    )
 
     # 7. Synthesis
     diagnosis_text, evidence_strength, recommendations = _synthesize_diagnosis(

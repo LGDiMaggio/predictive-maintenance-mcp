@@ -402,6 +402,7 @@ HEALTHY_FORMS = (
     "does not establish that the machine is healthy",
     # A user's question quoted among the screening skill's trigger phrases.
     '"is this machine healthy"',
+    "trained with train_anomaly_model on healthy signals from this machine",
 )
 _HEALTHY_RE = re.compile(r"\bhealthy\b", re.I)
 

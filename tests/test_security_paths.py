@@ -29,6 +29,7 @@ from predictive_maintenance_mcp.path_safety import (
     sanitize_filename,
     validate_name_component,
 )
+from test_anomaly_in_diagnosis import not_computed
 
 # Names that must never reach the filesystem as a path component.
 TRAVERSAL_NAMES = [
@@ -300,7 +301,9 @@ class TestReportMetadataReadSide:
 
 class TestDefenseInDepthPipeline:
     @pytest.mark.parametrize("name", ["../../evil", "../models_evil/x", ".."])
-    def test_run_anomaly_detection_degrades_to_none(self, tmp_path, monkeypatch, name):
+    def test_an_invalid_model_name_does_not_stop_the_diagnosis(
+        self, tmp_path, monkeypatch, name
+    ):
         models_dir = tmp_path / "models"
         models_dir.mkdir()
         monkeypatch.setattr(
@@ -308,14 +311,17 @@ class TestDefenseInDepthPipeline:
             models_dir,
         )
         from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
-            _run_anomaly_detection,
+            diagnose_vibration,
         )
 
-        # An invalid model name must degrade to None (this function's documented
-        # contract), not abort the whole diagnose_vibration pipeline via ValueError.
-        assert (
-            _run_anomaly_detection(np.zeros(1000), fs=10000.0, model_name=name) is None
+        # An invalid model name names no model: the section says that none was
+        # found, and the rest of the diagnosis still runs.
+        signal = np.random.default_rng(0).standard_normal(1000)
+        result = diagnose_vibration(
+            signal, 10000.0, rpm=1500, signal_unit="g", anomaly_model_name=name
         )
+        assert result["anomaly_detection"] == not_computed(name, "not_found")
+        assert result["iso_severity"]["status"] == "assessed"
 
 
 # ---------------------------------------------------------------------------

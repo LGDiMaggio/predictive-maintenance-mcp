@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from _bearing_scenarios import AE5_RECORDINGS
+from test_anomaly_in_diagnosis import not_computed
 from test_anomaly_manifest import write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
@@ -210,7 +211,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=1500,
             signal_id="no_unit",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso = result["iso_severity"]
         assert iso["status"] == "refused"
@@ -234,9 +235,7 @@ class TestISOSeverityRefusal:
         signal, fs = self._velocity_signal(rms_mm_s=4.0)
 
         # Without declared unit → refused, no verdict at all
-        result = diagnose_vibration(
-            signal, fs, rpm=3000, anomaly_model_name="nonexistent_model_u5"
-        )
+        result = diagnose_vibration(signal, fs, rpm=3000, anomaly_model_name=None)
         assert result["iso_severity"]["status"] == "refused"
 
         # With declared unit 'mm/s' → assessed without integration, zone C
@@ -246,7 +245,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=3000,
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso2 = result2["iso_severity"]
         assert iso2["status"] == "assessed"
@@ -274,7 +273,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=3000,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso = result["iso_severity"]
         assert iso["status"] == "refused"
@@ -314,7 +313,7 @@ class TestNonFiniteInputRefused:
                 rpm=1797,
                 bearing_id="6205",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue82",
+                anomaly_model_name=None,
             )
 
     def test_infinite_sampling_rate_raises(self, healthy_signal):
@@ -325,7 +324,7 @@ class TestNonFiniteInputRefused:
                 np.inf,
                 rpm=1500,
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue82",
+                anomaly_model_name=None,
             )
 
 
@@ -361,7 +360,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=rpm,
                 bearing_id=bearing_id,
                 signal_unit=signal_unit,
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
     def test_speed_is_refused_before_the_catalog_miss_skip(self, healthy_signal):
@@ -373,7 +372,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=0.0,
                 bearing_id="NONEXISTENT_999",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
     def test_tiny_speed_refusal_is_not_turned_into_a_skipped_bearing_block(
@@ -390,7 +389,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=0.5,
                 bearing_id="6205",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
 
@@ -449,7 +448,7 @@ class TestRecommendations:
             fs,
             rpm=1500,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "A"
         assert result["evidence_strength"] == "none"
@@ -465,24 +464,26 @@ class TestRecommendations:
             fs,
             rpm=rpm,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "A"
         assert result["evidence_strength"] == "none"
 
 
 class TestAnomalyDetection:
-    def test_no_model_returns_none(self, healthy_signal):
-        """When no trained model exists, anomaly_detection should be None."""
+    def test_a_named_model_that_does_not_exist_is_not_computed(self, healthy_signal):
+        """A named model never gives None, not even a missing one."""
         signal, fs = healthy_signal
-        result = _run_anomaly_detection(signal, fs, model_name="nonexistent_model")
-        assert result is None
+        result = _run_anomaly_detection(
+            signal, fs, model_name="nonexistent_model", signal_unit="g"
+        )
+        assert result == not_computed("nonexistent_model", "not_found")
 
     def test_anomaly_in_diagnosis_result(self, healthy_signal):
-        """Diagnosis result should include anomaly_detection key."""
+        """Without a named model the result carries anomaly_detection as None."""
         signal, fs = healthy_signal
         result = diagnose_vibration(signal, fs, rpm=1500, signal_unit="g")
-        assert "anomaly_detection" in result
+        assert result["anomaly_detection"] is None
 
     def test_with_a_trained_model(self, healthy_signal, tmp_path, monkeypatch):
         """With a model on disk (built here, never the checkout's), the block
@@ -512,9 +513,12 @@ class TestAnomalyDetection:
         write_manifest(tmp_path, "sandbox_model", sampling_rates=(fs,))
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", tmp_path)
 
-        result = _run_anomaly_detection(signal, fs, model_name="sandbox_model")
+        result = _run_anomaly_detection(
+            signal, fs, model_name="sandbox_model", signal_unit="g"
+        )
 
         assert result is not None
+        assert "status" not in result, result
         assert result["num_segments"] == 19
         assert result["anomaly_ratio"] == round(result["anomaly_count"] / 19, 4)
         assert result["overall_health"] in ("Healthy", "Suspicious", "Faulty")
@@ -578,7 +582,7 @@ class TestSynthesisEdgeCases:
             rpm=3000,
             bearing_id="9999",
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_84",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "D"
         assert result["recommendations"][0] == (
@@ -599,7 +603,7 @@ class TestSynthesisEdgeCases:
             fs,
             rpm=3000,
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "D"
         assert result["evidence_strength"] != "strong"
@@ -624,7 +628,7 @@ class TestSynthesisEdgeCases:
                 fs,
                 rpm=3000,
                 signal_unit="mm/s",
-                anomaly_model_name="nonexistent_model_severity_alone",
+                anomaly_model_name=None,
             )
             assert result["bearing_faults"] is None
             assert result["anomaly_detection"] is None
@@ -783,7 +787,7 @@ class TestUncheckedBearing:
             fs,
             rpm=1797,  # the 25 Hz peak is neither 1x nor 2x: no shaft action
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_84",
+            anomaly_model_name=None,
             unchecked_bearing=dict(self._CHECK),
         )
         # Not computed without a designation: a check was requested (by the
@@ -815,7 +819,7 @@ class TestUncheckedBearing:
 BPFO_6205_1800 = 107.54
 
 #: No anomaly model: the bearing claim is the only bearing-related finding.
-NO_MODEL = "nonexistent_model_evidence"
+NO_MODEL = None
 
 #: The refused ISO block of a diagnosis without a declared unit.
 REFUSED_ISO = {
