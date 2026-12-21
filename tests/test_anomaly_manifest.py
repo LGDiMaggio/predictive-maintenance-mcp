@@ -646,11 +646,17 @@ def outcome_message(call: Callable[[], Any]) -> Optional[str]:
     return None
 
 
-def _report_statements(monkeypatch, models_dir: Path, signal_id: str) -> list[str]:
+def _report_statements(
+    monkeypatch, models_dir: Path, signal_id: str, model_name: str
+) -> list[str]:
     monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
     result = asyncio.run(
         report_tools.generate_diagnostic_report(
-            signal_id, rpm=1800, formats=["html"], ctx=AsyncMock()
+            signal_id,
+            rpm=1800,
+            formats=["html"],
+            ctx=AsyncMock(),
+            anomaly_model_name=model_name,
         )
     )
     return result["statements"]
@@ -678,7 +684,7 @@ class TestDamagedAndUnloadableModels:
         assert calls == []
 
     @pytest.mark.parametrize("damage", sorted(DAMAGES))
-    def test_the_report_says_why_and_not_that_no_model_was_found(
+    def test_the_report_says_why_and_not_that_no_model_was_named(
         self, sandbox, trained, damage, tmp_path, monkeypatch
     ):
         apply, _, reason = DAMAGES[damage]
@@ -692,7 +698,9 @@ class TestDamagedAndUnloadableModels:
         apply(models_dir, name)
 
         with unpickling_recorded() as calls:
-            statements = _report_statements(monkeypatch, models_dir, trained.probe)
+            statements = _report_statements(
+                monkeypatch, models_dir, trained.probe, name
+            )
 
         assert (
             REPORT_NOT_COMPUTED.format(reason=reason.format(model_name=name))
