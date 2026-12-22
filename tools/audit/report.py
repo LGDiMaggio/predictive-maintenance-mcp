@@ -100,6 +100,11 @@ or, when it exits 0, ``::notice``. The runner stores it as an annotation of
 the job, which programs can read without signing in; the job summary and the
 artifacts cannot be read that way. See :func:`verdict_command`.
 
+Some readers list a job's steps but not its annotations. For them the
+command also writes the same verdict, shorter and with an end marker, as the
+step output ``verdict`` (``$GITHUB_OUTPUT``); the workflow names the next
+step after it. See :func:`verdict_step_name`.
+
 The workflow's report job installs no packages: this module and what it
 imports use the standard library only.
 """
@@ -113,7 +118,7 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Optional
@@ -144,6 +149,7 @@ __all__ = [
     "run",
     "template_parity",
     "verdict_command",
+    "verdict_step_name",
     "workflow_command",
 ]
 
@@ -212,6 +218,11 @@ TITLE_LIMIT = 200
 #: Cap for the whole verdict line, command prefix and escapes included.
 ANNOTATION_LIMIT = 1000
 ANNOTATION_TITLE = "Quality audit"
+#: Cap for the verdict as a step name, end marker included. GitHub documents
+#: no limit for step names; this one is short enough to read in a step list.
+STEP_NAME_LIMIT = 255
+#: Ends every step-name verdict, so a name that something cut short shows it.
+STEP_NAME_END = " (end)"
 
 _SEVERITY_RANK = {name: rank for rank, name in enumerate(results.SEVERITIES)}
 _CATEGORY_RANK = {name: rank for rank, name in enumerate(results.CATEGORIES)}
@@ -1871,17 +1882,24 @@ def _package_entries(rows: Sequence[Mapping[str, Any]]) -> list[str]:
     return entries
 
 
-def verdict_command(report: Mapping[str, Any], exit_code: int) -> str:
-    """The verdict as one workflow command of at most ANNOTATION_LIMIT characters.
+def _verdict_message(
+    report: Mapping[str, Any],
+    exit_code: int,
+    fits: Callable[[str], bool],
+    end: str = "",
+) -> str:
+    """The verdict text every reader gets: verdict, four counts, packages.
 
     It holds the verdict, four counts and one entry per package with
     advisories, and nothing else from the report. Entries that do not fit are
-    left out whole, and the line then ends by saying how many.
+    left out whole, and the text then says how many.
 
     Args:
         report: The ``pmm-audit-report/1`` document.
         exit_code: What the command returns. It is 2 when an output could not
             be written, whatever the report's own verdict.
+        fits: Whether a candidate text is short enough where it goes.
+        end: Appended to every candidate, the truncation note included.
     """
     counts, verdict = report["counts"], report["verdict"]
     status = verdict["status"] if exit_code == verdict["exit_code"] else "incomplete"
@@ -1893,20 +1911,53 @@ def verdict_command(report: Mapping[str, Any], exit_code: int) -> str:
         f"Advisories with a fix in range: {counts['unresolved_fixable_advisories']}."
     )
 
-    def command(entries: Sequence[str]) -> str:
+    def render(entries: Sequence[str]) -> str:
         listed = f" Packages with advisories: {'; '.join(entries)}." if entries else ""
-        level = "notice" if exit_code == 0 else "error"
-        return workflow_command(level, ANNOTATION_TITLE, head + listed)
+        return head + listed + end
 
     entries = _package_entries(report["vulnerabilities"])
     total = len(entries)
-    line = command(entries)
+    text = render(entries)
     kept = total
-    while len(line) > ANNOTATION_LIMIT and kept:
+    while not fits(text) and kept:
         kept -= 1
         note = f"TRUNCATED, {total - kept} of {total} package entries omitted"
-        line = command([*entries[:kept], note])
-    return line
+        text = render([*entries[:kept], note])
+    return text
+
+
+def verdict_command(report: Mapping[str, Any], exit_code: int) -> str:
+    """The verdict as one workflow command of at most ANNOTATION_LIMIT characters.
+
+    Args:
+        report: The ``pmm-audit-report/1`` document.
+        exit_code: What the command returns (see :func:`_verdict_message`).
+    """
+    level = "notice" if exit_code == 0 else "error"
+
+    def fits(message: str) -> bool:
+        return (
+            len(workflow_command(level, ANNOTATION_TITLE, message)) <= ANNOTATION_LIMIT
+        )
+
+    return workflow_command(
+        level, ANNOTATION_TITLE, _verdict_message(report, exit_code, fits)
+    )
+
+
+def verdict_step_name(report: Mapping[str, Any], exit_code: int) -> str:
+    """The same verdict as a step name: at most STEP_NAME_LIMIT characters.
+
+    It always ends with STEP_NAME_END, the truncation note included, so a
+    name that ends otherwise was cut after it left this command.
+
+    Args:
+        report: The ``pmm-audit-report/1`` document.
+        exit_code: What the command returns (see :func:`_verdict_message`).
+    """
+    return _verdict_message(
+        report, exit_code, lambda text: len(text) <= STEP_NAME_LIMIT, STEP_NAME_END
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -2135,4 +2186,13 @@ def run(args: argparse.Namespace) -> int:
     code: int = 2 if errors else report["verdict"]["exit_code"]
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(verdict_command(report, code))
+        # The verdict as a step output, for the step the workflow names after
+        # it. A failure to write it never changes the exit code.
+        output = os.environ.get("GITHUB_OUTPUT")
+        if output:
+            try:
+                with open(output, "a", encoding="utf-8", newline="\n") as fh:
+                    fh.write(f"verdict={verdict_step_name(report, code)}\n")
+            except OSError as exc:
+                _print_error(f"could not write the verdict step output: {exc}")
     return code

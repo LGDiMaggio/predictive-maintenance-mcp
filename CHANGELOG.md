@@ -415,6 +415,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aggregate_corroboration`, both null under the default rule.
 
 ### Changed
+- The server reports its version when a client connects. An installation from
+  the main branch reports the development version 0.14.0.dev0.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -445,9 +447,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unreadable, not as missing. In `diagnose_vibration` and
   `generate_diagnostic_report` a refused or unreadable model does not stop the
   diagnosis: the anomaly section is marked as not computed, with its reason,
-  and adds no evidence, so where the models folder holds a model saved by an
-  earlier version the evidence strength can be lower than before until that
-  model is retrained. A different library version is reported in the new
+  and adds no evidence. A different library version is reported in the new
   optional `library_version_differences` field of the `predict_anomalies`
   result and does not stop the prediction. `train_anomaly_model` now refuses
   to replace an existing model of the same name unless the new optional
@@ -907,6 +907,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frequency and never state that a gear fault is confirmed or ruled out: the
   server has no gear fault test. They no longer call `check_bearing_faults` at
   the gear mesh frequency. No tool changes (plugin 1.5.6).
+- The plugin checks, before a workflow starts, that the server tools it needs
+  are available, and says which one is missing. It skips a step whose tool is
+  missing and never replaces a missing tool with its own estimate (plugin
+  1.5.9).
+- The diagnostic-pipeline agent also lists its tools under the names Claude
+  Code gives them when a plugin starts the server itself, so the agent keeps
+  its tools in that setup. The plugin does not start the server yet (plugin
+  1.5.10).
+- **`generate_maintenance_recommendations` no longer returns a bearing
+  replacement.** For `outer_race`, `inner_race`, `ball` and `cage` it now says
+  that it gives no maintenance action and that bearing work needs the
+  inspection or other evidence that establishes the fault. The accepted values
+  and the zone and machine-level actions do not change. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0
+  rule.
+- **The diagnosis uses an anomaly model only when you name one.**
+  `diagnose_vibration` and `generate_diagnostic_report` used to load a model
+  named `bearing_health_model` from the models folder whenever one existed, so
+  the same signal could get a different evidence strength and different
+  recommendations on different installations. They now take a new optional
+  `anomaly_model_name` and use a model only when it is named and passes the
+  rate, unit and manifest checks. A named model that cannot be used does not
+  stop the diagnosis: the anomaly section is marked as not computed, with a
+  reason and a remedy that is also listed in the recommendations, and it adds
+  no evidence. With no model named, `anomaly_detection` is null and the report
+  says that no model was named. In neither case does the missing verdict say
+  anything about the machine's condition. No model file is loaded unless one
+  is named. On installations that hold a `bearing_health_model`, a diagnosis
+  that names no model can show a lower evidence strength than before. The
+  wording of the anomaly section changes with it. Before 1.0 this is a
+  behavior change of published fields: the next release bumps MINOR, per the
+  project's pre-1.0 rule. To keep using a model in the diagnosis, pass its
+  name, for example `anomaly_model_name="bearing_health_model"`. One limit
+  remains: training does not yet check that its fault and validation signals
+  share a sampling rate with the healthy signals.
+- The tool descriptions and the engineer's guide now say that a shaft speed
+  off by a percent or two can make other lines look like bearing lines, and to
+  use the measured speed. Text only: no result changes.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,

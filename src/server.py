@@ -15,6 +15,7 @@ from typing import Optional
 
 from mcp.server.mcpserver import MCPServer
 
+from . import __version__
 from .config import (
     CACHE_DIR,
     DATA_DIR,
@@ -193,6 +194,7 @@ configure_logging()
 # ---------------------------------------------------------------------------
 mcp = MCPServer(
     "Predictive Maintenance",
+    version=__version__,
     instructions="""
     MCP server for predictive maintenance and industrial machinery diagnostics.
 
