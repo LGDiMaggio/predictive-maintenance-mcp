@@ -15,10 +15,11 @@ import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Optional
 
 import numpy as np
 from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BeforeValidator
 
 from ..models import StoredSignalInfo
 
@@ -33,6 +34,13 @@ from ..path_safety import (  # noqa: F401
 from ..signal_acquisition.repository import get_repository
 
 logger = logging.getLogger(__name__)
+
+#: An optional text argument a tool records. A client may send the text "null"
+#: for an argument it leaves empty: the SDK read that as no value up to mcp 2.3
+#: and passes the text on from 2.4.0. This keeps the earlier reading.
+OptionalText = Annotated[
+    Optional[str], BeforeValidator(lambda value: None if value == "null" else value)
+]
 
 
 def resolve_signal(
