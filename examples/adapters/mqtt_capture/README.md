@@ -27,9 +27,13 @@ or `::1`). On an isolated, trusted plant network where TLS is not used, pass
 `--allow-insecure-auth` explicitly to opt in.
 
 Configure two distinct, exact topics; MQTT topic wildcards (`+` or `#`) are
-not supported. If the broker refuses a connection or subscription, the
-adapter logs an error and keeps running. Connection refusal can be retried by
-the MQTT client; a refused subscription is not retried until reconnect.
+not supported. If the broker cannot be reached when the adapter starts, the
+adapter exits with an error. After the first successful connection, the
+MQTT client reconnects automatically. If the broker refuses the connection,
+for example because of wrong credentials, the adapter logs an error and the
+client keeps retrying. If the broker refuses a subscription, the adapter
+logs an error and keeps running; the subscription is not retried until the
+next reconnect.
 
 ### Message contract
 
