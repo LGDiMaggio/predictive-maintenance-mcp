@@ -10,8 +10,6 @@ Covers:
 """
 
 import pytest
-import tempfile
-from pathlib import Path
 from unittest.mock import patch
 
 from predictive_maintenance_mcp.rag import (
