@@ -30,6 +30,7 @@ from _bearing_scenarios import (
     defect,
     white,
 )
+from _schema_titles import without_generated_titles
 from test_anomaly_manifest import resave_manifest, write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
 from test_diagnosis_shaft_order_line import assert_no_fault_attribution
@@ -1151,7 +1152,8 @@ class TestGenerateEnvelopeReport:
             for t in mcp._tool_manager._tools.values()
             if t.name == "generate_envelope_report"
         ]
-        properties = tool.parameters["properties"]
+        schema = without_generated_titles(tool.parameters, tool.name)
+        properties = schema["properties"]
 
         assert set(properties) == {
             "signal_id",
@@ -1166,7 +1168,6 @@ class TestGenerateEnvelopeReport:
         assert properties["rpm"] == {
             "anyOf": [{"type": "number"}, {"type": "null"}],
             "default": None,
-            "title": "Rpm",
         }
         assert tool.context_kwarg == "ctx"
 
