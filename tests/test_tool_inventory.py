@@ -140,6 +140,7 @@ import json
 from pathlib import Path
 
 import pytest
+from _schema_titles import without_generated_titles
 from mcp.server.mcpserver import MCPServer
 
 from predictive_maintenance_mcp.mcp_tools import register_all
@@ -171,6 +172,11 @@ def build_inventory() -> dict:
     }
 
 
+def _comparable(name: str, tool: dict) -> dict:
+    """The entry without generated schema titles, which mcp 2.4.0 leaves out."""
+    return {**tool, "parameters": without_generated_titles(tool["parameters"], name)}
+
+
 @pytest.fixture(scope="module")
 def inventory() -> dict:
     return build_inventory()
@@ -190,7 +196,9 @@ class TestInventoryCharacterization:
 
     def test_tool_schemas_identical(self, inventory, reference):
         for name, ref_tool in reference["tools"].items():
-            assert inventory["tools"][name] == ref_tool, (
+            assert _comparable(name, inventory["tools"][name]) == _comparable(
+                name, ref_tool
+            ), (
                 f"Tool '{name}' drifted from the frozen inventory "
                 f"(input schema / async-ness / ctx wiring changed)"
             )

@@ -34,12 +34,12 @@ import json
 import logging
 import math
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Awaitable, Callable, Literal, NamedTuple, Optional
 
 import numpy as np
-import pydantic_core
-from mcp import types
 from mcp.server.mcpserver import MCPServer, Context
+from mcp.server.mcpserver.tools import Tool
 
 from ..signal_processing.features import extract_time_domain_features
 from ..signal_acquisition.repository import get_repository
@@ -1080,21 +1080,23 @@ RESULT_METADATA_ALLOWANCE = 256
 RETRY_RESERVE = 512
 
 
+@lru_cache(maxsize=1)
+def _forecast_tool() -> Tool:
+    """The forecast tool as MCPServer registers it, for its result conversion."""
+    return Tool.from_function(forecast_asset_indicator)
+
+
 def call_tool_result_bytes(result: IndicatorForecastResult) -> int:
     """Bytes of the CallToolResult that MCPServer builds for this result.
 
-    Built the way mcp 2.0.0 to 2.3.0 build it: the structured content and its
-    indented JSON text copy in one CallToolResult, without null fields. The
-    SDK writes it in two encodings: pydantic's on stdio, SSE and the legacy
-    HTTP transport, and the standard library's on the modern HTTP transport,
-    which escapes every non-ASCII character and writes floats in Python's
-    form. The larger of the two is returned.
+    The installed SDK's own conversion builds it: the structured content and
+    a JSON text copy, indented up to mcp 2.3 and compact from 2.4.0. The SDK
+    then writes it, without null fields, in two encodings: pydantic's on
+    stdio, SSE and the legacy HTTP transport, and the standard library's on
+    the modern HTTP transport, which escapes every non-ASCII character and
+    writes floats in Python's form. The larger of the two is returned.
     """
-    text = pydantic_core.to_json(result, fallback=str, indent=2).decode()
-    call = types.CallToolResult(
-        content=[types.TextContent(type="text", text=text)],
-        structured_content=result.model_dump(mode="json", by_alias=True),
-    )
+    call = _forecast_tool().fn_metadata.convert_result(result)
     pydantic_form = call.model_dump_json(by_alias=True, exclude_none=True)
     stdlib_form = json.dumps(
         call.model_dump(mode="json", by_alias=True, exclude_none=True),

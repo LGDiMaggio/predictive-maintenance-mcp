@@ -417,6 +417,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The server reports its version when a client connects. An installation from
   the main branch reports the development version 0.14.0.dev0.
+- **The server supports mcp 2.4.0.** With that SDK release, the text copy of a
+  tool result is compact JSON instead of indented JSON, and tool schemas no
+  longer carry the titles generated from field names; fields, types and
+  descriptions stay the same. The output-size limit of
+  `forecast_asset_indicator` now measures the text the installed SDK writes,
+  so with mcp 2.4.0 a longer horizon can fit within the same limit. With mcp
+  2.4.0, the text `"null"` sent for an optional text argument is no longer read
+  as no value: leave the argument out, or send a JSON `null`. `load_signal`,
+  `declare_measurement_point` and `declare_healthy_baseline` still read it as
+  no value, because they store what they receive. The supported range is
+  unchanged: `mcp>=2.0.0,<3.0.0`.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or

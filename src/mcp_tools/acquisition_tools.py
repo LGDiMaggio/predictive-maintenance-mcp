@@ -40,7 +40,7 @@ from ..signal_validation import (
     validate_sampling_rate,
 )
 from ._call_origin import NETWORK_FILES_CLOSED, signal_file_access
-from ._utils import refusal_boundary
+from ._utils import OptionalText, refusal_boundary
 
 logger = logging.getLogger(__name__)
 
@@ -327,7 +327,7 @@ async def generate_test_signal(
 async def load_signal(
     ctx: Context,
     filepath: str | list[str],
-    signal_id: Optional[str] = None,
+    signal_id: OptionalText = None,
     sampling_rate: Optional[float] = None,
     signal_unit: Optional[Literal["g", "m/s2", "mm/s", "m/s"]] = None,
     overwrite: bool = False,
