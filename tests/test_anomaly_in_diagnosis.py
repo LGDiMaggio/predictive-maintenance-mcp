@@ -144,9 +144,9 @@ BASELINE_NOT_SCORED = (
     "it, supply a baseline that the model can score."
 )
 BASELINE_UNCHANGED_PARTIAL = (
-    "Compared with baseline {baseline_id}: no measurable change in the indicators that "
-    "were compared. Whether this condition is new, stable, or worsening cannot be "
-    "determined."
+    "Compared with baseline {baseline_id}: no measurable change in the indicators "
+    "that were compared. Bearing lines are not compared here. Whether this condition "
+    "is new, stable, or worsening cannot be determined."
 )
 NOTHING_COMPARED_REMEDY = (
     "Ensure both signals declare their unit so the severity block is assessed rather "
@@ -154,8 +154,10 @@ NOTHING_COMPARED_REMEDY = (
 )
 #: The comparison of two scored signals whose indicators did not move.
 BASELINE_UNCHANGED = (
-    "Compared with baseline {baseline_id}: no measurable change in any compared "
-    "indicator. The condition described above is stable, not developing."
+    "Compared with baseline {baseline_id}: no measurable difference in any compared "
+    "indicator. Bearing lines are not compared here. One pair of recordings does not "
+    "show whether the condition is stable or changing; assess_asset_change compares "
+    "a measurement point with several reference measurements."
 )
 
 
@@ -593,7 +595,7 @@ class TestTheReportBaseline:
         assert with_reason[0].startswith(
             f"Compared with baseline {probes.other_rate}: "
         )
-        assert not [s for s in result["statements"] if "stable, not developing" in s]
+        assert not [s for s in result["statements"] if "any compared indicator" in s]
 
 
 #: The anomaly section of a baseline the model could not score.

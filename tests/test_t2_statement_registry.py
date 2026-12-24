@@ -140,12 +140,13 @@ PINNED_FINGERPRINTS = {
     2: "622eb471d3e964e2e2463b604c60ac2c94398aba1696b6a5cca119a285b2dea6",
     3: "93ff0b03b9e36717a5487a408b41ebf0d84448a0bb4aa18e754398fe4fa88f32",
     4: "0c420b42c6a125874d04de7c5f6a420d3a2e51c3e93064e3049a49e926eaa5c4",
+    5: "804bb0ce3cb53cbb9dba98e4782b8e79107735e900600a73cad453463ce50b77",
 }
 
 #: Keys whose wording the characterization matrix never produces: it has no
 #: anomaly model, no indicator disagreement, no empty energy breakdown, no
 #: unchecked bearing without a designation, and no baseline that moves or
-#: shares no assessed block.
+#: shares no severity or anomaly-model result.
 PINNED_UNREACHABLE = frozenset(
     {
         "diagnosis_action_anomaly_faulty",

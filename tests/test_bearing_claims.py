@@ -55,9 +55,13 @@ ALLOWED_NEGATIONS = ("not a confirmed fault", "is not a probability")
 
 #: Closes every single-spectrum and qualified statement, never a withheld one.
 ASSUMPTION = (
-    "The line test assumes the record's background is random measurement "
-    "noise, which this single acquisition does not verify; the result is not "
-    "a confirmed fault."
+    "These lines show that a frequency is present. They do not show a fault: a "
+    "bearing or machine in good condition can have them too. Judging the condition "
+    "takes more than this record, such as a comparison with an earlier measurement "
+    "of the same point, taken when it was in good condition and under comparable "
+    "conditions, or other independent evidence. The line test assumes the record's "
+    "background is random measurement noise, which this single acquisition does not "
+    "verify; the result is not a confirmed fault."
 )
 
 _DEFAULT_REASON = {
@@ -232,7 +236,8 @@ class TestClaimLevels:
             "outer-race defect, but this record is too short to test the cage line "
             "(FTF), and a harmonic of the cage frequency falls within the search "
             "window of the outer-race line (BPFO), so a cage defect cannot be "
-            f"excluded. No single fault type is named from this spectrum. {ASSUMPTION}"
+            "excluded; a bearing in good condition can show the same line too. No "
+            f"single fault type is named from this spectrum. {ASSUMPTION}"
         )
 
     def test_a_testable_cage_line_qualifies_nothing(self):
@@ -271,11 +276,12 @@ class TestClaimLevels:
         assert _level(claim) == ("qualified", ["inner_race_sideband_not_excluded"], [])
         assert statement == (
             "The envelope evidence of this single spectrum is consistent with an "
-            "outer-race defect, but the inner-race line (BPFI) also stands above "
-            "the local noise floor, and BPFI minus twice the shaft rate, where a "
+            "outer-race defect, but the inner-race line (BPFI) also stands above the "
+            "local noise floor, and BPFI minus twice the shaft rate, where a "
             "sideband of that line would lie, falls within the search window of the "
-            "outer-race line (BPFO), so an inner-race defect cannot be excluded. No "
-            f"single fault type is named from this spectrum. {ASSUMPTION}"
+            "outer-race line (BPFO), so an inner-race defect cannot be excluded; a "
+            "bearing in good condition can show the same line too. No single fault "
+            f"type is named from this spectrum. {ASSUMPTION}"
         )
 
     def test_an_absent_inner_race_line_qualifies_nothing(self):
@@ -585,21 +591,23 @@ class TestWithoutAShaftSpeed:
 
     STATEMENT = (
         "The envelope evidence of this single spectrum is consistent with an "
-        "outer-race defect, but shaft speed was not available to this check, so "
-        "the shaft-order test did not run and an overlap of the outer-race line "
-        "(BPFO) with a shaft harmonic cannot be excluded. No single fault type is "
-        f"named from this spectrum. {ASSUMPTION}"
+        "outer-race defect, but shaft speed was not available to this check, so the "
+        "shaft-order test did not run and an overlap of the outer-race line (BPFO) "
+        "with a shaft harmonic cannot be excluded; a bearing in good condition can "
+        "show the same line too. No single fault type is named from this spectrum. "
+        f"{ASSUMPTION}"
     )
     INNER_RACE_STATEMENT = (
         "The envelope evidence of this single spectrum is consistent with an "
-        "outer-race defect, but shaft speed was not available to this check, so "
-        "the shaft-order test did not run and an overlap of the outer-race line "
-        "(BPFO) with a shaft harmonic cannot be excluded; and the inner-race line "
-        "(BPFI) also stands above the local noise floor, and without the shaft "
-        "speed it could not be tested whether BPFI minus twice the shaft rate, "
-        "where a sideband of that line would lie, falls within the search window "
-        "of the outer-race line (BPFO), so an inner-race defect cannot be "
-        f"excluded. No single fault type is named from this spectrum. {ASSUMPTION}"
+        "outer-race defect, but shaft speed was not available to this check, so the "
+        "shaft-order test did not run and an overlap of the outer-race line (BPFO) "
+        "with a shaft harmonic cannot be excluded; and the inner-race line (BPFI) "
+        "also stands above the local noise floor, and without the shaft speed it "
+        "could not be tested whether BPFI minus twice the shaft rate, where a "
+        "sideband of that line would lie, falls within the search window of the "
+        "outer-race line (BPFO), so an inner-race defect cannot be excluded; a "
+        "bearing in good condition can show the same line too. No single fault type "
+        f"is named from this spectrum. {ASSUMPTION}"
     )
     ACTION = (
         "Bearing 6205: declare or pass the shaft speed and repeat the check, or "
@@ -640,7 +648,8 @@ class TestWithoutAShaftSpeed:
         assert (
             "but shaft speed was not available to this check, so the shaft-order "
             f"test did not run and an overlap of the {line} with a shaft harmonic "
-            "cannot be excluded. No single fault type is named from this spectrum."
+            "cannot be excluded; a bearing in good condition can show the same line "
+            "too. No single fault type is named from this spectrum."
         ) in statement
         assert statement.endswith(ASSUMPTION)
         assert "sideband" not in statement
@@ -758,16 +767,16 @@ class TestWithoutAShaftSpeed:
         f"excluded. {ASSUMPTION}"
     )
     SEVERAL_TYPES_STATEMENT = (
-        "The envelope evidence of this single spectrum is consistent with more "
-        "than one fault type, and none is singled out: the outer-race line (BPFO) "
-        f"at {FREQUENCIES_6205['BPFO']:.2f} Hz (20.0 dB) for an outer-race defect "
-        "and the inner-race line (BPFI) at "
-        f"{FREQUENCIES_6205['BPFI']:.2f} Hz (20.0 dB) for an inner-race defect. "
-        "They are listed by level above the local noise floor, which does not "
-        "rank them. Shaft speed was not available to this check, so the "
-        "shaft-order test did not run and an overlap of the outer-race line "
-        "(BPFO) or the inner-race line (BPFI) with a shaft harmonic cannot be "
-        f"excluded. {ASSUMPTION}"
+        "The envelope evidence of this single spectrum is consistent with more than "
+        "one fault type, and none is singled out: the outer-race line (BPFO) at "
+        f"{FREQUENCIES_6205['BPFO']:.2f} Hz (20.0 dB) for an outer-race defect and "
+        f"the inner-race line (BPFI) at {FREQUENCIES_6205['BPFI']:.2f} Hz (20.0 dB) "
+        "for an inner-race defect; a bearing in good condition can show the same "
+        "lines. They are listed by level above the local noise floor, which does not "
+        "rank them. Shaft speed was not available to this check, so the shaft-order "
+        "test did not run and an overlap of the outer-race line (BPFO) or the "
+        "inner-race line (BPFI) with a shaft harmonic cannot be excluded. "
+        f"{ASSUMPTION}"
     )
     REPEAT = (
         "Bearing 6205: repeat the measurement, or compare it with a comparable "
@@ -1220,15 +1229,15 @@ class TestAnalyzerSummary:
         assert result["overall_assessment"] == (
             "The envelope evidence of this single spectrum is consistent with an "
             "outer-race defect, but also with another periodic source at this "
-            "frequency, such as an electrical supply line, another machine component, "
-            "a shaft harmonic if the declared speed is not the actual one, residue of "
-            "the band-pass filter on a record with little broadband noise, or the "
-            "difference frequency of two strong tones inside the analysed band. One "
-            "spectrum cannot tell them apart, so no single fault type is named from "
-            f"it: the outer-race line (BPFO) at {bpfo['line_peak_hz']:.2f} Hz stands "
-            f"{bpfo['level_db']:.1f} dB above the local noise floor, and the further "
-            "lines the check counts lie in the same spectrum and are not independent "
-            f"evidence. {ASSUMPTION}"
+            "frequency, such as a bearing in good condition, an electrical supply "
+            "line, another machine component, a shaft harmonic if the declared speed "
+            "is not the actual one, residue of the band-pass filter on a record with "
+            "little broadband noise, or the difference frequency of two strong tones "
+            "inside the analysed band. One spectrum cannot tell them apart, so no "
+            "single fault type is named from it: the outer-race line (BPFO) at "
+            f"{bpfo['line_peak_hz']:.2f} Hz stands {bpfo['level_db']:.1f} dB above "
+            "the local noise floor, and the further lines the check counts lie in "
+            f"the same spectrum and are not independent evidence. {ASSUMPTION}"
         )
 
     def test_one_second_record_qualifies_an_outer_race_indication(self):

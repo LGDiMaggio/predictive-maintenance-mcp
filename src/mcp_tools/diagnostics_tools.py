@@ -1835,10 +1835,12 @@ async def check_bearing_faults(
         and next_step describe the evidence outcome before the claim: do not
         relay them to name a fault type or a single element. Neither
         an outcome nor a claim level confirms a fault, and no_indication is
-        not evidence that the bearing is free of defects. Each check's
-        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines
-        of one envelope spectrum: it is not a probability. candidates are
-        listed by level, which does not rank them.
+        not evidence that the bearing is free of defects. The bearing evidence
+        is experimental. A supported line is not a sign of a fault by itself: a
+        bearing in good condition can show it too. Each check's
+        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of
+        one envelope spectrum: it is not a probability. candidates are listed
+        by level, which does not rank them.
 
     Raises:
         ValueError: If not exactly one route is given, if the geometry is
@@ -2374,20 +2376,21 @@ async def diagnose_vibration(
         sentence ("Bearing analysis: ...") and the "Bearing" entries of
         recommendations follow bearing_faults.claim; those entries are
         confirmation, comparison, reference, repeat or acquisition steps,
-        never a replacement, and there are none when the claim asks for
-        none. evidence_strength ('none', 'weak', 'moderate' or 'strong')
-        counts the findings of the analyses that ran, the ISO zone among
-        them, and a bearing finding once, but no anomaly-model
-        verdict: it is not a confidence score or a probability, it
-        does not identify or confirm a fault type, and
-        'none' does not establish that the machine is healthy. When the
-        strongest line of the spectrum lies near 1x or 2x of the shaft
-        speed, overall_diagnosis states it as a measurement and names the
-        readings this check cannot distinguish: it attributes no fault, adds
-        nothing to evidence_strength and adds no recommendation. A strongest
-        line elsewhere excludes none of these readings. Another result that
-        reads the same spectral line of the same signal, from this tool or
-        another, repeats that observation and does not corroborate it.
+        never a replacement, and there are none when the claim asks for none.
+        The bearing evidence is experimental: it reports lines that a bearing
+        in good condition can show too. evidence_strength ('none', 'weak',
+        'moderate' or 'strong') counts the findings of the analyses that ran,
+        the ISO zone among them, and a bearing finding once, but no
+        anomaly-model verdict: it is not a confidence score or a probability,
+        it does not identify or confirm a fault type, and 'none' does not
+        establish that the machine is healthy. When the strongest line of the
+        spectrum lies near 1x or 2x of the shaft speed, overall_diagnosis
+        states it as a measurement and names the readings this check cannot
+        distinguish: it attributes no fault, adds nothing to evidence_strength
+        and adds no recommendation. A strongest line elsewhere excludes none of
+        these readings. Another result that reads the same spectral line of the
+        same signal, from this tool or another, repeats that observation and
+        does not corroborate it.
 
     Raises:
         ValueError: If an explicit rpm is not a positive finite number, if

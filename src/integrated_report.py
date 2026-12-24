@@ -82,8 +82,9 @@ def _bearing_table(block: dict[str, Any]) -> str:
     window, its level above the local noise floor and the state's badge.
 
     Putting the numbers side by side is what lets a reader check the line
-    test rather than accept it. The badge text is authored by the advisory;
-    candidate lines the claim marks get the emphasised style.
+    test rather than accept it. The badge text is authored by the advisory.
+    Every line gets the neutral badge: a line that stands above the floor is
+    present, which is no warning by itself.
     """
     rows = block.get("rows") or []
     if not rows:
@@ -99,14 +100,13 @@ def _bearing_table(block: dict[str, Any]) -> str:
             if row.get("level_db") is not None
             else "&mdash;"
         )
-        badge_css = "badge-warning" if row["emphasised"] else "badge-info"
         cells.append(
             "<tr>"
             f"<td>{_esc(row['fault_type'])}</td>"
             f"<td>{row['line_hz']:.2f} Hz</td>"
             f"<td>{peak}</td>"
             f"<td>{level}</td>"
-            f'<td><span class="badge {badge_css}">{_esc(row["badge"])}</span></td>'
+            f'<td><span class="badge badge-info">{_esc(row["badge"])}</span></td>'
             "</tr>"
         )
 

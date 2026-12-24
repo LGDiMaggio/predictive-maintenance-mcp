@@ -202,8 +202,12 @@ low kurtosis does not rule it out):
   not `outcome`, decides whether a fault type is named; single out no fault
   type from one record, whatever the level, and relay the result as envelope
   evidence of one spectrum that asks for confirmation, never as a confirmed
-  fault. `no_indication` is not
-  evidence that the bearing is free of defects. If a `check_bearing_faults`
+  fault. A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  with any supported type. When the result says that the bearing's condition
+  was not assessed, say that too.
+  `no_indication` is not evidence that the bearing is free of defects.
+  If a `check_bearing_faults`
   result, or a non-null `bearing_faults` block of a `diagnose_vibration`
   result, has no `claim` field, the server predates the bearing claim: infer
   or relay no bearing fault type or bearing assessment from it (its

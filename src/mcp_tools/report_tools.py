@@ -439,6 +439,8 @@ async def generate_envelope_report(
     reference frequencies. Without a speed those tests do not run, the
     report and every label say so, and an indicated bearing type is stated
     as qualified (shaft_tests_not_run), never as single-spectrum evidence.
+    The bearing evidence is experimental: it reports lines that a bearing in
+    good condition can show too.
     Without reference frequencies no line test runs: the report shows the
     spectrum and its peaks and states no claim, with or without rpm.
 
@@ -1303,15 +1305,18 @@ async def generate_diagnostic_report(
         bearing_id: Bearing designation for characteristic-frequency
             matching. Omitted means the matching section states why it was
             not attempted rather than disappearing. A designation that is
-            not in the bearing catalog makes the section say the matching
-            was not computed and how to check the bearing instead.
+            not in the bearing catalog makes the section say the matching was
+            not computed and how to check the bearing instead. The bearing
+            evidence is experimental: it reports lines that a bearing in good
+            condition can show too.
         machine_group: ISO 20816-3 group — 1 (large, >300 kW) or 2 (medium,
             15-300 kW). Default 2.
         support_type: 'rigid' or 'flexible'. Default 'rigid'.
         baseline_signal_id: Optional stored signal from the same machine in a
-            known-good state. Supplying it turns absolute readings into
-            deltas, which is what tells a reader whether a condition is new
-            or stable.
+            known-good state. Adds the difference in RMS velocity, and in the
+            share of anomalous segments when a model ran for both. It does not
+            compare bearing lines, and one pair of recordings does not show
+            whether a condition is new or stable.
         anomaly_model_name: Name of a model trained with train_anomaly_model on
             healthy signals from this machine. Optional: without it no anomaly
             model is used or loaded, and the report says so. Pass it only when

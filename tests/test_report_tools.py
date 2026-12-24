@@ -46,31 +46,35 @@ DECLARED_6205 = {"BPFO": 107.36, "BPFI": 162.19, "BSF": 70.58, "FTF": 11.93}
 
 #: The closing sentence of every single-spectrum and qualified statement.
 ASSUMPTION = (
-    "The line test assumes the record's background is random measurement "
-    "noise, which this single acquisition does not verify; the result is not "
-    "a confirmed fault."
+    "These lines show that a frequency is present. They do not show a fault: a "
+    "bearing or machine in good condition can have them too. Judging the condition "
+    "takes more than this record, such as a comparison with an earlier measurement "
+    "of the same point, taken when it was in good condition and under comparable "
+    "conditions, or other independent evidence. The line test assumes the record's "
+    "background is random measurement noise, which this single acquisition does not "
+    "verify; the result is not a confirmed fault."
 )
 
 #: The claim statement of an outer-race indication checked without a speed.
 OUTER_RACE_WITHOUT_SPEED = (
-    "The envelope evidence of this single spectrum is consistent with an "
-    "outer-race defect, but shaft speed was not available to this check, so the "
-    "shaft-order test did not run and an overlap of the outer-race line (BPFO) "
-    "with a shaft harmonic cannot be excluded. No single fault type is named "
-    f"from this spectrum. {ASSUMPTION}"
+    "The envelope evidence of this single spectrum is consistent with an outer-race "
+    "defect, but shaft speed was not available to this check, so the shaft-order "
+    "test did not run and an overlap of the outer-race line (BPFO) with a shaft "
+    "harmonic cannot be excluded; a bearing in good condition can show the same line "
+    f"too. No single fault type is named from this spectrum. {ASSUMPTION}"
 )
 
 #: The same, beside an inner-race line that stands above the floor.
 OUTER_RACE_BESIDE_INNER_RACE_WITHOUT_SPEED = (
-    "The envelope evidence of this single spectrum is consistent with an "
-    "outer-race defect, but shaft speed was not available to this check, so the "
-    "shaft-order test did not run and an overlap of the outer-race line (BPFO) "
-    "with a shaft harmonic cannot be excluded; and the inner-race line (BPFI) "
-    "also stands above the local noise floor, and without the shaft speed it "
-    "could not be tested whether BPFI minus twice the shaft rate, where a "
-    "sideband of that line would lie, falls within the search window of the "
-    "outer-race line (BPFO), so an inner-race defect cannot be excluded. No "
-    f"single fault type is named from this spectrum. {ASSUMPTION}"
+    "The envelope evidence of this single spectrum is consistent with an outer-race "
+    "defect, but shaft speed was not available to this check, so the shaft-order "
+    "test did not run and an overlap of the outer-race line (BPFO) with a shaft "
+    "harmonic cannot be excluded; and the inner-race line (BPFI) also stands above "
+    "the local noise floor, and without the shaft speed it could not be tested "
+    "whether BPFI minus twice the shaft rate, where a sideband of that line would "
+    "lie, falls within the search window of the outer-race line (BPFO), so an "
+    "inner-race defect cannot be excluded; a bearing in good condition can show the "
+    f"same line too. No single fault type is named from this spectrum. {ASSUMPTION}"
 )
 
 #: What the envelope report states when no speed was available.

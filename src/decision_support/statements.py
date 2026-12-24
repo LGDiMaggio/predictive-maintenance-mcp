@@ -25,7 +25,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 4
+INTERPRETATION_POLICY_VERSION = 5
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -302,8 +302,12 @@ STATEMENTS: dict[str, str] = {
         "acquisition."
     ),
     "report_baseline_absent_remedy": (
-        "Re-run the diagnosis with a baseline signal id from the same machine "
-        "in a known-good state."
+        "To compare RMS velocity, re-run the diagnosis with a baseline signal id from "
+        "the same measurement point under the same declared conditions, in a "
+        "known-good state. Both recordings need the same declared unit and a severity "
+        "result. To judge a change over time, use assess_asset_change, which compares "
+        "a measurement point with several reference measurements and needs a declared "
+        "unit on every recording."
     ),
     "report_baseline_refused": (
         "Baseline comparison was refused: {reason} A delta between "
@@ -324,21 +328,27 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_baseline_nothing_compared": (
         "A baseline was supplied ({baseline_id}), but no indicator could be "
-        "compared: the two diagnoses share no assessed block. Whether this "
-        "condition is new, stable, or worsening cannot be determined."
+        "compared: the two diagnoses share no severity or anomaly-model result. "
+        "Bearing lines are not compared here. Whether this condition is new, stable, "
+        "or worsening cannot be determined."
     ),
     "report_baseline_nothing_compared_remedy": (
         "Ensure both signals declare their unit so the severity block is assessed "
         "rather than refused."
     ),
     "report_baseline_unchanged": (
-        "Compared with baseline {baseline_id}: no measurable change in any "
-        "compared indicator. The condition described above is stable, not "
-        "developing."
+        "Compared with baseline {baseline_id}: no measurable difference in any "
+        "compared indicator. Bearing lines are not compared here. One pair of "
+        "recordings does not show whether the condition is stable or changing; "
+        "assess_asset_change compares a measurement point with several reference "
+        "measurements."
     ),
     "report_baseline_moved": (
-        "Compared with baseline {baseline_id}: {moved} of {total} indicators "
-        "moved. {headline}"
+        "Compared with baseline {baseline_id}: {moved} of {total} indicators differ. "
+        "{headline} Bearing lines are not compared here. One pair of recordings does "
+        "not show a change in condition, because two recordings of the same bearing in "
+        "good condition differ too; assess_asset_change compares a measurement point "
+        "with several reference measurements."
     ),
     "report_baseline_anomaly_not_compared": (
         "The anomaly model gave no verdict for the baseline, so the share of anomalous "
@@ -347,8 +357,8 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_baseline_unchanged_partial": (
         "Compared with baseline {baseline_id}: no measurable change in the indicators "
-        "that were compared. Whether this condition is new, stable, or worsening "
-        "cannot be determined."
+        "that were compared. Bearing lines are not compared here. Whether this "
+        "condition is new, stable, or worsening cannot be determined."
     ),
     "report_delta_rms_unchanged": (
         "RMS velocity is unchanged against baseline ({now:.2f} mm/s, was "

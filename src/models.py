@@ -734,6 +734,15 @@ class BearingClaim(BaseModel):
     policy_version: int = Field(
         description="Version of the rules that map the evidence to a claim"
     )
+    condition_evidence: Literal["not_assessed"] = Field(
+        "not_assessed",
+        description=(
+            "What this result says about the bearing's condition. 'not_assessed', the "
+            "only value today: the check reports which lines are present, and a "
+            "bearing in good condition can show them too. The bearing evidence is "
+            "experimental. Other values may be added."
+        ),
+    )
 
 
 class BearingFaultCheckResult(BaseModel):
@@ -779,6 +788,7 @@ class BearingFaultCheckResult(BaseModel):
             "controlled_union_v1 rule only, that rule's combined test accepts its "
             "further lines). It is line evidence on one envelope spectrum, not a "
             "named fault: claim.level decides what may be said about a fault type."
+            " A bearing in good condition can have supported lines too."
         )
     )
     detected_frequency_hz: Optional[float] = Field(
@@ -824,8 +834,9 @@ class BearingFaultCheckResult(BaseModel):
             "supported by that rule's combined test with no line counted: state "
             "supported, aggregate_corroboration.basis combined), 'moderate' "
             "(supported, one counted corroborating line), 'high' (supported, two "
-            "or more). It counts lines of one envelope spectrum: it is not a "
-            "probability, and it does not confirm a fault."
+            "or more). "
+            "It counts lines of one envelope spectrum: it does not grade the bearing's "
+            "condition, it is not a probability, and it does not confirm a fault."
             " Each grade describes this hypothesis's own line test only and does not "
             "rank one hypothesis against another: in several_types, a higher grade "
             "does not make one type more likely than another."
@@ -868,7 +879,12 @@ class BearingFaultCheckResult(BaseModel):
         ),
     )
     line_amplitude: Optional[float] = Field(
-        None, description="Envelope amplitude at line_peak_hz; None when not testable"
+        None,
+        description=(
+            "Envelope amplitude at line_peak_hz; None when not testable. "
+            "It grows with the record length and the sampling rate: compare it only "
+            "between recordings that share both."
+        ),
     )
     level_db: Optional[float] = Field(
         None,
@@ -877,7 +893,8 @@ class BearingFaultCheckResult(BaseModel):
             "whether or not the line is significant: compare it with threshold_db. "
             "It can exceed threshold_db while state is absent when the strongest "
             "bin lies on the edge of the search window, where a line outside the "
-            "window leaks in. None when not testable."
+            "window leaks in. None when not testable. "
+            "It also grows with the record length."
         ),
     )
     threshold_db: Optional[float] = Field(

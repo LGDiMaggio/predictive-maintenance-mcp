@@ -163,6 +163,8 @@ The labelled fault was the first candidate listed, by level over the noise floor
 Of the <!-- slot: strata.ungraded.normals.total -->4<!-- /slot --> normal baselines, <!-- slot: strata.ungraded.normals.no_indication -->1<!-- /slot --> gave no indication and <!-- slot: strata.ungraded.normals.bearing_alert -->3<!-- /slot --> listed bearing candidates, <!-- slot: strata.ungraded.normals.named_fault -->1<!-- /slot --> of them singling out one fault type: counts on these recordings, not a specificity rate.
 <!-- cwru-benchmark:end -->
 
+**A bearing line is not damage.** The bearing evidence is experimental. A healthy bearing can show the same lines. A supported fault type means that the line is present, not that the bearing is damaged. This benchmark does not measure how well the check tells healthy bearings from damaged ones.
+
 The numbers above are read from the committed, re-runnable artifact
 ([results.json](benchmarks/cwru/results/results.json)) and drift-guarded by CI:
 every value is bound to its key in the artifact, and a mismatch fails the build.

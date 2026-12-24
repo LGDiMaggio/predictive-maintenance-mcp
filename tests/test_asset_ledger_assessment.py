@@ -1162,8 +1162,9 @@ class TestBearingEvidence:
         assert result["assessed"]["indicators_driving"] == ["evidence_BPFO"]
         assert result["assessed"]["onset_measurement_id"] == mid(16)
         assert result["suggested_verification"] == (
-            "Confirm the bearing evidence with diagnose_vibration on the latest "
-            "measurement and on a reference measurement."
+            "Compare the bearing lines of the latest measurement with those of a "
+            "reference measurement of the same length and sampling rate "
+            "(diagnose_vibration on each, at its own speed)."
         )
 
     def test_present_once_is_reported_but_not_persistent(self):
@@ -1243,8 +1244,9 @@ class TestBearingEvidence:
         )
         assert result["assessed"]["onset_measurement_id"] == mid(18)
         assert result["suggested_verification"] == (
-            "Confirm the bearing evidence with diagnose_vibration on the latest "
-            "measurement and on a reference measurement."
+            "Compare the bearing lines of the latest measurement with those of a "
+            "reference measurement of the same length and sampling rate "
+            "(diagnose_vibration on each, at its own speed)."
         )
         # Quiet labels stay inside their (floor) band.
         assert result["derived"]["per_indicator"]["envelope_BPFI"][
@@ -1362,8 +1364,9 @@ class TestBearingEvidence:
             f"persistent change at {POINT} of {ASSET} over 10"
         )
         assert result["suggested_verification"] == (
-            "Confirm the bearing evidence with diagnose_vibration on the latest "
-            "measurement and on a reference measurement."
+            "Compare the bearing lines of the latest measurement with those of a "
+            "reference measurement of the same length and sampling rate "
+            "(diagnose_vibration on each, at its own speed)."
         )
 
     def test_an_envelope_episode_that_returned_inside_leaves_no_trace_overall(self):

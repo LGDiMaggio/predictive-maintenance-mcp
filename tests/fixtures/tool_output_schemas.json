@@ -2451,6 +2451,13 @@
             "title": "Basis",
             "type": "string"
           },
+          "condition_evidence": {
+            "const": "not_assessed",
+            "default": "not_assessed",
+            "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+            "title": "Condition Evidence",
+            "type": "string"
+          },
           "conditions": {
             "description": "Why the claim is qualified or withheld; empty for single_spectrum_evidence. generated_without_noise (the signal's own companion metadata declares a generated signal with noise_level 0, outside the line test's model; withheld whatever the outcome), several_types (outcome several_types), single_record (an indicated line with no other condition: one spectrum cannot tell a defect at that frequency from another periodic source, so no single fault type is named), cage_comb_not_excluded (the cage line was not testable and a multiple of the declared cage frequency lies in the indicated line's search window), inner_race_sideband_not_excluded (outer race indicated, the inner-race line stands above the floor, and the declared BPFI minus twice the shaft rate lies in the outer-race search window), shaft_tests_not_run (a check that had no shaft speed available, so the shaft-order test did not run and an overlap of the bearing lines the claim names with a shaft harmonic is not excluded: an indicated bearing type, or beside several_types or rolling_element_held_back, whose reason it keeps; for an outer-race indication beside an inner-race line above the floor, the inner-race sideband relation could not be tested either; never for labels outside the bearing vocabulary alone), rolling_element_held_back (a cage held back because the rolling-element line stands above the floor), inconclusive, nothing_testable, no_indication (the outcome itself). The window conditions and shaft_tests_not_run qualify the claim only: outcome, candidates and states stay as tested.",
             "items": {
@@ -2840,7 +2847,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -2895,7 +2902,7 @@
               }
             ],
             "default": null,
-            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
             "title": "Level Db"
           },
           "line_amplitude": {
@@ -2908,7 +2915,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -3021,7 +3028,7 @@
             "title": "State Reason"
           },
           "supports_fault_type": {
-            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
             "title": "Supports Fault Type",
             "type": "boolean"
           },
@@ -4027,6 +4034,13 @@
             "title": "Basis",
             "type": "string"
           },
+          "condition_evidence": {
+            "const": "not_assessed",
+            "default": "not_assessed",
+            "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+            "title": "Condition Evidence",
+            "type": "string"
+          },
           "conditions": {
             "description": "Why the claim is qualified or withheld; empty for single_spectrum_evidence. generated_without_noise (the signal's own companion metadata declares a generated signal with noise_level 0, outside the line test's model; withheld whatever the outcome), several_types (outcome several_types), single_record (an indicated line with no other condition: one spectrum cannot tell a defect at that frequency from another periodic source, so no single fault type is named), cage_comb_not_excluded (the cage line was not testable and a multiple of the declared cage frequency lies in the indicated line's search window), inner_race_sideband_not_excluded (outer race indicated, the inner-race line stands above the floor, and the declared BPFI minus twice the shaft rate lies in the outer-race search window), shaft_tests_not_run (a check that had no shaft speed available, so the shaft-order test did not run and an overlap of the bearing lines the claim names with a shaft harmonic is not excluded: an indicated bearing type, or beside several_types or rolling_element_held_back, whose reason it keeps; for an outer-race indication beside an inner-race line above the floor, the inner-race sideband relation could not be tested either; never for labels outside the bearing vocabulary alone), rolling_element_held_back (a cage held back because the rolling-element line stands above the floor), inconclusive, nothing_testable, no_indication (the outcome itself). The window conditions and shaft_tests_not_run qualify the claim only: outcome, candidates and states stay as tested.",
             "items": {
@@ -4416,7 +4430,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -4471,7 +4485,7 @@
               }
             ],
             "default": null,
-            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
             "title": "Level Db"
           },
           "line_amplitude": {
@@ -4484,7 +4498,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -4597,7 +4611,7 @@
             "title": "State Reason"
           },
           "supports_fault_type": {
-            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
             "title": "Supports Fault Type",
             "type": "boolean"
           },
