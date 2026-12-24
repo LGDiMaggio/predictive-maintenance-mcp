@@ -15,9 +15,11 @@ transport's JSON-RPC channel. Clients no longer receive progress
 notifications; any fact a caller needs is carried by the return value.
 """
 
+import decimal
 import logging
 import math
 import json
+import numbers
 import pickle
 from typing import Any, Literal, NamedTuple, Optional
 
@@ -39,6 +41,7 @@ from ..config import MODELS_DIR, RESOURCES_DIR, get_ledger_dir
 from ..models import (
     AnomalyModelResult,
     AnomalyPredictionResult,
+    BearingBaselineComparison,
     BearingCatalogMiss,
     BearingCheckOutcome,
     BearingFaultCheckResult,
@@ -70,6 +73,10 @@ from ..diagnostics.bearing_analyzer import (
     incomplete_geometry_message,
 )
 from ..diagnostics.bearing_claims import acquisition_eligibility_from_companion
+from ..diagnostics.baseline_lines import (
+    Recording as _BaselineRecording,
+    compare_with_baseline as _compare_with_baseline,
+)
 from ..diagnostics.shaft_fault_evidence import (
     MAX_CHANNELS as _SHAFT_MAX_CHANNELS,
     assess_shaft_fault_evidence as _assess_shaft_fault_evidence,
@@ -79,6 +86,7 @@ from ..diagnostics.shaft_orders import (
     DEFAULT_MAX_ORDER as _SHAFT_DEFAULT_MAX_ORDER,
     DEFAULT_SPEED_TOLERANCE_PCT as _SHAFT_DEFAULT_TOLERANCE,
 )
+from ..diagnostics.speed_check import speed_check_block as _speed_check_block
 from ..diagnostics.iso20816 import (
     assess_severity_raw,
     classify_zone,
@@ -1746,6 +1754,211 @@ async def search_documentation(
 # Unified bearing fault check (U9 merge)
 # ------------------------------------------------------------------
 
+#: Sources a stored signal can state for its speed; anything else is reported
+#: as "not_stated".
+_STATED_SPEED_SOURCES = ("measured", "nominal", "estimated")
+#: Where an imported signal states its speed and how it was obtained:
+#: ``import_provenance[_SPEED_REFERENCE_KEY]`` with the speed under
+#: ``_SPEED_REFERENCE_RPM_KEY`` and its source under "source".
+_SPEED_REFERENCE_KEY = "speed_reference"
+_SPEED_REFERENCE_RPM_KEY = "rpm"
+
+
+def _reference_speed(value: Any) -> Optional[float]:
+    """The speed a speed_reference block states, as a number, or None.
+
+    An import records that speed as the decimal text of its configuration
+    ("1480"), so such a text is read as the number it writes. A number is
+    taken as it is. Any other text, a boolean, a value of another type and a
+    value that is not finite state no speed.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            value = float(decimal.Decimal(value))
+        except (decimal.InvalidOperation, ValueError):
+            return None
+    if not isinstance(value, numbers.Real):
+        return None
+    speed = float(value)
+    return speed if math.isfinite(speed) else None
+
+
+def declared_speed_source(
+    info: StoredSignalInfo, rpm: float, *, point_nominal: bool = False
+) -> str:
+    """How the speed a check uses was obtained: read, never guessed.
+
+    The rule: "A speed given in a load_signal companion file or as a tool
+    argument stays not_stated; a measurement point's nominal speed is nominal
+    by definition." In this order:
+
+    1. With ``point_nominal``, the speed used is the nominal_rpm of the
+       measurement point's current declaration: "nominal".
+    2. The ``source`` of the signal's
+       ``import_provenance["speed_reference"]``, when that block states one
+       of "measured", "nominal" or "estimated" and states the speed it
+       describes, and the check uses exactly that speed.
+    3. Everything else is "not_stated": a speed passed as a tool argument or
+       declared in the companion's "measurement" object, a signal without
+       import provenance or without the block, a block that is not an
+       object, a source outside the three values, a block that states no
+       speed, and a check run at another speed than the stated one (the
+       source describes the stated speed, not the one the check uses).
+
+    The stated speed is a number or the decimal text an import records
+    ("1480"); it is compared with ``rpm`` as a number.
+
+    Args:
+        info: The stored signal's metadata.
+        rpm: The speed the check uses, already validated.
+        point_nominal: Whether that speed was taken from the measurement
+            point's nominal_rpm (diagnose_vibration's parameter_sources["rpm"]
+            is then "point").
+
+    Returns:
+        "measured", "nominal", "estimated" or "not_stated".
+    """
+    if point_nominal:
+        return "nominal"
+    provenance = info.import_provenance
+    reference = (
+        provenance.get(_SPEED_REFERENCE_KEY) if isinstance(provenance, dict) else None
+    )
+    if not isinstance(reference, dict):
+        return "not_stated"
+    source = reference.get("source")
+    if not isinstance(source, str) or source not in _STATED_SPEED_SOURCES:
+        return "not_stated"
+    stated = _reference_speed(reference.get(_SPEED_REFERENCE_RPM_KEY))
+    if stated is None or stated != rpm:
+        return "not_stated"
+    return source
+
+
+def stored_rpm(info: StoredSignalInfo) -> Optional[float]:
+    """The shaft speed a stored signal states for itself, or None.
+
+    Read from the signal's own metadata and never guessed: the rpm of the
+    companion's "measurement" object, else the speed an imported signal
+    states in ``import_provenance["speed_reference"]``, a number or the
+    decimal text an import records. A value that is not a positive finite
+    number states no speed. The asset ledger is not read, so the nominal
+    speed of a measurement point is not used.
+
+    Args:
+        info: The stored signal's metadata.
+
+    Returns:
+        The stated speed in RPM, or None when the signal states none.
+    """
+    identity = info.measurement
+    provenance = info.import_provenance
+    reference = (
+        provenance.get(_SPEED_REFERENCE_KEY) if isinstance(provenance, dict) else None
+    )
+    stated = identity.get("rpm") if isinstance(identity, dict) else None
+    if stated is not None:
+        if isinstance(stated, bool) or not isinstance(stated, numbers.Real):
+            return None
+        speed = float(stated)
+        return speed if math.isfinite(speed) and speed > 0 else None
+    if isinstance(reference, dict):
+        speed = _reference_speed(reference.get(_SPEED_REFERENCE_RPM_KEY))
+        return speed if speed is not None and speed > 0 else None
+    return None
+
+
+def _stored_recording(
+    samples: np.ndarray, info: StoredSignalInfo, rpm: Optional[float]
+) -> _BaselineRecording:
+    """A stored signal as a record of the baseline comparison.
+
+    The unit, the sampling rate, the raw decode parameters and the location
+    are the stored signal's; the direction, the sensor, the load, the
+    operating state, the machine (``asset_id``) and the measurement point
+    (``measurement_point_id``) are those of its "measurement" object, None
+    without one. That object is the one place a stored signal states its
+    machine and point: a companion file declares them there, and an import
+    stores a bound channel's identity there too (``import_provenance`` holds
+    neither, and a channel without a binding has no "measurement" object).
+    """
+    identity = info.measurement if isinstance(info.measurement, dict) else {}
+    return _BaselineRecording(
+        samples=samples,
+        sampling_rate=info.sampling_rate,
+        rpm=rpm,
+        signal_unit=info.signal_unit,
+        direction=identity.get("direction"),
+        sensor_id=identity.get("sensor_id"),
+        load=identity.get("load"),
+        operating_state=identity.get("operating_state"),
+        raw_format=info.raw_format,
+        location=info.filepath,
+        asset_id=identity.get("asset_id"),
+        measurement_point_id=identity.get("measurement_point_id"),
+    )
+
+
+def _resolve_baseline(
+    signal_id: str, baseline_signal_id: str
+) -> tuple[np.ndarray, StoredSignalInfo]:
+    """The stored baseline record of a bearing check.
+
+    Raises:
+        ValueError: If the baseline is the signal being checked, is not in the
+            signal store, or has no sampling rate.
+    """
+    if baseline_signal_id == signal_id:
+        raise ValueError(
+            f"baseline_signal_id is the signal being checked ('{signal_id}'). Pass "
+            f"the id of another stored recording of the same machine, or leave "
+            f"baseline_signal_id out to run the check without a baseline."
+        )
+    return resolve_signal(baseline_signal_id)
+
+
+def _baseline_comparison(
+    current: _BaselineRecording,
+    baseline_signal_id: str,
+    baseline: tuple[np.ndarray, StoredSignalInfo],
+    result: dict[str, Any],
+    **route: Any,
+) -> BearingBaselineComparison:
+    """The ``baseline_comparison`` block of a finished bearing check.
+
+    The baseline is compared at the speed it states for itself
+    (:func:`stored_rpm`); without one the block is ``not_comparable``. The
+    speed of the check is never used in its place.
+
+    Args:
+        current: The checked signal as a record, at the speed of the check.
+        baseline_signal_id: The id of the baseline record.
+        baseline: Its samples and stored metadata.
+        result: The summary of the finished check; read, never modified.
+        **route: The expected-frequency route, tolerance and corroboration
+            rule of the check, as it received them.
+
+    Raises:
+        ValueError: If the bearing check refuses the baseline record.
+    """
+    samples, info = baseline
+    try:
+        comparison = _compare_with_baseline(
+            current,
+            _stored_recording(samples, info, stored_rpm(info)),
+            current_summary=result,
+            **route,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            f"The baseline signal '{baseline_signal_id}' could not be checked: {exc}"
+        ) from exc
+    return BearingBaselineComparison(
+        baseline_signal_id=baseline_signal_id, **comparison.to_dict()
+    )
+
 
 async def check_bearing_faults(
     ctx: Context,
@@ -1759,6 +1972,7 @@ async def check_bearing_faults(
     contact_angle_deg: float = 0.0,
     tolerance_pct: float = 5.0,
     corroboration_rule: Literal["any_line", "controlled_union_v1"] = "any_line",
+    baseline_signal_id: Optional[str] = None,
 ) -> BearingFaultsSummary:
     """Check expected fault frequencies in a stored signal's envelope spectrum.
 
@@ -1821,6 +2035,8 @@ async def check_bearing_faults(
             has evidence_strength 'low'. Say that the experimental rule was
             used whenever you relay its result. A
             check repeated under the other rule is a new test.
+        baseline_signal_id: Stored baseline record of the same machine; adds
+            baseline_comparison.
 
     Returns:
         BearingFaultsSummary with one check per expected frequency, the
@@ -1840,7 +2056,9 @@ async def check_bearing_faults(
         bearing in good condition can show it too. Each check's
         evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of
         one envelope spectrum: it is not a probability. candidates are listed
-        by level, which does not rank them.
+        by level, which does not rank them. speed_check: what the record's own
+        spectrum shows near the declared shaft speed; an estimate, not a
+        measured speed.
 
     Raises:
         ValueError: If not exactly one route is given, if the geometry is
@@ -1882,6 +2100,12 @@ async def check_bearing_faults(
     signal_data, info = resolve_signal(signal_id)
     fs = info.sampling_rate
     eligibility = acquisition_eligibility_from_companion(info.source_metadata)
+    # Refused before anything is computed; read only after the check below.
+    baseline = (
+        None
+        if baseline_signal_id is None
+        else _resolve_baseline(signal_id, baseline_signal_id)
+    )
 
     if bearing_id is not None:
         # --- Catalog route (former check_bearing_faults_direct /
@@ -1937,6 +2161,35 @@ async def check_bearing_faults(
 
     logger.info(result["overall_assessment"])
 
+    # Last, and from the inputs only: the result above is complete without
+    # it, and nothing in it is read back. Computed on this route, not in the
+    # analyzers, so their other callers (the asset history's snapshot, the
+    # reports) do not pay for it. This route holds the envelope spectrum of
+    # the record, not the spectrum of the record itself, so the speed check
+    # computes its own amplitude spectrum, once.
+    speed_check = _speed_check_block(
+        signal_data, fs, rpm, declared_speed_source(info, rpm)
+    )
+
+    # Last, and from the finished check only: the result above is complete
+    # without it, and nothing in it is read back.
+    baseline_comparison = None
+    if baseline is not None:
+        baseline_comparison = _baseline_comparison(
+            _stored_recording(signal_data, info, rpm),
+            baseline_signal_id,
+            baseline,
+            result,
+            bearing_id=bearing_id,
+            frequencies=frequencies,
+            num_balls=num_balls,
+            ball_diameter_mm=ball_diameter_mm,
+            pitch_diameter_mm=pitch_diameter_mm,
+            contact_angle_deg=contact_angle_deg,
+            tolerance_pct=tolerance_pct,
+            corroboration_rule=corroboration_rule,
+        )
+
     return BearingFaultsSummary(
         signal_id=result["signal_id"],
         bearing_id=result["bearing_id"],
@@ -1955,6 +2208,8 @@ async def check_bearing_faults(
         candidates=result["candidates"],
         evidence_policy=result["evidence_policy"],
         claim=result["claim"],
+        speed_check=speed_check,
+        baseline_comparison=baseline_comparison,
     )
 
 
@@ -2514,6 +2769,19 @@ async def diagnose_vibration(
     bearing_faults_model = None
     if result["bearing_faults"]:
         bf = result["bearing_faults"]
+        # The speed_check block, on this tool route only: the pipeline and the
+        # analyzers are called by the reports and the asset history too, and
+        # they neither compute nor carry it. The pipeline's own amplitude
+        # spectrum (fft_summary) is not handed out, so the speed check
+        # computes one more, once. A point's nominal speed is "nominal".
+        speed_check = _speed_check_block(
+            signal_data,
+            fs,
+            parameters.rpm,
+            declared_speed_source(
+                info, parameters.rpm, point_nominal=sources["rpm"] == "point"
+            ),
+        )
         bearing_faults_model = BearingFaultsSummary(
             signal_id=bf["signal_id"],
             bearing_id=bf["bearing_id"],
@@ -2532,6 +2800,7 @@ async def diagnose_vibration(
             candidates=bf.get("candidates", []),
             evidence_policy=bf.get("evidence_policy"),
             claim=bf.get("claim"),
+            speed_check=speed_check,
         )
 
     # ISO block: assessed result or schema-level refusal (reason + remedy)

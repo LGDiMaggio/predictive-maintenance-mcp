@@ -8,6 +8,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `check_bearing_faults` returns two new report-only blocks. No other field of
+  the result depends on either, and neither is computed for the snapshots of
+  the asset history or for the reports.
+  `speed_check`, also in the bearing block of `diagnose_vibration`: what the
+  recording's own spectrum shows near the declared shaft frequency
+  (`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`),
+  with the declared speed, its stated source and one sentence in words. The
+  speed it may give is an estimate supported by spectral evidence, not a
+  measured speed. The source is `nominal` for the nominal speed of a
+  measurement point, the source an import states for exactly the speed used,
+  and `not_stated` otherwise, which includes a speed passed as an argument or
+  declared in a companion file. Every result is still computed for the
+  declared speed.
+  `baseline_comparison`, only with the new optional `baseline_signal_id`, one
+  stored baseline record of the same machine: for each tested frequency, the
+  amplitude of the envelope line in the checked record and in the baseline, in
+  the unit of the signal, and their ratio in dB, each record read at its own
+  shaft speed. Records of different length are both read over the duration of
+  the shorter one, each over its first seconds, and the block says so. The two
+  records are compared only when the comparability rules of the asset history
+  (unit, direction, sensor, speed, operating condition, sampling rate) grade
+  them comparable and that duration is long enough for the check; otherwise
+  the block names the reasons and holds no amplitude and no ratio. A baseline
+  that stores no speed is not compared. Two records that state different
+  machines (`asset_id`) or measurement points (`measurement_point_id`) are
+  not compared; when one record or both state none, the block lists the
+  identifier under `not_compared` and nothing checked that both records come
+  from the same machine. The block reports numbers only and applies no
+  threshold. One baseline recording does not show how much a machine varies
+  when nothing has changed.
 - `diagnose_vibration` accepts a bearing's geometry: the optional `num_balls`,
   `ball_diameter_mm`, `pitch_diameter_mm` and `contact_angle_deg` run the same
   geometry check as `check_bearing_faults`, and an explicit geometry takes

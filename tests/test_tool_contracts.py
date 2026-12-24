@@ -350,6 +350,18 @@ Fixture history:
   and note says what the text holds (it said "Optional annotation"). On
   analyze_fft, top_peaks says that it lists up to 20 spectral lines sorted by
   frequency (it said "sorted by magnitude").
+- Declared-speed and baseline blocks (2026-12-24): regenerated intentionally:
+  ADDITIVE, two properties added, none removed, no type and no description
+  changed. BearingFaultsSummary gains speed_check (a BearingSpeedCheck or
+  null, not required) and, after it, baseline_comparison (a
+  BearingBaselineComparison or null, not required), both listed after claim,
+  on check_bearing_faults and, through the shared model, on
+  diagnose_vibration (where baseline_comparison is always null). Four new
+  definitions, every field of each required: BearingSpeedCheck (status,
+  declared_rpm, declared_source, estimated_rpm, deviation_pct,
+  resolution_pct, search_tolerance_pct, confirming_harmonics and statement;
+  estimated_rpm and deviation_pct a number or null),
+  BearingBaselineComparison, BearingBaselineLine and BearingBaselineReason.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 

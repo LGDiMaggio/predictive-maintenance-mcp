@@ -955,6 +955,272 @@ class BearingGeometry(BaseModel):
     provenance: Literal["catalog", "explicit_geometry"]
 
 
+# The declared-speed block of a bearing summary: the result of
+# diagnostics.speed_check.check_declared_speed. Each description is the text of
+# that module's FIELD_DESCRIPTIONS, word for word (tests/
+# test_bearing_check_speed_block.py compares them); this module imports nothing
+# from the package, so the texts are repeated here.
+class BearingSpeedCheck(BaseModel):
+    status: Literal[
+        "consistent", "deviates", "not_observed", "ambiguous", "unconfirmed"
+    ] = Field(
+        description=(
+            "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: "
+            "what this recording's own spectrum says about the declared shaft speed."
+        )
+    )
+    declared_rpm: float = Field(
+        description=(
+            "The shaft speed this check was given. Every frequency in this result "
+            "was computed for it."
+        )
+    )
+    declared_source: Literal["measured", "nominal", "estimated", "not_stated"] = Field(
+        description=(
+            "How the declared speed was obtained, as stated with the measurement or "
+            "the measurement point: `measured`, `nominal`, `estimated` or "
+            "`not_stated`. The server never guesses it."
+        )
+    )
+    estimated_rpm: Optional[float] = Field(
+        description=(
+            "A speed estimated from this recording: the single line found near the "
+            "declared shaft frequency that also has a line at twice or three times "
+            "its frequency. An estimate supported by spectral evidence, not a "
+            "measured speed. Null when no such line was found."
+        )
+    )
+    deviation_pct: Optional[float] = Field(
+        description=(
+            "The estimate against the declared speed, in percent, signed. Null "
+            "without an estimate."
+        )
+    )
+    resolution_pct: float = Field(
+        description=(
+            "One frequency bin of this recording's spectrum, as a percentage of the "
+            "shaft frequency: the finest difference the estimate can show."
+        )
+    )
+    search_tolerance_pct: float = Field(
+        description=(
+            "Half-width of the search around the declared shaft frequency, in percent."
+        )
+    )
+    confirming_harmonics: list[int] = Field(
+        description="Which of 2 and 3 confirmed the line."
+    )
+    statement: str = Field(description="One sentence that says the above in words.")
+
+
+# The baseline block of a bearing summary: the result of
+# diagnostics.baseline_lines.compare_with_baseline. Each description is the
+# text of that module's REASON_FIELD_DESCRIPTIONS, LINE_FIELD_DESCRIPTIONS and
+# FIELD_DESCRIPTIONS, word for word (tests/
+# test_bearing_check_baseline_block.py compares them); this module imports
+# nothing from the package, so the texts are repeated here.
+class BearingBaselineReason(BaseModel):
+    record: Literal["current", "baseline"] = Field(
+        description=(
+            "`current`: found on the current record, graded against the baseline or "
+            "read over the compared duration; every difference between the two "
+            "records is given here, an asset_id or a measurement_point_id that "
+            "differs included. `baseline`: something the baseline itself does not "
+            "declare, or found on it over the compared duration."
+        )
+    )
+    code: str = Field(
+        description=(
+            "The code the comparability rules give this reason, or one of "
+            "`asset_id_differs`, `measurement_point_id_differs` and "
+            "`compared_duration_too_short`."
+        )
+    )
+    detail: str = Field(
+        description=(
+            "The rules' own text for it, with the values compared; for "
+            "`asset_id_differs` and `measurement_point_id_differs`, a sentence that "
+            "names the two values stated; for `compared_duration_too_short`, a "
+            "sentence that names the duration."
+        )
+    )
+
+
+class BearingBaselineLine(BaseModel):
+    label: str = Field(
+        description=("Label of the tested frequency, as the check names it.")
+    )
+    status: Literal[
+        "line_in_both", "line_only_now", "line_only_in_baseline", "no_line_in_either"
+    ] = Field(
+        description=(
+            "`line_in_both`, `line_only_now`, `line_only_in_baseline` or "
+            "`no_line_in_either`. A record has a line when the check's own state for "
+            "this label on the compared part of that record is `supported`; in every "
+            "other state (`unconfirmed`, `shared`, `absent`, or a line the record "
+            "cannot test) it has none here. The status states where a line was read "
+            "and nothing about the machine."
+        )
+    )
+    line_frequency_now_hz: float = Field(
+        description=(
+            "Frequency of the line tested in the current record (Hz), computed for "
+            "its own speed: the expected frequency, or twice the ball spin frequency "
+            "for the rolling element."
+        )
+    )
+    line_frequency_in_baseline_hz: float = Field(
+        description=(
+            "Frequency of the line tested in the baseline record (Hz), computed for "
+            "the baseline's own speed. On the explicit-frequencies route it is the "
+            "frequency given, scaled by the ratio of the two speeds."
+        )
+    )
+    compared_state_now: BearingEvidenceState = Field(
+        description=(
+            "The check's state for this label on the compared part of the current "
+            "record. When the current record is longer than the baseline, that part "
+            "is its first compared_duration_s seconds, and this state can differ "
+            "from the state in the check's own row, which describes the whole record."
+        )
+    )
+    compared_state_in_baseline: BearingEvidenceState = Field(
+        description=(
+            "The state the same check gives this label on the compared part of the "
+            "baseline record, at the baseline's own speed."
+        )
+    )
+    amplitude_now: Optional[float] = Field(
+        description=(
+            "Amplitude of the envelope line in the compared part of the current "
+            "record, in the unit of that record; null without a line. It does not "
+            "grow with the record length, unlike line_amplitude."
+        )
+    )
+    amplitude_in_baseline: Optional[float] = Field(
+        description=(
+            "Amplitude of the envelope line in the compared part of the baseline "
+            "record, in the unit of that record; null without a line."
+        )
+    )
+    reading_now: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        description=(
+            "`interpolated` when the amplitude was interpolated between frequency "
+            "bins; `lower_bound` when it could not be and the value is the largest "
+            "bin, which a line between two bins exceeds by up to 15 %; null without "
+            "a line."
+        )
+    )
+    reading_in_baseline: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        description=("The same for the baseline record.")
+    )
+    ratio_db: Optional[float] = Field(
+        description=(
+            "20 log10 of the current amplitude over the baseline amplitude, both in "
+            "the unit of the baseline; null unless both records have a line and both "
+            "amplitudes were interpolated. No threshold applies to it. Repeated "
+            "recordings of a machine in which nothing has changed also give ratios "
+            "that differ from 0 dB."
+        )
+    )
+    statement: str = Field(
+        description=("One sentence that restates the numbers of this row.")
+    )
+
+
+class BearingBaselineComparison(BaseModel):
+    baseline_signal_id: str = Field(
+        description=("The stored signal the current record was compared with.")
+    )
+    status: Literal["compared", "not_comparable"] = Field(
+        description=(
+            "`compared` when the two records do not state different asset_id or "
+            "measurement_point_id values, the comparability rules of the asset "
+            "history grade the current record against the baseline, and the baseline "
+            "itself, as comparable, and the compared duration lets the check test at "
+            "least one frequency; otherwise `not_comparable`, with the reasons and "
+            "with no line, no amplitude and no ratio."
+        )
+    )
+    rpm_now: float = Field(
+        description=(
+            "The shaft speed of the current record: the rpm this check was given."
+        )
+    )
+    rpm_in_baseline: Optional[float] = Field(
+        description=(
+            "The shaft speed stored with the baseline record; null when it stores "
+            "none. The speed of the current record is never used in its place."
+        )
+    )
+    length_now_s: float = Field(
+        description=("Length of the current record, in seconds.")
+    )
+    length_in_baseline_s: float = Field(
+        description=("Length of the baseline record, in seconds.")
+    )
+    compared_duration_s: Optional[float] = Field(
+        description=(
+            "The duration both records were read over, in seconds: the length of the "
+            "shorter one. Each record is read over its first compared_duration_s "
+            "seconds (its compared part), because a line whose frequency wanders "
+            "over the record reads lower on a longer record. Null when a different "
+            "asset_id or measurement_point_id, or the comparability rules, stopped "
+            "the comparison."
+        )
+    )
+    compared_duration_statement: Optional[str] = Field(
+        description=(
+            "One sentence saying that both records were read over their first "
+            "compared_duration_s seconds and which record was shortened to that "
+            "duration, given only when their lengths differ; null otherwise."
+        )
+    )
+    unit_now: Optional[str] = Field(
+        description=("Declared unit of the current record; null when not declared.")
+    )
+    unit_in_baseline: Optional[str] = Field(
+        description=("Declared unit of the baseline record; null when not declared.")
+    )
+    amplitude_conversion_factor: Optional[float] = Field(
+        description=(
+            "Factor from the unit of the current record to the unit of the baseline, "
+            "applied to the current amplitude inside each ratio; null when both "
+            "records declare the same unit or the records are not comparable."
+        )
+    )
+    reasons: list[BearingBaselineReason] = Field(
+        description=(
+            "Why the records are not comparable: an asset_id or a "
+            "measurement_point_id that the two records state with different values, "
+            "every qualification the comparability rules give, in their words, or "
+            "that the compared duration is too short for the check. Empty when "
+            "compared."
+        )
+    )
+    not_compared: list[str] = Field(
+        description=(
+            "Declarations that were not compared because one record or both do not "
+            "state them (asset_id, measurement_point_id, sensor_id, operating_state, "
+            "load). That is not counted as a difference, and nothing here checked "
+            "it. With asset_id or measurement_point_id in the list, that both "
+            "records come from the same machine, or from the same measurement point, "
+            "is the caller's statement only."
+        )
+    )
+    lines: list[BearingBaselineLine] = Field(
+        description=(
+            "One row per frequency the check tests, in the order of the check. Empty "
+            "when the records are not comparable."
+        )
+    )
+    limitation: str = Field(
+        description=(
+            "What one baseline recording cannot show. The same sentence always."
+        )
+    )
+
+
 class BearingFaultsSummary(BaseModel):
     """Summary of all expected-frequency checks for one bearing/machine."""
 
@@ -1071,6 +1337,31 @@ class BearingFaultsSummary(BaseModel):
             "level, conditions, limitations and the acquisition eligibility the "
             "signal's own metadata declares. most_likely_fault, "
             "most_likely_fault_canonical and overall_assessment follow it."
+        ),
+    )
+    speed_check: Optional[BearingSpeedCheck] = Field(
+        None,
+        description=(
+            "What this recording's own spectrum says about the declared shaft speed "
+            "(rpm). A report only: no other field of this result depends on it, and "
+            "every frequency is computed for the declared speed. None when the record "
+            "cannot be given to this check."
+        ),
+    )
+    baseline_comparison: Optional[BearingBaselineComparison] = Field(
+        None,
+        description=(
+            "Only with baseline_signal_id: the envelope line at each tested "
+            "frequency in this record and in one baseline record of the same "
+            "machine, each read at that record's own speed and both over the "
+            "duration of the shorter record, as amplitudes in the unit of the "
+            "signal and their ratio in dB. Numbers only: no other "
+            "field of this result depends on it, no threshold applies, and a "
+            "ratio says nothing about why two records differ. Given only when the "
+            "two records do not state different machines or measurement points and "
+            "the comparability rules of the asset history allow them to be "
+            "compared; otherwise it names the reasons. None without "
+            "baseline_signal_id."
         ),
     )
 
