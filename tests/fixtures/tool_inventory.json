@@ -1895,7 +1895,7 @@
         "$defs": {
           "AttestationInput": {
             "additionalProperties": false,
-            "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, and an optional declared_by.",
+            "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, the speed reference the user\nstates for defaults.rpm, and an optional declared_by.",
             "properties": {
               "bases": {
                 "anyOf": [
@@ -1965,6 +1965,17 @@
                 ],
                 "default": null,
                 "title": "Schema"
+              },
+              "speed_reference": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SpeedReferenceInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "title": "AttestationInput",
@@ -2667,6 +2678,49 @@
               }
             },
             "title": "SensitivityInput",
+            "type": "object"
+          },
+          "SpeedReferenceInput": {
+            "additionalProperties": false,
+            "description": "What the user states about the shaft speed in defaults.rpm: where it\ncomes from and, optionally, how accurate it is. source is 'measured'\n(measured during this recording), 'nominal' (the machine's nominal speed)\nor 'estimated'. accuracy_pct is the stated uncertainty of that speed: plus\nor minus that many percent of its value, so \"0.5\" means the speed is\nstated to be within 0.5 percent of defaults.rpm. It is a decimal string\nabove 0 and at most 100, and it has no default. Allowed only when\ndefaults.rpm is set. A speed accepted from the measurement point's\ndeclaration, directly or through an earlier import that took it from\nthere, can only be 'nominal'. The server records this statement as given\nand does not verify it; it shows it with the stored signal and the import\nrecord. It never guesses either value and never changes the speed, and no\ndiagnosis reads them yet. Never send a source or an accuracy the user did\nnot give.",
+            "properties": {
+              "accuracy_pct": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Accuracy Pct"
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "measured",
+                      "nominal",
+                      "estimated"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source"
+              }
+            },
+            "title": "SpeedReferenceInput",
             "type": "object"
           },
           "TimeBaseInput": {
@@ -3274,7 +3328,7 @@
         "$defs": {
           "AttestationInput": {
             "additionalProperties": false,
-            "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, and an optional declared_by.",
+            "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, the speed reference the user\nstates for defaults.rpm, and an optional declared_by.",
             "properties": {
               "bases": {
                 "anyOf": [
@@ -3344,6 +3398,17 @@
                 ],
                 "default": null,
                 "title": "Schema"
+              },
+              "speed_reference": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SpeedReferenceInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "title": "AttestationInput",
@@ -4046,6 +4111,49 @@
               }
             },
             "title": "SensitivityInput",
+            "type": "object"
+          },
+          "SpeedReferenceInput": {
+            "additionalProperties": false,
+            "description": "What the user states about the shaft speed in defaults.rpm: where it\ncomes from and, optionally, how accurate it is. source is 'measured'\n(measured during this recording), 'nominal' (the machine's nominal speed)\nor 'estimated'. accuracy_pct is the stated uncertainty of that speed: plus\nor minus that many percent of its value, so \"0.5\" means the speed is\nstated to be within 0.5 percent of defaults.rpm. It is a decimal string\nabove 0 and at most 100, and it has no default. Allowed only when\ndefaults.rpm is set. A speed accepted from the measurement point's\ndeclaration, directly or through an earlier import that took it from\nthere, can only be 'nominal'. The server records this statement as given\nand does not verify it; it shows it with the stored signal and the import\nrecord. It never guesses either value and never changes the speed, and no\ndiagnosis reads them yet. Never send a source or an accuracy the user did\nnot give.",
+            "properties": {
+              "accuracy_pct": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Accuracy Pct"
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "measured",
+                      "nominal",
+                      "estimated"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source"
+              }
+            },
+            "title": "SpeedReferenceInput",
             "type": "object"
           },
           "TimeBaseInput": {

@@ -413,6 +413,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_bearing_faults` and `diagnose_vibration` gain
   `evidence_policy.corroboration_rule` and a per-check
   `aggregate_corroboration`, both null under the default rule.
+- A signal import can state where its shaft speed comes from: the optional
+  `attestation.speed_reference` names a `source` (`measured`, `nominal` or
+  `estimated`) for `defaults.rpm` and, optionally, an `accuracy_pct`, the
+  stated uncertainty of the speed as plus or minus a percentage of its value.
+  `get_signal_info`, `list_signals` and `get_signal_imports` show the
+  statement with the speed it describes. The server records it as given and
+  does not verify it, and no analysis result depends on it.
 
 ### Changed
 - The server reports its version when a client connects. An installation from

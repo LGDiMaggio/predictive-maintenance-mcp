@@ -129,6 +129,15 @@ Fixture history:
   diagnose_vibration and generate_diagnostic_report gain the optional
   anomaly_model_name (string or null, default null): without it no anomaly
   model is used. No tool added or removed; counts 44/0/4.
+- Speed reference of an import (2026-12-23): regenerated intentionally:
+  ADDITIVE. The configuration model of validate_signal_import and
+  import_signal_file gains the optional attestation.speed_reference (default
+  null), a SpeedReferenceInput (source, accuracy_pct), and the attestation
+  description names it. source lists the three values it takes, as basis
+  lists its own; accuracy_pct is typed like the other decimals (string,
+  integer or number), the shaft speed included, and the server accepts only
+  the string. No other tool's schema changed, load_signal included.
+  No tool added or removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\
