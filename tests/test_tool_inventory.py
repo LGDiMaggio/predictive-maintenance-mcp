@@ -138,6 +138,10 @@ Fixture history:
   integer or number), the shaft speed included, and the server accepts only
   the string. No other tool's schema changed, load_signal included.
   No tool added or removed; counts 44/0/4.
+- Baseline comparison (2026-12-24): regenerated intentionally: ADDITIVE.
+  check_bearing_faults gains the optional baseline_signal_id (string or null,
+  default null): without it the result is as before. No other tool's schema
+  changed; no tool added or removed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\
