@@ -29,6 +29,7 @@ from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
+from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from test_documented_calls import (
@@ -679,6 +680,84 @@ class TestDeclareHealthyBaseline:
 # ---------------------------------------------------------------------------
 # get_asset_history
 # ---------------------------------------------------------------------------
+
+
+class TestNullTextOnTheWire:
+    """A client may send the text "null" for an argument it leaves empty. The
+    SDK read that as no value up to mcp 2.3 and passes the text on from 2.4.0;
+    an optional argument must not record it as a declared value."""
+
+    @staticmethod
+    async def _call(name: str, **arguments):
+        server = MCPServer("test-asset-tools-wire")
+        asset_tools.register(server)
+        acquisition_tools.register(server)
+        if name != "load_signal":
+            arguments = {"asset_id": ASSET, "measurement_point_id": POINT, **arguments}
+        async with Client(server, mode="legacy") as client:
+            return await client.call_tool(name, arguments, read_timeout_seconds=60)
+
+    @pytest.mark.asyncio
+    async def test_a_point_declaration_records_no_value(self, sandbox):
+        optional = ("bearing_id", "expected_sensor_id", "declared_by", "note")
+
+        result = await self._call(
+            "declare_measurement_point",
+            nominal_rpm=1500,
+            **dict.fromkeys(optional, "null"),
+        )
+
+        assert not result.is_error, result.content[0].text
+        (event,) = _events()
+        assert {name: event["payload"][name] for name in optional} == dict.fromkeys(
+            optional
+        )
+        assert event["payload"]["changed"] == ["nominal_rpm"]
+
+    @pytest.mark.asyncio
+    async def test_a_withdrawal_still_needs_a_reason(self, tools, ctx, sandbox):
+        await _declare_point(tools, ctx)
+        ids = await _load_measurements(tools, ctx, sandbox, MIN_REFERENCE_MEASUREMENTS)
+        await tools["declare_healthy_baseline"](
+            ctx=ctx,
+            asset_id=ASSET,
+            measurement_point_id=POINT,
+            measurement_ids=ids,
+            declared_by="analyst",
+        )
+        before = _events()
+
+        result = await self._call(
+            "declare_healthy_baseline",
+            measurement_ids=[],
+            declared_by="analyst",
+            note="null",
+        )
+
+        assert result.is_error
+        assert "pass a note saying why" in result.content[0].text
+        assert _events() == before
+
+    @pytest.mark.asyncio
+    async def test_a_loaded_signal_keeps_its_own_name(self, sandbox):
+        name = _place(sandbox, "m01.csv", _noise(1), _companion())
+
+        result = await self._call("load_signal", filepath=name, signal_id="null")
+
+        assert not result.is_error, result.content[0].text
+        (recorded,) = [
+            event
+            for event in _events()
+            if event["event_type"] == EVENT_MEASUREMENT_RECORDED
+        ]
+        assert recorded["payload"]["signal_id"] == "m01"
+
+    @pytest.mark.asyncio
+    async def test_a_note_that_contains_the_word_is_recorded(self, sandbox):
+        await self._call("declare_measurement_point", note="null reading at start")
+
+        (event,) = _events()
+        assert event["payload"]["note"] == "null reading at start"
 
 
 class TestGetAssetHistory:

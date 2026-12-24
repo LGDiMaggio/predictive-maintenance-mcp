@@ -220,16 +220,16 @@ pytest tests/test_real_data.py -v
 ### Code Quality Checks
 ```bash
 # Format code
-black src tests
+black src tests benchmarks tools
 
 # Check formatting
-black --check src tests
+black --check src tests benchmarks tools
 
 # Lint code
-flake8 src --max-line-length=120
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 
 # Type check
-mypy src --ignore-missing-imports
+python tools/check_mypy_baseline.py
 ```
 
 ---
@@ -314,7 +314,7 @@ python validate_server.py
 - `scikit-learn>=1.7.2` - Machine learning
 - `plotly>=5.24.0` - Interactive visualizations
 - `pydantic>=2.12.0` - Data validation
-- `pypdf>=4.0` - PDF text extraction
+- `pypdf>=7.3.1` - PDF text extraction
 
 ### Optional Extras
 

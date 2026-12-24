@@ -55,7 +55,7 @@ from ..models import (
 )
 from ..signal_acquisition.measurement import validate_ledger_id
 from ._call_origin import NETWORK_FILES_CLOSED, signal_file_access
-from ._utils import refusal_boundary
+from ._utils import OptionalText, refusal_boundary
 
 logger = logging.getLogger(__name__)
 
@@ -97,19 +97,19 @@ async def declare_measurement_point(
     ctx: Context,
     asset_id: str,
     measurement_point_id: str,
-    bearing_id: Optional[str] = None,
+    bearing_id: OptionalText = None,
     fault_orders: Optional[dict[str, float]] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
     machine_power_kw: Optional[float] = None,
     expected_signal_unit: Optional[Literal["g", "m/s2", "mm/s", "m/s"]] = None,
-    expected_sensor_id: Optional[str] = None,
+    expected_sensor_id: OptionalText = None,
     expected_direction: Optional[
         Literal["horizontal", "vertical", "axial", "x", "y", "z"]
     ] = None,
     nominal_rpm: Optional[float] = None,
-    declared_by: Optional[str] = None,
-    note: Optional[str] = None,
+    declared_by: OptionalText = None,
+    note: OptionalText = None,
 ) -> MeasurementPointDeclarationResult:
     """Declare the context of a measurement point in the local asset ledger.
 
@@ -207,7 +207,7 @@ async def declare_healthy_baseline(
     measurement_point_id: str,
     measurement_ids: list[str],
     declared_by: str,
-    note: Optional[str] = None,
+    note: OptionalText = None,
 ) -> BaselineDeclarationResult:
     """Declare which recorded measurements are the healthy reference of a point.
 

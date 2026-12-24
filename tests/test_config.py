@@ -7,7 +7,6 @@ Covers:
 - Environment variable overrides (PDM_PROJECT_DIR)
 """
 
-import os
 import sys
 from pathlib import Path
 

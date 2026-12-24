@@ -280,8 +280,8 @@ git checkout -b feature/your-feature-name
 
 # Make changes, then test
 pytest -v
-black src/ --check
-flake8 src/ --max-line-length=120
+black --check src tests benchmarks tools
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 python tools/check_mypy_baseline.py
 
 # Commit with clear messages
@@ -410,8 +410,9 @@ What actually happens (include full error message)
 
 ```bash
 # Quick check before committing
-black src/ tests/
-flake8 src/ --max-line-length=120
+black src tests benchmarks tools
+flake8 src tests benchmarks --select=E9,F63,F7,F82
+flake8 src tests benchmarks --exit-zero --max-complexity=20 --max-line-length=120  # style warnings, not blocking
 python tools/check_mypy_baseline.py
 pytest -v
 ```
@@ -460,7 +461,7 @@ A sign-off does not transfer your copyright. Your contribution is licensed under
 ### Before Submitting
 
 1. Update your fork: `git fetch upstream && git merge upstream/main`
-2. Run all checks: `pytest -v && black --check src/ && flake8 src/`
+2. Run all checks: `pytest -v && black --check src tests benchmarks tools && flake8 src tests benchmarks --select=E9,F63,F7,F82`
 3. Write clear commit messages (see format below)
 4. Sign off every commit (`git commit -s`); see [Licensing of Contributions](#licensing-of-contributions).
 
