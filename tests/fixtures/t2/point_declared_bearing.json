@@ -4,7 +4,7 @@
   "description": "Measurement point declaring bearing 6205, its speed and ISO group",
   "observed": {
     "diagnose_vibration": {
-      "overall_diagnosis": "ISO Severity: Zone A (Good) — RMS velocity 0.54 mm/s. Dominant frequency: 2687.0 Hz (shaft: 29.9 Hz). Bearing analysis: No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Combined evidence across the analyses that ran: none. It counts findings, is not a probability, and does not identify or confirm a fault type.",
+      "overall_diagnosis": "ISO Severity: Zone A (Good) — RMS velocity 0.54 mm/s. Dominant frequency: 2687.0 Hz (shaft: 29.9 Hz). Bearing analysis: No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Combined evidence across the analyses that ran: none. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
         "Continue routine monitoring per maintenance schedule."
       ],
@@ -34,7 +34,7 @@
       "verdict": "No bearing fault verdict was reached, because characteristic-frequency matching was not attempted.",
       "fault_canonical": null,
       "evidence_strength": "none",
-      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
       "bearing_check": {
         "status": "not_requested",
         "reason_code": null,
@@ -49,7 +49,7 @@
         "The largest share of STFT energy is in the 2000-5000 Hz band (50% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 2687.0 Hz.",
-        "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+        "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
         "Continue normal monitoring",
         "Vibration levels are within acceptable limits. Maintain regular monitoring schedule.",
         "ISO Zone A is classified as good.",

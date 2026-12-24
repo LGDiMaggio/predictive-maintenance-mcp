@@ -379,28 +379,28 @@ HEALTHY = {"overall_health": "Healthy"}
         ("C", None, None, "weak"),
         ("D", None, None, "moderate"),
         ("E", None, None, "moderate"),
-        (None, SINGLE, None, "weak"),
-        ("A", SEVERAL, None, "weak"),
+        (None, SINGLE, None, "none"),
+        ("A", SEVERAL, None, "none"),
         ("A", HELD_BACK, None, "none"),
         ("A", WITHHELD, None, "none"),
         ("A", None, FAULTY, "none"),
         ("A", None, SUSPICIOUS, "none"),
         ("A", None, HEALTHY, "none"),
         ("C", None, SUSPICIOUS, "weak"),
-        ("C", SINGLE, None, "moderate"),
-        ("C", SINGLE, SUSPICIOUS, "moderate"),
-        ("C", SINGLE, FAULTY, "moderate"),
-        ("D", SINGLE, None, "strong"),
+        ("C", SINGLE, None, "weak"),
+        ("C", SINGLE, SUSPICIOUS, "weak"),
+        ("C", SINGLE, FAULTY, "weak"),
+        ("D", SINGLE, None, "moderate"),
         ("D", None, SUSPICIOUS, "moderate"),
-        ("D", SINGLE, FAULTY, "strong"),
-        (None, SINGLE, FAULTY, "weak"),
+        ("D", SINGLE, FAULTY, "moderate"),
+        (None, SINGLE, FAULTY, "none"),
     ],
 )
 def test_the_evidence_grade_of_each_branch(zone, bearing, anomaly, grade):
     """Points: zone C 1, zone D (and any zone outside A to C) 2, refused 0; a
-    bearing finding 1; an anomaly label 0. Grades: 0 none, below 2 weak, below
-    3 moderate, otherwise strong; the rows include the sums 1, 2 and 3 on
-    either side of each bound."""
+    bearing finding 0; an anomaly label 0. Grades: 0 none, below 2 weak, below
+    3 moderate, otherwise strong; the rows include the sums 1 and 2 on either
+    side of the first bound, and no input reaches 3."""
     assert score_evidence_strength(_iso(zone), bearing, anomaly) == grade
 
 

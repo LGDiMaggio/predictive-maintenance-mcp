@@ -12,8 +12,9 @@ it leaves as it was:
 - the statement says what the envelope evidence is consistent with and, in the
   same sentence, the other periodic sources one spectrum cannot tell apart; it
   keeps the limitations and ends with the line test's assumption;
-- the claim still counts as one bearing finding, and an acceptable ISO zone
-  still gets a disagreement entry, which names the line, not a defect;
+- the claim is still a bearing finding, which is reported and adds no evidence
+  point, and an acceptable ISO zone still gets a disagreement entry, which
+  names the line, not a defect;
 - the sentences of the earlier single-type statements are gone, and nothing
   renders them;
 - under the experimental controlled_union_v1 rule, a line its combined test
@@ -458,20 +459,18 @@ class TestSingleRecordStatement:
 
 
 class TestEvidencePointsAndDisagreement:
-    def test_a_single_record_claim_counts_as_one_bearing_finding(self):
+    def test_a_single_record_claim_is_a_finding_that_adds_no_point(self):
+        """While a bearing finding had a point, zone D graded "strong" here and
+        zone A "weak"."""
         faults = _bearing_faults()
         assert faults["claim"]["conditions"] == ["single_record"]
 
         assert counts_as_finding(faults["claim"])
         assert (
-            score_evidence_strength(_iso_assessed(zone="D"), faults, None) == "strong"
+            score_evidence_strength(_iso_assessed(zone="D"), faults, None) == "moderate"
         )
-        assert score_evidence_strength(_iso_assessed(zone="A"), faults, None) == "weak"
-        assert EVIDENCE_POINTS == {
-            "iso_zone_c": 1.0,
-            "iso_zone_d": 2.0,
-            "bearing_finding": 1.0,
-        }
+        assert score_evidence_strength(_iso_assessed(zone="A"), faults, None) == "none"
+        assert EVIDENCE_POINTS == {"iso_zone_c": 1.0, "iso_zone_d": 2.0}
         assert EVIDENCE_GRADE_BOUNDS == (("weak", 2.0), ("moderate", 3.0))
 
     @pytest.mark.parametrize("zone", ["A", "B"])

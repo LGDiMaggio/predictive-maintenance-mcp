@@ -84,6 +84,7 @@ PINNED_KEYS = (
     "diagnosis_action_anomaly_faulty",
     "diagnosis_action_anomaly_suspicious",
     "diagnosis_action_default",
+    "diagnosis_evidence_strength",
     "report_iso_refused",
     "report_iso_assessed",
     "report_bearing_not_computed",
@@ -106,6 +107,7 @@ PINNED_KEYS = (
     "report_verdict_tail_non_bearing",
     "report_verdict_tail_outside_bearing",
     "report_dominant_frequency",
+    "report_evidence_strength_explanation",
     "report_indicator_single_spectrum",
     "report_indicator_anomaly_model",
     "report_indicator_zone",
@@ -141,6 +143,7 @@ PINNED_FINGERPRINTS = {
     3: "93ff0b03b9e36717a5487a408b41ebf0d84448a0bb4aa18e754398fe4fa88f32",
     4: "0c420b42c6a125874d04de7c5f6a420d3a2e51c3e93064e3049a49e926eaa5c4",
     5: "804bb0ce3cb53cbb9dba98e4782b8e79107735e900600a73cad453463ce50b77",
+    6: "a676b28d4bccc8088734d26ade8f7cae9db8aae62e2848a3abf5eec56f484607",
 }
 
 #: Keys whose wording the characterization matrix never produces: it has no

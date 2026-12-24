@@ -140,8 +140,8 @@ SIDEBAND_ONLY_CORROBORATION = "sideband_only_corroboration"
 CAGE_NOT_DECLARED = "cage_not_declared"
 CLAIM_LIMITATIONS = (SIDEBAND_ONLY_CORROBORATION, CAGE_NOT_DECLARED)
 
-#: Qualified claims that still rest on a supported type: they count as one
-#: bearing finding in the diagnosis's evidence points.
+#: Qualified claims that still rest on a supported type: each of these makes the
+#: claim a bearing finding (counts_as_finding), which adds no evidence point.
 _FINDING_CONDITIONS = frozenset(
     {
         SEVERAL_TYPES,
@@ -367,11 +367,6 @@ CLAIM_SENTENCES: dict[str, str] = {
         "measurement."
     ),
     "action_nothing_testable": "{prefix}{step}",
-    "aggregate": (
-        "Combined evidence across the analyses that ran: {strength}. It counts "
-        "findings, is not a probability, and does not identify or confirm a fault "
-        "type."
-    ),
     # generate_diagnostic_report: the advisory's bearing section, one sentence
     # per tested line
     "block_intro": (
@@ -519,11 +514,6 @@ CLAIM_SENTENCES: dict[str, str] = {
     "action_description_withheld": (
         "The envelope evidence supports no fault type in this record; this step "
         "can make the record assessable."
-    ),
-    "evidence_strength_explanation": (
-        "Evidence strength counts the findings of the analyses that ran, a bearing "
-        "finding once. It is not a confidence score, it is not a probability, and "
-        "it does not identify or confirm a fault type."
     ),
     # the annotated envelope figure
     "figure_caption": (
@@ -826,12 +816,14 @@ def named_candidate(
 
 
 def counts_as_finding(claim: Mapping[str, Any]) -> bool:
-    """Whether a claim adds one bearing finding to the diagnosis's points.
+    """Whether a claim is a bearing finding.
 
-    Single-spectrum evidence does, and so does a qualified claim from an
-    indicated or several-types outcome; a withheld claim and a qualified one
-    from an inconclusive outcome (a cage held back, with or without a speed)
-    do not.
+    Single-spectrum evidence is, and so is a qualified claim from an indicated
+    or several-types outcome; a withheld claim and a qualified one from an
+    inconclusive outcome (a cage held back, with or without a speed) are not.
+    A finding is reported with its statement and next step. It adds nothing to
+    the diagnosis's evidence strength: a bearing in good condition can show
+    the same lines.
     """
     return claim["level"] == SINGLE_SPECTRUM_EVIDENCE or (
         claim["level"] == QUALIFIED
@@ -1112,11 +1104,6 @@ def claim_actions(summary: Mapping[str, Any]) -> list[str]:
             )
         )
     return actions
-
-
-def aggregate_statement(strength: str) -> str:
-    """The diagnosis's sentence on its combined evidence strength."""
-    return _S["aggregate"].format(strength=strength)
 
 
 #: The badge of each per-line state (unconfirmed and shared lines stand

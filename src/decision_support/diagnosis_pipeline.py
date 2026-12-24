@@ -6,10 +6,10 @@ and anomaly detection (OneClassSVM) into a single coherent diagnostic
 result with an evidence-strength rating and actionable recommendations.
 
 The ``evidence_strength`` field is categorical (none/weak/moderate/strong)
-and counts the findings of the analyses that ran, a bearing finding once.
-Severity alone grades it "weak" (zone C) or "moderate" (zone D), never
-"strong". It is never presented as a probability and never names or confirms
-a fault type.
+and counts the findings of the analyses that ran, of which only the ISO zone
+counts as one: "weak" in zone C, "moderate" in zone D, never "strong". Bearing
+lines and anomaly labels are reported, not counted. It is never presented as a
+probability and never names or confirms a fault type.
 """
 
 import hashlib
@@ -53,7 +53,6 @@ from ..diagnostics.bearing_analyzer import (
 from ..diagnostics.bearing_catalog import lookup_bearing
 from ..diagnostics.bearing_claims import (
     UNKNOWN,
-    aggregate_statement,
     claim_actions,
     pipeline_statement,
 )
@@ -992,8 +991,8 @@ def _synthesize_diagnosis(
     - Anomaly model: its verdict line, and an action for "Faulty" or
       "Suspicious". A section that is not computed states why and recommends
       its remedy, as a refused ISO block does, with no verdict and no action.
-    - The aggregate sentence that reports the grade says it counts findings,
-      is not a probability and identifies no fault type; the routine
+    - The sentence that reports the grade says what it counts, that it is not
+      a probability and that it identifies no fault type; the routine
       monitoring action applies when no other action does.
     """
     lines = []
@@ -1082,7 +1081,9 @@ def _synthesize_diagnosis(
             recommendations.append(STATEMENTS["diagnosis_action_anomaly_suspicious"])
 
     evidence_strength = score_evidence_strength(iso_severity, bearing_faults, anomaly)
-    lines.append(aggregate_statement(evidence_strength))
+    lines.append(
+        STATEMENTS["diagnosis_evidence_strength"].format(strength=evidence_strength)
+    )
 
     # Default recommendation if none generated
     if not recommendations:

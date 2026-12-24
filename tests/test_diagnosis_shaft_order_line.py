@@ -358,7 +358,7 @@ class TestEvidenceDoesNotDependOnTheLine:
 
 
 class TestGradeWithA1xLine:
-    """The grade a 1x line no longer raises: only the other findings count."""
+    """The grade a 1x line no longer raises: only the ISO zone counts."""
 
     @pytest.mark.parametrize(
         ("zone", "anomaly", "grade"),

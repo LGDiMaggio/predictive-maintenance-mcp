@@ -4,7 +4,7 @@
   "description": "Synthetic outer- and inner-race defects of a 6205 at -15 dB SNR",
   "observed": {
     "diagnose_vibration": {
-      "overall_diagnosis": "ISO Severity: Zone D (Unacceptable) — RMS velocity 53.75 mm/s. Dominant frequency: 30.0 Hz (shaft: 29.9 Hz). The strongest line of the spectrum is at 1.00 times the declared shaft frequency (within 10 % of 1x). Its dominance does not identify a fault, and it is not counted as a finding. This check cannot distinguish the 1x response of a machine in normal condition from unbalance, a bent or bowed rotor, eccentricity, misalignment, mechanical looseness or a soft foot, a worn or damaged coupling, a resonance near running speed, vibration transmitted from another machine, or a component at the electrical supply frequency, which lies close to 1x on a two-pole motor. Narrowing these down needs more than this check, such as a finer analysis of the line's frequency, a baseline from the same machine at the same condition, phase, a second radial or an axial channel, or several speeds. Establishing a cause needs a physical check of the machine. Another analysis that reads this same line of the same signal repeats the observation and does not corroborate it. Bearing analysis: The significance-tested evidence is inconclusive and does not support a unique fault type. Combined evidence across the analyses that ran: moderate. It counts findings, is not a probability, and does not identify or confirm a fault type.",
+      "overall_diagnosis": "ISO Severity: Zone D (Unacceptable) — RMS velocity 53.75 mm/s. Dominant frequency: 30.0 Hz (shaft: 29.9 Hz). The strongest line of the spectrum is at 1.00 times the declared shaft frequency (within 10 % of 1x). Its dominance does not identify a fault, and it is not counted as a finding. This check cannot distinguish the 1x response of a machine in normal condition from unbalance, a bent or bowed rotor, eccentricity, misalignment, mechanical looseness or a soft foot, a worn or damaged coupling, a resonance near running speed, vibration transmitted from another machine, or a component at the electrical supply frequency, which lies close to 1x on a two-pole motor. Narrowing these down needs more than this check, such as a finer analysis of the line's frequency, a baseline from the same machine at the same condition, phase, a second radial or an axial channel, or several speeds. Establishing a cause needs a physical check of the machine. Another analysis that reads this same line of the same signal repeats the observation and does not corroborate it. Bearing analysis: The significance-tested evidence is inconclusive and does not support a unique fault type. Combined evidence across the analyses that ran: moderate. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
         "IMMEDIATE ACTION: Stop machine and inspect.",
         "Bearing 6205: repeat the measurement, or compare it with a comparable earlier measurement."
@@ -35,7 +35,7 @@
       "verdict": "The significance-tested evidence is inconclusive and does not support a unique fault type. Bearing 6205: repeat the measurement, or compare it with a comparable earlier measurement. Broadband vibration is elevated (Zone D), and the envelope evidence names no bearing fault type, so bearing and non-bearing sources both remain possible.",
       "fault_canonical": null,
       "evidence_strength": "moderate",
-      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
       "bearing_check": {
         "status": "assessed",
         "reason_code": null,
@@ -51,7 +51,7 @@
         "not above the floor",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 30.0 Hz.",
-        "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+        "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
         "Immediate shutdown recommended",
         "Vibration levels are unacceptable and may cause damage. Immediate shutdown and inspection recommended.",
         "ISO Zone D is classified as unacceptable.",

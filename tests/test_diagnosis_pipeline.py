@@ -594,8 +594,8 @@ class TestSynthesisEdgeCases:
     def test_zone_d_alone_not_strong_evidence(self):
         """Severity alone (even zone D) must never reach 'strong' evidence.
 
-        Elevated broadband vibration is one finding; 'strong' requires
-        corroboration from independent analyses.
+        Elevated broadband vibration is one finding, and no other analysis
+        adds a point.
         """
         signal, fs = self._make_signal(10.0, 70)  # 70 Hz ≠ 1x/2x of 50 Hz shaft
         result = diagnose_vibration(
@@ -858,18 +858,16 @@ def _bearing_actions(result: dict) -> list[str]:
 
 
 class TestEvidenceStrengthUpperBranches:
-    """Exercise the weak and moderate (>=2.0) evidence branches of
-    _synthesize_diagnosis, which the other tests only touch at the low end;
-    the strong branch (>=3.0) is covered by TestBearingClaimInTheDiagnosis
-    (zone D and a bearing finding).
+    """What a bearing finding does to the grade of _synthesize_diagnosis:
+    nothing, alone or beside the other results.
 
     The diagnoses use an undeclared unit so the ISO block is REFUSED
-    (contributes NO points), except the last, which adds a zone C verdict. An
-    anomaly label is reported, not counted. A bearing finding counts once (+1.0),
-    whatever the legacy grade of its checks: the "high" grade no longer adds
-    2.0 (a deliberate change of T1 PR C). A strongest line at 1x or 2x of the
-    shaft speed counts nothing: it used to add 1.0, and the case that relied
-    on it is now weak.
+    (contributes NO points), except the last, which adds a zone C verdict. A
+    bearing finding and an anomaly label are reported, not counted, whatever
+    the legacy grade of the finding's checks: the finding used to add 1.0, and
+    before that a "high" grade 2.0. A strongest line at 1x or 2x of the shaft
+    speed counts nothing either: it used to add 1.0. The strong branch (>=3.0)
+    has no input that reaches it.
     """
 
     RPM = 1800  # shaft = 30 Hz
@@ -904,15 +902,16 @@ class TestEvidenceStrengthUpperBranches:
         )
         return strength
 
-    def test_a_bearing_finding_alone_is_weak(self):
+    def test_a_bearing_finding_alone_is_none(self):
         """The carrier dominates the FFT (no 1x/2x shaft match), the unit is
-        undeclared (ISO refused), and no anomaly model exists: the ONLY
-        contribution is the bearing claim, qualified on this 1 s record."""
+        undeclared (ISO refused), and no anomaly model exists: the ONLY finding
+        is the bearing claim, qualified on this 1 s record, and it is not
+        counted. It was graded 'weak' while the claim added a point."""
         result = diagnose_vibration(
             _bpfo_carrier(1.0),
             10000,
             rpm=self.RPM,
-            signal_id="weak_case",
+            signal_id="finding_alone",
             bearing_id="6205",
             anomaly_model_name=NO_MODEL,
         )
@@ -921,17 +920,18 @@ class TestEvidenceStrengthUpperBranches:
         bearing = result["bearing_faults"]
         assert "high" in {c["evidence_strength"] for c in bearing["fault_checks"]}
         assert bearing["claim"]["conditions"] == ["cage_comb_not_excluded"]
-        assert result["evidence_strength"] == "weak"
+        assert result["evidence_strength"] == "none"
 
-    def test_a_1x_line_beside_a_bearing_finding_stays_weak(self):
-        """The bearing finding (+1.0) is the only contribution: the strongest
-        line at 1x is reported as a measurement and counts nothing. This
-        record was graded 'moderate' while the line added a point."""
+    def test_a_1x_line_beside_a_bearing_finding_stays_none(self):
+        """Neither counts: the strongest line at 1x is reported as a
+        measurement, the bearing finding with its claim. This record was graded
+        'moderate' while both added a point, and 'weak' while the finding
+        did."""
         result = diagnose_vibration(
             self._with_shaft_line(),
             10000,
             rpm=self.RPM,
-            signal_id="weak_with_1x",
+            signal_id="finding_with_1x",
             bearing_id="6205",
             anomaly_model_name=NO_MODEL,
         )
@@ -940,12 +940,12 @@ class TestEvidenceStrengthUpperBranches:
         assert abs(result["fft_summary"]["peak_frequency_hz"] - 30.0) < 5
         assert "(within 10 % of 1x)" in result["overall_diagnosis"]
         assert result["bearing_faults"]["claim"]["level"] == "qualified"
-        assert result["evidence_strength"] == "weak"
+        assert result["evidence_strength"] == "none"
 
-    def test_a_faulty_label_beside_a_bearing_finding_stays_weak(self):
-        """A bearing finding (+1.0) and an anomaly model that flags the
-        signal as faulty, the ISO block still refused: the label is reported,
-        not counted, so the grade stays weak."""
+    def test_a_faulty_label_beside_a_bearing_finding_stays_none(self):
+        """A bearing finding and an anomaly model that flags the signal as
+        faulty, the ISO block still refused: both are reported, neither is
+        counted. The grade was 'weak' while the finding added a point."""
         blocks = self._bearing_blocks()
 
         assert blocks["iso_severity"]["status"] == "refused"
@@ -955,12 +955,12 @@ class TestEvidenceStrengthUpperBranches:
             {"overall_health": "Faulty", "anomaly_ratio": 0.5},
         )
 
-        assert strength == "weak"
+        assert strength == "none"
 
-    def test_zone_c_beside_a_bearing_finding_and_a_faulty_label_is_moderate(self):
-        """The bearing finding (+1.0) and an ISO zone C verdict (+1.0) reach
-        'moderate' (>=2.0); the faulty label is not counted, so the grade does
-        not reach 'strong'."""
+    def test_zone_c_beside_a_bearing_finding_and_a_faulty_label_is_weak(self):
+        """Only the ISO zone C verdict counts (+1.0): the bearing finding and
+        the faulty label add nothing. The grade was 'moderate' while the
+        finding added a point."""
         blocks = self._bearing_blocks()
         zone_c = {
             "status": "assessed",
@@ -973,12 +973,12 @@ class TestEvidenceStrengthUpperBranches:
             blocks, zone_c, {"overall_health": "Faulty", "anomaly_ratio": 0.5}
         )
 
-        assert strength == "moderate"
+        assert strength == "weak"
 
 
 class TestBearingClaimInTheDiagnosis:
-    """The bearing sentence, the bearing actions and the bearing's evidence
-    point follow the check's claim; the aggregate counts findings."""
+    """The bearing sentence and the bearing actions follow the check's claim,
+    which adds no evidence point; the grade counts the ISO zone only."""
 
     @staticmethod
     def _synthesize(bearing_faults, iso=None, rpm=1800.0):
@@ -1035,11 +1035,14 @@ class TestBearingClaimInTheDiagnosis:
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT
         ]
-        assert result["evidence_strength"] == "weak"  # +1, ISO refused
+        # The ISO block is refused and the claim is not counted (it was "weak").
+        assert result["evidence_strength"] == "none"
         assert text.endswith(
-            "Combined evidence across the analyses that ran: weak. It counts "
-            "findings, is not a probability, and does not identify or confirm a "
-            "fault type."
+            "Combined evidence across the analyses that ran: none. It counts "
+            "findings, and only the ISO severity zone counts as one: bearing lines "
+            "and anomaly labels are reported, not counted. It is not a probability "
+            "and does not identify or confirm a fault type, and 'none' does not "
+            "mean good condition."
         )
         for removed in (
             "Bearing faults detected:",
@@ -1166,6 +1169,7 @@ class TestBearingClaimInTheDiagnosis:
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT,
         ]
-        assert strength == "strong"  # zone D +2.0, bearing +1.0
+        # Zone D +2.0; the bearing claim is not counted (it was "strong").
+        assert strength == "moderate"
         offending = re.compile(r"replace bearing|plan replacement", re.IGNORECASE)
         assert not [s for s in [text, *recommendations] if offending.search(s)]

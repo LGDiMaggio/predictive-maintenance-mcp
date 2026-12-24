@@ -4,7 +4,7 @@
   "description": "Unit-variance white noise in g, catalog bearing 6205",
   "observed": {
     "diagnose_vibration": {
-      "overall_diagnosis": "ISO Severity: Zone D (Unacceptable) — RMS velocity 5.84 mm/s. Dominant frequency: 5896.0 Hz (shaft: 29.9 Hz). Bearing analysis: No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Combined evidence across the analyses that ran: moderate. It counts findings, is not a probability, and does not identify or confirm a fault type.",
+      "overall_diagnosis": "ISO Severity: Zone D (Unacceptable) — RMS velocity 5.84 mm/s. Dominant frequency: 5896.0 Hz (shaft: 29.9 Hz). Bearing analysis: No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Combined evidence across the analyses that ran: moderate. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
         "IMMEDIATE ACTION: Stop machine and inspect."
       ],
@@ -34,7 +34,7 @@
       "verdict": "No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Broadband vibration is elevated (Zone D), and the envelope evidence names no bearing fault type, so bearing and non-bearing sources both remain possible.",
       "fault_canonical": null,
       "evidence_strength": "moderate",
-      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
       "bearing_check": {
         "status": "assessed",
         "reason_code": null,
@@ -49,7 +49,7 @@
         "not above the floor",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 5896.0 Hz.",
-        "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+        "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
         "Immediate shutdown recommended",
         "Vibration levels are unacceptable and may cause damage. Immediate shutdown and inspection recommended.",
         "ISO Zone D is classified as unacceptable.",

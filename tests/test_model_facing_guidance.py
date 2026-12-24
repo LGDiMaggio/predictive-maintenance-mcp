@@ -41,6 +41,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 from predictive_maintenance_mcp.asset_ledger import assessment
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.diagnostics.bearing_claims import CLAIM_SENTENCES
 from predictive_maintenance_mcp.diagnostics.bearing_evidence import Hypothesis
 from predictive_maintenance_mcp.mcp_tools import register_all
@@ -630,8 +631,11 @@ def required_phrase_violations(surface: str, text: str) -> list[str]:
 SERVER_ECHOES: tuple[tuple[str, Callable[[], str]], ...] = (
     (NOT_FREE_OF_DEFECTS, lambda: CLAIM_SENTENCES["no_indication"]),
     (NOT_CONFIRMED, lambda: CLAIM_SENTENCES["assumption"]),
-    (COUNTS_FINDINGS, lambda: CLAIM_SENTENCES["aggregate"]),
-    (NOT_IDENTIFY_OR_CONFIRM, lambda: CLAIM_SENTENCES["evidence_strength_explanation"]),
+    (COUNTS_FINDINGS, lambda: STATEMENTS["diagnosis_evidence_strength"]),
+    (
+        NOT_IDENTIFY_OR_CONFIRM,
+        lambda: STATEMENTS["report_evidence_strength_explanation"],
+    ),
     (
         ONE_SPECTRUM,
         lambda: BearingFaultCheckResult.model_fields["evidence_strength"].description,

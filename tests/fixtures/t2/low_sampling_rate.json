@@ -4,7 +4,7 @@
   "description": "White noise at fs 1000 Hz, catalog bearing 6205",
   "observed": {
     "diagnose_vibration": {
-      "overall_diagnosis": "ISO Severity: not assessed — ISO assessment not possible: at fs=1000 Hz the usable upper band edge 475 Hz (0.95 x Nyquist 500 Hz) does not reach the 1000 Hz top of the ISO 20816-3 evaluation band — the 10-1000 Hz band would be only partially covered. Re-acquire the signal at fs >= 2106 Hz. Dominant frequency: 134.2 Hz (shaft: 25.0 Hz). Bearing analysis: not computed. At fs=1000 Hz the envelope band of the bearing check, from 500 Hz to just below the Nyquist frequency (500 Hz), is empty, so no envelope spectrum could be computed for bearing '6205'. No bearing check ran, so this diagnosis says nothing about the condition of the bearing. Combined evidence across the analyses that ran: none. It counts findings, is not a probability, and does not identify or confirm a fault type.",
+      "overall_diagnosis": "ISO Severity: not assessed — ISO assessment not possible: at fs=1000 Hz the usable upper band edge 475 Hz (0.95 x Nyquist 500 Hz) does not reach the 1000 Hz top of the ISO 20816-3 evaluation band — the 10-1000 Hz band would be only partially covered. Re-acquire the signal at fs >= 2106 Hz. Dominant frequency: 134.2 Hz (shaft: 25.0 Hz). Bearing analysis: not computed. At fs=1000 Hz the envelope band of the bearing check, from 500 Hz to just below the Nyquist frequency (500 Hz), is empty, so no envelope spectrum could be computed for bearing '6205'. No bearing check ran, so this diagnosis says nothing about the condition of the bearing. Combined evidence across the analyses that ran: none. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
         "Resolve the condition in 'reason' — e.g. re-acquire the signal at fs >= 2106 Hz so the full ISO 20816-3 evaluation band (up to 1 kHz) is covered — then re-run the diagnosis. The spectral/bearing/anomaly blocks in this result are unaffected.",
         "Re-acquire the signal at a higher sampling rate, then re-run the diagnosis. The envelope band of the bearing check runs from 500 Hz to just below half the sampling rate: it is empty at 1002 Hz or less, and it reaches its full width, 500 to 5000 Hz, only above 10 kHz."
@@ -30,7 +30,7 @@
       "verdict": "No bearing fault verdict was reached, because characteristic-frequency matching was not computed for bearing '6205'.",
       "fault_canonical": null,
       "evidence_strength": "none",
-      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
       "bearing_check": {
         "status": "not_computed",
         "reason_code": "envelope_band_unusable",
@@ -46,7 +46,7 @@
         "The largest share of STFT energy is in the 100-500 Hz band (81% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 134.2 Hz.",
-        "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+        "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
         "The severity verdict is unavailable until this is resolved.",
         "ISO assessment not possible: at fs=1000 Hz the usable upper band edge 475 Hz (0.95 x Nyquist 500 Hz) does not reach the 1000 Hz top of the ISO 20816-3 evaluation band — the 10-1000 Hz band would be only partially covered. Re-acquire the signal at fs >= 2106 Hz.",
         "The bearing check is unavailable until this is resolved.",

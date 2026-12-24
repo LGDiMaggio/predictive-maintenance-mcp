@@ -25,7 +25,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 5
+INTERPRETATION_POLICY_VERSION = 6
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -181,6 +181,14 @@ STATEMENTS: dict[str, str] = {
         "sensor mounting changed since training; if not, measure more often."
     ),
     "diagnosis_action_default": "Continue routine monitoring per maintenance schedule.",
+    # diagnose_vibration: the last line of overall_diagnosis
+    "diagnosis_evidence_strength": (
+        "Combined evidence across the analyses that ran: {strength}. It counts "
+        "findings, and only the ISO severity zone counts as one: bearing lines and "
+        "anomaly labels are reported, not counted. It is not a probability and does "
+        "not identify or confirm a fault type, and 'none' does not mean good "
+        "condition."
+    ),
     # generate_diagnostic_report: ISO severity block
     "report_iso_refused": "ISO severity was not assessed. {reason}",
     "report_iso_assessed": (
@@ -273,6 +281,14 @@ STATEMENTS: dict[str, str] = {
     ),
     # generate_diagnostic_report: evidence
     "report_dominant_frequency": "Dominant frequency in the raw spectrum: {peak_hz:.1f} Hz.",
+    # generate_diagnostic_report: the sentence shown beside the grade
+    "report_evidence_strength_explanation": (
+        "Evidence strength counts the findings of the analyses that ran, and only "
+        "the ISO severity zone counts as one: bearing lines and anomaly labels are "
+        "reported, not counted. It is not a confidence score, it is not a "
+        "probability, and it does not identify or confirm a fault type. 'none' does "
+        "not mean good condition."
+    ),
     # generate_diagnostic_report: indicator disagreements
     "report_indicator_single_spectrum": "single-spectrum envelope evidence",
     "report_indicator_anomaly_model": "anomaly model",

@@ -60,7 +60,9 @@ REPORT_LABEL = (
 # Sentences the label leaves as they are.
 AGGREGATE = (
     "Combined evidence across the analyses that ran: {grade}. It counts findings, "
-    "is not a probability, and does not identify or confirm a fault type."
+    "and only the ISO severity zone counts as one: bearing lines and anomaly labels "
+    "are reported, not counted. It is not a probability and does not identify or "
+    "confirm a fault type, and 'none' does not mean good condition."
 )
 DISAGREEMENT = (
     "Indicators differ. Zone {zone} describes overall vibration energy as "
@@ -95,11 +97,12 @@ ISO = {
     "D": {"status": "assessed", "zone": "D"},
     "refused": {"status": "refused", "reason": "r", "remedy": "m"},
 }
-#: A bearing claim that counts as one finding.
+#: A bearing claim that is a finding. It adds no points either.
 FINDING = {"claim": {"level": "single_spectrum_evidence", "conditions": []}}
 
-#: (ISO zones, bearing finding, label, grade before the label stopped counting,
-#: grade now). Zones A and B, and a refused ISO block, add no points.
+#: (ISO zones, bearing finding, label, grade while the label and the bearing
+#: finding counted, grade now). Zones A and B, and a refused ISO block, add no
+#: points.
 CASES = [
     (("A", "B"), False, "Faulty", "weak", "none"),
     (("A", "B"), False, "Suspicious", "weak", "none"),
@@ -109,14 +112,14 @@ CASES = [
     (("C",), False, "Suspicious", "weak", "weak"),
     (("D",), False, "Faulty", "strong", "moderate"),
     (("D",), False, "Suspicious", "moderate", "moderate"),
-    (("A", "B"), True, "Faulty", "moderate", "weak"),
-    (("A", "B"), True, "Suspicious", "weak", "weak"),
-    (("refused",), True, "Faulty", "moderate", "weak"),
-    (("refused",), True, "Suspicious", "weak", "weak"),
-    (("C",), True, "Faulty", "strong", "moderate"),
-    (("C",), True, "Suspicious", "moderate", "moderate"),
-    (("D",), True, "Faulty", "strong", "strong"),
-    (("D",), True, "Suspicious", "strong", "strong"),
+    (("A", "B"), True, "Faulty", "moderate", "none"),
+    (("A", "B"), True, "Suspicious", "weak", "none"),
+    (("refused",), True, "Faulty", "moderate", "none"),
+    (("refused",), True, "Suspicious", "weak", "none"),
+    (("C",), True, "Faulty", "strong", "weak"),
+    (("C",), True, "Suspicious", "moderate", "weak"),
+    (("D",), True, "Faulty", "strong", "moderate"),
+    (("D",), True, "Suspicious", "strong", "moderate"),
 ]
 
 
@@ -151,7 +154,7 @@ class TestTheSixteenCases:
                 without,
             ), zone
 
-    def test_no_grade_rises_and_nine_fall(self):
+    def test_no_grade_rises_and_fourteen_fall(self):
         assert [
             case_id(c) for c in CASES if GRADES.index(c[4]) > GRADES.index(c[3])
         ] == []
@@ -163,16 +166,17 @@ class TestTheSixteenCases:
             "C-no_finding-Faulty",
             "D-no_finding-Faulty",
             "A_or_B-finding-Faulty",
+            "A_or_B-finding-Suspicious",
             "refused-finding-Faulty",
+            "refused-finding-Suspicious",
             "C-finding-Faulty",
+            "C-finding-Suspicious",
+            "D-finding-Faulty",
+            "D-finding-Suspicious",
         ]
 
-    def test_only_the_zone_and_the_bearing_finding_have_points(self):
-        assert EVIDENCE_POINTS == {
-            "iso_zone_c": 1.0,
-            "iso_zone_d": 2.0,
-            "bearing_finding": 1.0,
-        }
+    def test_only_the_zone_has_points(self):
+        assert EVIDENCE_POINTS == {"iso_zone_c": 1.0, "iso_zone_d": 2.0}
         assert EVIDENCE_GRADE_BOUNDS == (("weak", 2.0), ("moderate", 3.0))
 
 
@@ -387,15 +391,16 @@ class TestANamedModelThatFlagsTheSignal:
 # ---------------------------------------------------------------------------
 
 #: A catalog bearing whose outer-race order at 1800 rpm lies near the burst
-#: train, so the bursts reach a bearing claim that counts as a finding.
+#: train, so the bursts reach a bearing claim that is a finding.
 BEARING = "6205"
 
 #: (model's zone, probe, ISO zone, grade): a "Faulty" label beside a bearing
-#: finding. The grade is the one the same run gets without a model; while the
-#: label counted it was one step higher (moderate in zone A, strong in C).
+#: finding. The grade is the one the same run gets without a model, and the one
+#: of the zone alone; while the label and the finding counted it was two steps
+#: higher (moderate in zone A, strong in C).
 BEARING_CASES = [
-    ("A", ("A", "Faulty"), "A", "weak"),
-    ("C", ("C", "Faulty"), "C", "moderate"),
+    ("A", ("A", "Faulty"), "A", "none"),
+    ("C", ("C", "Faulty"), "C", "weak"),
 ]
 BEARING_IDS = ["zone_A-Faulty-finding", "zone_C-Faulty-finding"]
 
