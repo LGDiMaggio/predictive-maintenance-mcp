@@ -14,9 +14,21 @@ class SpectralPeak(BaseModel):
 
     frequency_hz: float = Field(description="Peak frequency in Hz")
     magnitude: float = Field(description="Peak magnitude (linear)")
-    magnitude_db: float = Field(description="Peak magnitude in dB (relative to max)")
+    magnitude_db: float = Field(
+        description=(
+            "Peak level in dB relative to the tool's reference: the strongest "
+            "listed peak in analyze_fft, the largest value of the spectrum in "
+            "analyze_envelope and compute_power_spectral_density"
+        )
+    )
     note: str = Field(
-        default="", description="Optional annotation (e.g. harmonic label)"
+        default="",
+        description=(
+            "Text about the peak. In analyze_fft and analyze_envelope: the "
+            "amplitude of the line in the unit of the signal and its "
+            "frequency, or what limits that reading. Empty in "
+            "compute_power_spectral_density"
+        ),
     )
 
 
@@ -27,7 +39,10 @@ class FFTResult(BaseModel):
     Use generate_fft_report() for visual inspection."""
 
     top_peaks: list[SpectralPeak] = Field(
-        description="Top spectral peaks sorted by magnitude"
+        description=(
+            "Up to 20 spectral lines of the analyzed range (local maxima), "
+            "sorted by frequency"
+        )
     )
     peak_frequency: float = Field(description="Dominant peak frequency (Hz)")
     peak_magnitude: float = Field(description="Dominant peak magnitude")

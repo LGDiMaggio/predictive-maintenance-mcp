@@ -437,7 +437,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every bin that is still listed are unchanged. The `note` of each peak of
   `analyze_fft` and `analyze_envelope`, empty before, and the `diagnosis` text
   of `analyze_envelope` now carry the amplitude statements described under
-  Fixed.
+  Fixed. The descriptions of `top_peaks`, `magnitude_db` and `note` in the
+  output schema say what the fields now hold. Before 1.0 this is a behavior
+  change: the next release bumps MINOR, per the project's pre-1.0 rule.
 - The server reports its version when a client connects. An installation from
   the main branch reports the development version 0.14.0.dev0.
 - **The server supports mcp 2.4.0.** With that SDK release, the text copy of a

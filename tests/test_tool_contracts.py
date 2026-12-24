@@ -343,6 +343,14 @@ Fixture history:
   severity zone C or D counts as a finding, and that bearing lines and
   anomaly-model verdicts are reported, not counted.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Spectral peak descriptions (2026-12-24): regenerated intentionally: three
+  descriptions only, no property, enum value or type changed. SpectralPeak,
+  shared by analyze_fft, analyze_envelope and compute_power_spectral_density:
+  magnitude_db names the reference of each tool (it said "relative to max")
+  and note says what the text holds (it said "Optional annotation"). On
+  analyze_fft, top_peaks says that it lists up to 20 spectral lines sorted by
+  frequency (it said "sorted by magnitude").
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

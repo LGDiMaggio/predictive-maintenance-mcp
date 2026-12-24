@@ -15,13 +15,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
@@ -108,13 +108,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
@@ -169,7 +169,7 @@
         "type": "number"
       },
       "top_peaks": {
-        "description": "Top spectral peaks sorted by magnitude",
+        "description": "Up to 20 spectral lines of the analyzed range (local maxima), sorted by frequency",
         "items": {
           "$ref": "#/$defs/SpectralPeak"
         },
@@ -3346,13 +3346,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
