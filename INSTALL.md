@@ -314,7 +314,7 @@ python validate_server.py
 - `scikit-learn>=1.7.2` - Machine learning
 - `plotly>=5.24.0` - Interactive visualizations
 - `pydantic>=2.12.0` - Data validation
-- `pypdf>=4.0` - PDF text extraction
+- `pypdf>=7.3.1` - PDF text extraction
 
 ### Optional Extras
 

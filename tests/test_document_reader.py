@@ -4,12 +4,20 @@ Tests for the Document Reader module.
 Covers:
 - Bearing characteristic frequency calculations (BPFO, BPFI, BSF, FTF)
 - PDF text extraction (basic, missing file, OCR fallback)
+- A PDF whose character map is far too large: refused at a bounded memory cost
 - Edge cases: zero contact angle, high contact angle, zero RPM
 """
 
 import math
-import pytest
+import tomllib
+import tracemalloc
+import zlib
+from itertools import chain
 from pathlib import Path
+
+import pytest
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 from predictive_maintenance_mcp.document_reader import (
     calculate_bearing_frequencies,
@@ -196,3 +204,91 @@ class TestExtractTextFromPdf:
             pytest.skip("pypdf IS installed — can't test missing path")
         with pytest.raises(ImportError, match="pypdf"):
             extract_text_from_pdf(Path("test.pdf"))
+
+
+# ── Oversized character maps (CVE-2026-150312) ─────────────────────────────
+
+#: pypdf 7.3.1 limits this work earlier, so the minimum and the tests use it.
+MINIMUM = Version("7.3.1")
+#: More entries than the 100,000 pypdf accepts, in a file of a few kilobytes.
+TOO_MANY_ENTRIES = 150_000
+
+
+def _pdf_with_character_map(cmap: bytes) -> bytes:
+    """One page that reads "Bearing 6205", its font carrying ``cmap``."""
+    page = b"BT /F1 12 Tf 72 720 Td (Bearing 6205) Tj ET"
+    packed = zlib.compress(cmap, 9)
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(page), page),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica"
+        b" /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>",
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n%s\nendstream"
+        % (len(packed), packed),
+    ]
+    out, offsets = b"%PDF-1.7\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    size = len(objects) + 1
+    return out + (
+        b"xref\n0 %d\n0000000000 65535 f \n%s"
+        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+        % (size, table, size, len(out))
+    )
+
+
+@pytest.mark.skipif(not HAS_PDF, reason="pypdf not installed")
+class TestOversizedCharacterMap:
+    """A PDF of a few kilobytes can hold a character map that needs a lot of
+    memory to split. Manuals come from outside, so the reader must refuse it."""
+
+    def test_a_normal_character_map_is_read(self, tmp_path):
+        entries = b"\n".join(b"<%02X> <%04X>" % (c, c) for c in range(32, 127))
+        manual = tmp_path / "manual.pdf"
+        manual.write_bytes(
+            _pdf_with_character_map(b"95 beginbfchar\n%s\nendbfchar" % entries)
+        )
+        assert extract_text_from_pdf(manual).strip() == "Bearing 6205"
+
+    @pytest.mark.parametrize("entry", [b"41 0041 ", b"<41> <0041> "])
+    def test_an_oversized_one_is_refused_early(self, tmp_path, entry):
+        from pypdf.errors import LimitReachedError
+
+        cmap = b"beginbfchar\n%s\nendbfchar" % (entry * TOO_MANY_ENTRIES)
+        manual = tmp_path / "manual.pdf"
+        manual.write_bytes(_pdf_with_character_map(cmap))
+        assert manual.stat().st_size < 10_000
+
+        tracemalloc.start()
+        try:
+            with pytest.raises(LimitReachedError):
+                extract_text_from_pdf(manual)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        # About 4 times the map with pypdf 7.4.2, 17 to 24 times with 6.21.4.
+        assert peak < 8 * len(cmap)
+
+    def test_every_installation_gets_the_minimum(self):
+        root = Path(__file__).parent.parent
+        lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
+        locked = [p["version"] for p in lock["package"] if p["name"] == "pypdf"]
+        assert locked and all(Version(v) >= MINIMUM for v in locked), locked
+
+        project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        extras = project["project"]["optional-dependencies"].values()
+        listed = [*project["project"]["dependencies"], *chain.from_iterable(extras)]
+        declared = [r for r in map(Requirement, listed) if r.name == "pypdf"]
+        lowest = [
+            Version(s.version)
+            for r in declared
+            for s in r.specifier
+            if s.operator == ">="
+        ]
+        assert declared and len(lowest) == len(declared), declared
+        assert min(lowest) >= MINIMUM, lowest
