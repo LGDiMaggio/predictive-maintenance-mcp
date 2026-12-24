@@ -1065,6 +1065,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pre-1.0 rule.
 - `analyze_signal_trend` refuses a call that needs more than 20000 segments,
   and names a `segment_duration` that fits.
+- **The prompts and the plugin relay peaks and bearing checks as the tools
+  state them.** They asked for the `magnitude` of a spectral peak, which is not
+  the amplitude of the line. They now ask for the strongest listed peaks by
+  `magnitude_db`, and for the amplitude each peak's `note` states, with its
+  unit and any limit the note gives. The bearing-diagnosis skill and the
+  diagnostic-pipeline agent say how to relay `speed_check` and
+  `baseline_comparison`: a speed estimated from the recording is not a
+  measured speed, and a ratio to one earlier recording is not evidence of the
+  bearing's condition. The anomaly-detection and gear-diagnosis skills no
+  longer give an action or an urgency that differs from the server's
+  recommendations, and the `diagnose_gear` prompt no longer asks for a
+  monitoring interval, which no server text gives. Text only: no tool and no
+  result changes (plugin 1.5.17).
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
