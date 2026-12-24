@@ -11,6 +11,7 @@ from _bearing_scenarios import AE5_RECORDINGS
 from test_anomaly_in_diagnosis import not_computed
 from test_anomaly_manifest import write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
+from test_recommendations import APPROVED_ZONES
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
     _bearing_check,
@@ -26,7 +27,11 @@ from predictive_maintenance_mcp.signal_processing.features import (
 from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_all_bearing_faults,
 )
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.signal_validation import InvalidInputError
+
+#: The last entry of a diagnosis that names no anomaly model.
+OPTIONAL_MODEL = STATEMENTS["report_anomaly_absent_remedy"]
 
 
 @pytest.fixture
@@ -173,10 +178,6 @@ class TestDiagnoseVibration:
             result["overall_diagnosis"]
         )
         assert check["remedy"] in result["recommendations"]
-        assert (
-            "Continue routine monitoring per maintenance schedule."
-            not in result["recommendations"]
-        )
 
     def test_catalog_bearing_check_is_assessed(self, faulty_signal):
         signal, fs = faulty_signal
@@ -565,12 +566,12 @@ class TestSynthesisEdgeCases:
         result = diagnose_vibration(signal, fs, rpm=3000, signal_unit="mm/s")
         assert result["iso_severity"]["zone"] == "B"
 
-    def test_zone_d_urgent_recommendation(self):
-        """Zone D should produce IMMEDIATE ACTION recommendation."""
+    def test_zone_d_puts_the_stop_to_the_responsible_person_first(self):
+        """Zone D raises the decision to stop; it gives no instruction."""
         signal, fs = self._make_signal(10.0, 50)
         result = diagnose_vibration(signal, fs, rpm=3000, signal_unit="mm/s")
         assert result["iso_severity"]["zone"] == "D"
-        assert any("IMMEDIATE" in r for r in result["recommendations"])
+        assert result["recommendations"][0] == APPROVED_ZONES["D"][0]
 
     def test_unknown_bearing_keeps_the_zone_d_action_and_adds_the_remedy(self):
         """Issue #84: the bearing check that did not run takes nothing away
@@ -585,9 +586,7 @@ class TestSynthesisEdgeCases:
             anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "D"
-        assert result["recommendations"][0] == (
-            "IMMEDIATE ACTION: Stop machine and inspect."
-        )
+        assert result["recommendations"][0] == APPROVED_ZONES["D"][0]
         assert result["recommendations"][1] == result["bearing_check"]["remedy"]
         assert result["evidence_strength"] == "moderate"  # zone D +2.0 only
 
@@ -653,7 +652,8 @@ class TestSynthesisEdgeCases:
         assert "possible unbalance" not in text
         assert result["evidence_strength"] == "none"
         assert result["recommendations"] == [
-            "Continue routine monitoring per maintenance schedule."
+            APPROVED_ZONES["A"][0],
+            OPTIONAL_MODEL,
         ]
 
     def test_2x_strongest_line_is_a_measurement_not_misalignment(self):
@@ -778,9 +778,7 @@ class TestUncheckedBearing:
         "remedy": "Bearing block not computed: ... check_bearing_faults(...)",
     }
 
-    def test_is_reported_in_the_text_and_replaces_the_routine_default(
-        self, healthy_signal
-    ):
+    def test_is_reported_in_the_text_and_adds_its_remedy(self, healthy_signal):
         signal, fs = healthy_signal
         result = diagnose_vibration(
             signal,
@@ -799,7 +797,11 @@ class TestUncheckedBearing:
         assert text.index("Bearing analysis") < text.index(
             "Combined evidence across the analyses that ran"
         )
-        assert result["recommendations"] == [self._CHECK["remedy"]]
+        assert result["recommendations"] == [
+            APPROVED_ZONES["A"][0],
+            self._CHECK["remedy"],
+            OPTIONAL_MODEL,
+        ]
 
     def test_is_ignored_when_a_bearing_is_given(self, faulty_signal):
         signal, fs = faulty_signal
@@ -1116,6 +1118,7 @@ class TestBearingClaimInTheDiagnosis:
             REFUSED_ISO["remedy"],
             "Bearing check: repeat the measurement, or compare it with a "
             "comparable earlier measurement.",
+            OPTIONAL_MODEL,
         ]
 
     def test_no_indication_never_reads_as_healthy(self):
@@ -1163,11 +1166,12 @@ class TestBearingClaimInTheDiagnosis:
             in text
         )
         assert recommendations == [
-            "IMMEDIATE ACTION: Stop machine and inspect.",
+            APPROVED_ZONES["D"][0],
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "
             "comparable earlier measurement or an independently established reference "
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT,
+            OPTIONAL_MODEL,
         ]
         # Zone D +2.0; the bearing claim is not counted (it was "strong").
         assert strength == "moderate"

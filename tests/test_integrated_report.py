@@ -91,13 +91,26 @@ class TestRenderedContent:
         assert advisory["disagreements"], "fixture should produce a disagreement"
         assert html.escape(advisory["disagreements"][0]["statement"]) in rendered
 
-    def test_every_recommendation_is_rendered_with_its_motivation(
-        self, advisory, figure
-    ):
+    def test_every_recommendation_is_rendered_whole_and_in_order(self, figure):
+        """Zone D, so the entries have three different urgencies."""
+        advisory = build_advisory(
+            _diagnosis(
+                iso=_iso_assessed(zone="D", rms=8.0),
+                bearing_faults=_bearing_faults(),
+                anomaly=_anomaly(health="Faulty", ratio=1.0),
+            )
+        )
+        entries = advisory["recommendations"]
+        assert [e["urgency"] for e in entries] == ["critical", "medium", "low"]
         rendered = create_integrated_diagnostic_report(advisory, figure)
-        for rec in advisory["recommendations"]:
-            assert html.escape(rec["action"]) in rendered
-            assert html.escape(rec["motivation"]) in rendered
+        card = rendered[rendered.index("Recommended actions</h2>") :]
+        shown = " ".join(re.sub(r"<[^>]+>", " ", card).split())
+        whole = " ".join(
+            f"{e['urgency']} {e['action']} {e['description']} Why: {e['motivation']} "
+            + " ".join(f"Evidence: {line}" for line in e["evidence"])
+            for e in entries
+        )
+        assert f"Recommended actions {html.escape(whole)}" in shown
 
     def test_absence_statements_render_as_sections_not_omissions(self, figure):
         sparse = build_advisory(

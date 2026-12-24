@@ -62,12 +62,12 @@ _ZONE_INFO = {
         "yellow",
     ),
     "C": (
-        "Unsatisfactory for long-term operation. Plan maintenance soon.",
+        "Unsatisfactory for long-term operation.",
         "Unsatisfactory",
         "orange",
     ),
     "D": (
-        "Vibration severity may cause damage. Immediate action required!",
+        "Vibration severity may cause damage.",
         "Unacceptable",
         "red",
     ),

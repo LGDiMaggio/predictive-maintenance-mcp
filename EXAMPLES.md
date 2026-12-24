@@ -1,6 +1,6 @@
 # Machinery Diagnostics - Complete Examples
 
-> **Some sample answers below come from an earlier version.** Examples 2, 4 and 7 call a bearing fault detected or confirmed, and Examples 2 and 4 advise replacing the bearing, from one recording. One recording cannot establish a bearing fault or its type. Today the server says what the evidence is consistent with, and asks for a comparison or other independent evidence.
+> **Some sample answers below come from an earlier version.** Examples 4 and 7 call a bearing fault detected or confirmed, and Example 4 advises replacing the bearing, from one recording. One recording cannot establish a bearing fault or its type. Today the server says what the evidence is consistent with, and asks for a comparison or other independent evidence.
 
 This guide provides step-by-step examples of complete diagnostic workflows using the Machinery Diagnostics MCP Server.
 
@@ -201,24 +201,23 @@ This creates:
 **No PNG files are generated**. For static images, open HTML in browser and export manually.
 
 ### Diagnosis
-🔴 **OUTER RACE BEARING FAULT DETECTED**
+**The envelope evidence is consistent with an outer-race defect. It does not show that there is one.**
 
 **Evidence:**
-- Strong peak at BPFO (81.125 Hz) with 94% magnitude
-- Clear harmonics (2×BPFO at 162.25 Hz, 3×BPFO at 243.375 Hz)
-- Pattern consistent with localized outer race defect
-- High signal-to-noise ratio confirms advanced fault stage
+- A line at 81.125 Hz, the outer-race frequency (BPFO)
+- Lines at two and three times that frequency (162.25 Hz and 243.375 Hz)
+- These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too.
+- How far a line stands above the noise does not show how advanced a defect is.
 
-**Recommendation:**
-- **Immediate action**: Schedule bearing replacement within 1-2 weeks
-- **Monitoring**: Increase inspection frequency to daily
-- **Operation**: Reduce load and speed if possible until replacement
-- **Root cause**: Investigate lubrication, contamination, or installation errors
+**Next step:**
+- Compare with a comparable earlier measurement or an independently established reference of the same point, or with other independent evidence.
+- Without such a measurement or reference, keep this measurement as an initial reference for future comparisons. It may already contain the observed line.
+- Plan bearing work only from the inspection or other evidence that establishes the fault and its extent. This reading sets no deadline.
 
 ### Expected Outcome
-✅ Bearing fault localized to outer race  
-✅ Severity assessed (advanced stage)  
-✅ Actionable maintenance plan created  
+✅ Lines at the outer-race frequency and its multiples found  
+✅ What they show, and what they do not, stated  
+✅ Next step named: a comparison or other independent evidence  
 ✅ Professional HTML report in `reports/` directory  
 ✅ LLM confirmed analysis used 1.0s random segment from 6.0s signal
 
@@ -1688,7 +1687,7 @@ Save analysis results over time to track:
 - Anomaly ratio progression (ML models)
 
 ### Tip 10: Safety First
-If the ISO assessment returns Zone D, the server recommends stopping the machine and inspecting it. The person responsible for the machine decides, with operating context the server does not have. A line at a bearing frequency, or a high anomaly ratio, in one recording is a lead to check. It is not a reason on its own to stop the machine or work on the bearing.
+If the ISO assessment returns Zone D, the server says that stopping the machine for inspection should be decided promptly. The person responsible for the machine decides, with operating context the server does not have. A line at a bearing frequency, or a high anomaly ratio, in one recording is a lead to check. It is not a reason on its own to stop the machine or work on the bearing.
 
 ---
 

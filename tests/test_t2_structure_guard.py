@@ -24,6 +24,7 @@ paths below run it on small sources and assert the exact list.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Iterator, Optional
 
@@ -31,10 +32,7 @@ import pytest
 
 from predictive_maintenance_mcp.decision_support import advisory, diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.advisory import score_evidence_strength
-from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
-    _synthesize_diagnosis,
-)
-from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
+from predictive_maintenance_mcp.decision_support.recommendations import ZONE_ENTRIES
 
 SRC = Path(diagnosis_pipeline.__file__).resolve().parent.parent
 
@@ -204,6 +202,50 @@ def scoring_source_violations(source: str) -> list[str]:
     return violations
 
 
+def recommendation_source_violations(source: str) -> list[str]:
+    """The synthesis must take its actions from the advisory's
+    ``advisory_entries``, build no list of its own and return them untouched."""
+    tree = ast.parse(source)
+    violations = []
+    imported = any(
+        isinstance(node, ast.ImportFrom)
+        and node.level == 1
+        and node.module == "advisory"
+        and any(alias.name == "advisory_entries" for alias in node.names)
+        for node in tree.body
+    )
+    if not imported:
+        violations.append("advisory_entries is not imported from the advisory")
+    synthesis = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_synthesize_diagnosis"
+    )
+    returns = [
+        node
+        for node in ast.walk(synthesis)
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple)
+    ]
+    returned = [ast.unparse(node.value.elts[-1]) for node in returns]
+    assigns = [
+        node
+        for node in ast.walk(synthesis)
+        if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) in returned
+    ]
+    assigned = [ast.unparse(node.value) for node in assigns]
+    if len(assigned) != 1 or not re.fullmatch(
+        r"\[entry\.action for entry in advisory_entries\(.*\)\]", assigned[0]
+    ):
+        violations.append("the synthesis does not return the advisory's actions as is")
+    own = {id(n.value.elts[-1]) for n in returns} | {id(n.targets[0]) for n in assigns}
+    violations += [
+        f"the synthesis uses the actions again: line {node.lineno}"
+        for node in ast.walk(synthesis)
+        if isinstance(node, ast.Name) and node.id in returned and id(node) not in own
+    ]
+    return violations
+
+
 def _source(module) -> str:
     return Path(module.__file__).read_text(encoding="utf-8")
 
@@ -313,6 +355,47 @@ class TestTheEvidenceRuleLivesInTheAdvisory:
         assert grades == []
 
 
+class TestTheRecommendationsComeFromTheAdvisory:
+    def test_the_synthesis_returns_the_advisorys_actions(self):
+        assert recommendation_source_violations(_source(diagnosis_pipeline)) == []
+
+    def test_a_synthesis_with_a_list_of_its_own(self):
+        source = (
+            "from .advisory import advisory_entries\n"
+            "def _synthesize_diagnosis(i):\n"
+            "    actions = []\n"
+            "    actions.append(i)\n"
+            "    return i, i, actions\n"
+        )
+        assert recommendation_source_violations(source) == [
+            "the synthesis does not return the advisory's actions as is",
+            "the synthesis uses the actions again: line 4",
+        ]
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            "actions.insert(0, i)",
+            "actions += [i]",
+            "actions[0] = i",
+            "del actions[0]",
+            "same = actions",
+        ],
+    )
+    def test_an_action_changed_after_the_advisory(self, change):
+        source = (
+            "from .elsewhere import advisory_entries\n"
+            "def _synthesize_diagnosis(i):\n"
+            "    actions = [entry.action for entry in advisory_entries(i)]\n"
+            f"    {change}\n"
+            "    return i, i, actions\n"
+        )
+        assert recommendation_source_violations(source) == [
+            "advisory_entries is not imported from the advisory",
+            "the synthesis uses the actions again: line 4",
+        ]
+
+
 class TestTheEvidenceRuleGuardFires:
     def test_a_constant_added_in_place(self):
         source = (
@@ -404,31 +487,20 @@ def test_the_evidence_grade_of_each_branch(zone, bearing, anomaly, grade):
     assert score_evidence_strength(_iso(zone), bearing, anomaly) == grade
 
 
-@pytest.mark.parametrize("zone", ["A", "B", "C", "D", "E"])
-def test_the_zone_action_and_the_zone_points_agree(zone):
-    """The synthesis picks the zone action and the advisory scores the zone,
-    on two ladders over the same zones: a zone adds points exactly when it
-    adds an action, and it takes the zone D action exactly when it scores as
-    zone D (2 points, "moderate" on its own)."""
-    iso = {
-        "status": "assessed",
-        "zone": zone,
-        "rms_velocity_mm_s": 1.0,
-        "severity_level": "Synthetic",
-    }
-    _, grade, recommendations = _synthesize_diagnosis(
-        fft_summary={"peak_frequency_hz": 157.0},
-        psd_summary={},
-        stft_summary={},
-        bearing_faults=None,
-        bearing_check={"status": "not_requested"},
-        iso_severity=iso,
-        anomaly=None,
-        rpm=1500.0,
-    )
-    zone_c = STATEMENTS["diagnosis_action_zone_c"]
-    zone_d = STATEMENTS["diagnosis_action_zone_d"]
-    actions = [r for r in recommendations if r in (zone_c, zone_d)]
-    assert grade == score_evidence_strength(iso, None, None)
-    assert bool(actions) == (grade != "none")
-    assert (actions == [zone_d]) == (grade == "moderate")
+@pytest.mark.parametrize(
+    ("zone", "action_class", "grade"),
+    [
+        ("A", "evidence_acquisition", "none"),
+        ("B", "evidence_acquisition", "none"),
+        ("C", "maintenance_recommendation", "weak"),
+        ("D", "operational_decision", "moderate"),
+    ],
+)
+def test_the_zone_entry_and_the_zone_points_agree(zone, action_class, grade):
+    """The table picks the zone's entry and the advisory scores the zone, on
+    two ladders over the same zones: only a zone that adds points asks for
+    more than monitoring, and only the zone D entry puts a stop to the
+    responsible person."""
+    iso = {"status": "assessed", "zone": zone}
+    assert ZONE_ENTRIES[zone].action_class == action_class
+    assert score_evidence_strength(iso, None, None) == grade

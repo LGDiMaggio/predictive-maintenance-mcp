@@ -33,6 +33,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pandas as pd
 import pytest
+from mcp.server.mcpserver import MCPServer
 
 from conftest import patch_data_dir
 from predictive_maintenance_mcp import report_generator
@@ -43,6 +44,7 @@ from predictive_maintenance_mcp.decision_support.advisory import (
 )
 from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.mcp_tools import diagnostics_tools, report_tools
+from predictive_maintenance_mcp.models import AnomalyPredictionResult
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
 from predictive_maintenance_mcp.signal_processing import features
 from test_anomaly_manifest import (
@@ -717,3 +719,47 @@ def outcome_of(call):
         return call()
     except Exception as exc:  # noqa: BLE001 - the exception is the finding
         return exc
+
+
+# ---------------------------------------------------------------------------
+# What the label of a prediction says about the machine
+# ---------------------------------------------------------------------------
+
+LABEL_FIELD = (
+    "A label of anomaly_ratio, the share of segments outside the pattern the model "
+    "learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' from 0.3. The "
+    "cut-offs are fixed, not calibrated to this model. The label does not identify a "
+    "fault: a sound machine can get 'Suspicious' or 'Faulty' too, for example after a "
+    "change of speed, load or sensor mounting, or with a model trained on another "
+    "machine. 'Healthy' does not show that the machine is free of faults."
+)
+LABEL_IN_THE_TOOL = (
+    "overall_health labels the share of segments outside the learned pattern at fixed "
+    "cut-offs that are not calibrated to the model. Report it with that limit: it does "
+    "not identify a fault, a sound machine can get 'Faulty' too, and 'Healthy' does "
+    "not show that the machine is free of faults."
+)
+LABEL_IN_RETURNS = (
+    "AnomalyPredictionResult with aggregate statistics and overall_health, a label of "
+    "the anomaly ratio that does not identify a fault."
+)
+
+
+class TestTheLabelStatesItsLimit:
+    def test_in_the_served_field_description(self):
+        field = AnomalyPredictionResult.model_json_schema()["properties"]
+        assert field["overall_health"]["description"] == LABEL_FIELD
+
+    def test_in_the_served_tool_description_after_the_output_bound(self):
+        server = MCPServer("test-anomaly-label")
+        diagnostics_tools.register(server)
+        (tool,) = [
+            t
+            for t in server._tool_manager._tools.values()
+            if t.name == "predict_anomalies"
+        ]
+        text = " ".join(tool.description.split())
+
+        bound = "never per-segment arrays, regardless of signal length."
+        assert f"{bound} {LABEL_IN_THE_TOOL} Args:" in text
+        assert f"Returns: {LABEL_IN_RETURNS} Raises:" in text

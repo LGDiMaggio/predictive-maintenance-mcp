@@ -58,8 +58,7 @@ def check_alert_thresholds(
             f"Vibration exceeds {bounds['BC']} mm/s — " "unsatisfactory level (Zone C)."
         ),
         "D": (
-            f"Vibration exceeds {bounds['CD']} mm/s — "
-            "unacceptable level (Zone D). Immediate action required."
+            f"Vibration exceeds {bounds['CD']} mm/s — " "unacceptable level (Zone D)."
         ),
     }
 
@@ -147,7 +146,6 @@ def _classify_custom(
         "zone": "D",
         "exceeded_threshold": c_upper,
         "message": (
-            f"Vibration exceeds {c_upper} mm/s — "
-            "unacceptable level (Zone D). Immediate action required."
+            f"Vibration exceeds {c_upper} mm/s — " "unacceptable level (Zone D)."
         ),
     }

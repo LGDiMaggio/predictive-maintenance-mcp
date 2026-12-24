@@ -6,10 +6,10 @@ claim's own list. These tests keep it a closed list:
 
 - its keys are exactly the pinned set, each key names its author, and no two
   keys hold one wording;
-- ``INTERPRETATION_POLICY_VERSION`` matches a fingerprint of the list and of
-  the advisory's evidence-strength rule (points, grade bounds, acceptable
-  zones), so a wording, weight or zone that changes without a new version
-  fails here;
+- ``INTERPRETATION_POLICY_VERSION`` matches a fingerprint of the list, of the
+  advisory's evidence-strength rule (points, grade bounds, acceptable zones)
+  and of the zone entries, so a wording, weight, zone or entry that changes
+  without a new version fails here;
 - the two authors reference every key and no other;
 - every wording the characterization matrix reaches appears in its goldens,
   which were written from the server's outputs before this list existed, so
@@ -28,6 +28,7 @@ import hashlib
 import json
 import re
 import string
+from dataclasses import asdict
 from pathlib import Path
 
 from predictive_maintenance_mcp import decision_support
@@ -37,6 +38,7 @@ from predictive_maintenance_mcp.decision_support.advisory import (
     EVIDENCE_GRADE_BOUNDS,
     EVIDENCE_POINTS,
 )
+from predictive_maintenance_mcp.decision_support.recommendations import ZONE_ENTRIES
 from predictive_maintenance_mcp.decision_support.statements import (
     INTERPRETATION_POLICY_VERSION,
     STATEMENTS,
@@ -79,11 +81,8 @@ PINNED_KEYS = (
     "diagnosis_anomaly_remedy_failed",
     "diagnosis_anomaly_remedy_short_record",
     "diagnosis_anomaly_remedy_retrain",
-    "diagnosis_action_zone_c",
-    "diagnosis_action_zone_d",
     "diagnosis_action_anomaly_faulty",
     "diagnosis_action_anomaly_suspicious",
-    "diagnosis_action_default",
     "diagnosis_evidence_strength",
     "report_iso_refused",
     "report_iso_assessed",
@@ -115,6 +114,7 @@ PINNED_KEYS = (
     "report_description_bearing_refused",
     "report_description_anomaly_absent",
     "report_description_anomaly_not_computed",
+    "report_description_anomaly_label",
     "report_motivation_zone_severity",
     "report_motivation_zone",
     "report_baseline_absent",
@@ -136,7 +136,8 @@ PINNED_KEYS = (
 )
 
 #: The fingerprint each version of the list and the evidence table carries.
-#: A new wording, entry or weight needs a new version with its own pin.
+#: A new wording, entry or weight needs a new version with its own pin. From
+#: version 7 the fingerprint covers the zone entries too.
 PINNED_FINGERPRINTS = {
     1: "babf82bb7db153a87f8e03cd26971e747f6a201cb8947e2467402d193e025e1d",
     2: "622eb471d3e964e2e2463b604c60ac2c94398aba1696b6a5cca119a285b2dea6",
@@ -144,6 +145,7 @@ PINNED_FINGERPRINTS = {
     4: "0c420b42c6a125874d04de7c5f6a420d3a2e51c3e93064e3049a49e926eaa5c4",
     5: "804bb0ce3cb53cbb9dba98e4782b8e79107735e900600a73cad453463ce50b77",
     6: "a676b28d4bccc8088734d26ade8f7cae9db8aae62e2848a3abf5eec56f484607",
+    7: "5c4cecd780375880e5dbd6a2ac3a0cc48b18ea0381a0117d2a1284b221b5294e",
 }
 
 #: Keys whose wording the characterization matrix never produces: it has no
@@ -188,6 +190,7 @@ PINNED_UNREACHABLE = frozenset(
         "report_delta_anomaly_unchanged",
         "report_delta_rms_moved",
         "report_description_anomaly_absent",
+        "report_description_anomaly_label",
         "report_description_anomaly_not_computed",
         "report_energy_absent",
         "report_indicator_anomaly_model",
@@ -225,13 +228,14 @@ def shape_violations(statements: dict) -> list[str]:
     return violations
 
 
-def fingerprint(statements: dict, points: dict, bounds, zones) -> str:
+def fingerprint(statements: dict, points: dict, bounds, zones, entries: dict) -> str:
     payload = json.dumps(
         {
             "statements": statements,
             "evidence_points": points,
             "grade_bounds": bounds,
             "acceptable_zones": zones,
+            "zone_entries": entries,
         },
         sort_keys=True,
         ensure_ascii=True,
@@ -354,7 +358,11 @@ class TestTheListIsClosed:
 
     def test_the_version_carries_the_fingerprint_of_the_list_and_the_table(self):
         digest = fingerprint(
-            STATEMENTS, EVIDENCE_POINTS, EVIDENCE_GRADE_BOUNDS, ACCEPTABLE_ZONES
+            STATEMENTS,
+            EVIDENCE_POINTS,
+            EVIDENCE_GRADE_BOUNDS,
+            ACCEPTABLE_ZONES,
+            {zone: asdict(entry) for zone, entry in ZONE_ENTRIES.items()},
         )
         assert (
             version_violations(
@@ -408,18 +416,21 @@ class TestTheRegistryGuardsFire:
         ]
 
     def test_a_reworded_statement_and_a_changed_rule_change_the_fingerprint(self):
-        wording, weight, bound, zones = (
+        wording, weight, bound, zones, entry = (
             {"report_a": "A wording."},
             {"w": 1.0},
             (("weak", 2.0),),
             ("A", "B"),
+            {"A": {"action": "An action."}},
         )
-        base = fingerprint(wording, weight, bound, zones)
-        reworded = fingerprint({"report_a": "A wording!"}, weight, bound, zones)
-        reweighted = fingerprint(wording, {"w": 1.5}, bound, zones)
-        rebound = fingerprint(wording, weight, (("weak", 2.5),), zones)
-        rezoned = fingerprint(wording, weight, bound, ("A",))
-        assert len({base, reworded, reweighted, rebound, rezoned}) == 5
+        base = fingerprint(wording, weight, bound, zones, entry)
+        reworded = fingerprint({"report_a": "A wording!"}, weight, bound, zones, entry)
+        reweighted = fingerprint(wording, {"w": 1.5}, bound, zones, entry)
+        rebound = fingerprint(wording, weight, (("weak", 2.5),), zones, entry)
+        rezoned = fingerprint(wording, weight, bound, ("A",), entry)
+        new_entry = {"A": {"action": "Another action."}}
+        reentered = fingerprint(wording, weight, bound, zones, new_entry)
+        assert len({base, reworded, reweighted, rebound, rezoned, reentered}) == 6
         assert version_violations(1, reworded, {1: base}) == [
             f"version 1 is pinned to {base}; the list and the table give {reworded}"
         ]

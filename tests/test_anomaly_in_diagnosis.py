@@ -30,6 +30,7 @@ from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.advisory import (
     build_baseline_comparison,
 )
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from test_advisory import _anomaly, _diagnosis, _iso_assessed, _iso_refused
 from test_anomaly_compatibility import (
     DESCRIPTION_NOT_COMPUTED,
@@ -50,6 +51,7 @@ from test_anomaly_compatibility import (
     synthetic,
     train,
 )
+from test_recommendations import APPROVED_ZONES
 from test_anomaly_manifest import (
     ARTEFACTS,
     copy_model,
@@ -62,7 +64,8 @@ sandbox = test_anomaly_compatibility.sandbox
 
 #: The name earlier versions loaded without being asked.
 FORMER_DEFAULT = "bearing_health_model"
-ROUTINE = "Continue routine monitoring per maintenance schedule."
+#: The last entry of a run that names no model.
+OPTIONAL_MODEL = STATEMENTS["report_anomaly_absent_remedy"]
 
 # The approved wordings.
 REASON_NOT_FOUND = "no model named '{model_name}' was found"
@@ -111,7 +114,7 @@ REPORT_NOT_NAMED = (
     "named. Without a verdict, this section says nothing about the machine's condition."
 )
 REPORT_NOT_NAMED_REMEDY = (
-    "To add this check, re-run generate_diagnostic_report with anomaly_model_name set "
+    "To add an anomaly-model check, run the same tool again with anomaly_model_name set "
     "to a model trained on healthy signals from this machine; train_anomaly_model "
     "trains one."
 )
@@ -209,8 +212,10 @@ def probes(sandbox):
 
 def with_entry(unnamed: list[str], entry: str) -> list[str]:
     """The recommendations of a run that names no model, plus the one entry the
-    anomaly section adds at the end: only the routine line is replaced."""
-    return [other for other in unnamed if other != ROUTINE] + [entry]
+    anomaly section adds at the end: it takes the place of the entry that
+    offers the optional check."""
+    assert unnamed[-1] == OPTIONAL_MODEL
+    return unnamed[:-1] + [entry]
 
 
 # ---------------------------------------------------------------------------
@@ -543,7 +548,10 @@ class TestTheOtherRecommendationsStay:
             assert severity.get("zone", severity["status"]) == zone
             assert run["bearing_check"]["status"] == bearing_status
         if zone in ("A", "B") and bearing_status == "not_requested":
-            assert unnamed["recommendations"] == [ROUTINE]
+            assert unnamed["recommendations"] == [
+                APPROVED_ZONES[zone][0],
+                OPTIONAL_MODEL,
+            ]
 
         section = not_computed("dx_never_trained", "not_found")
         assert unnamed["anomaly_detection"] is None

@@ -4,17 +4,19 @@ Two functions interpret one acquisition today: the synthesis behind
 ``diagnose_vibration`` (:mod:`.diagnosis_pipeline`) and the advisory behind
 ``generate_diagnostic_report`` (:mod:`.advisory`). Every sentence and action
 they write that the bearing claim does not own comes from ``STATEMENTS``, by
-key; the bearing sentences come from ``CLAIM_SENTENCES`` in
+key, except the entry of an ISO zone, which is in ``ZONE_ENTRIES`` of
+:mod:`.recommendations`; the bearing sentences come from ``CLAIM_SENTENCES`` in
 :mod:`..diagnostics.bearing_claims`, and the reasons and remedies of a stage
 that could not run are written by the stage that refused.
 
-Keys start with the function that writes the statement: ``diagnosis_`` for the
-synthesis behind ``diagnose_vibration`` and ``report_`` for the advisory. Where
-the two say the same thing in different words, both wordings are kept, each
-under its own key, until a reviewed wording change brings them together.
+Keys start with the tool the wording was written for: ``diagnosis_`` for
+``diagnose_vibration`` and ``report_`` for ``generate_diagnostic_report``. The
+advisory writes the shaft-order line and every recommendation for both. Where
+the two tools say the same thing in different words, both wordings are kept,
+each under its own key, until a reviewed wording change brings them together.
 
-``INTERPRETATION_POLICY_VERSION`` identifies this list together with the
-evidence-strength rule of :mod:`.advisory`. It changes whenever a statement, a
+``INTERPRETATION_POLICY_VERSION`` identifies this list together with the zone
+entries and the evidence-strength rule of :mod:`.advisory`. It changes whenever a statement, a
 table entry or a composition rule changes. It is internal: no tool output,
 report or rendering carries it.
 
@@ -25,7 +27,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 6
+INTERPRETATION_POLICY_VERSION = 7
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -165,9 +167,7 @@ STATEMENTS: dict[str, str] = {
         "Retrain the model with train_anomaly_model on healthy signals from this "
         "machine, passing overwrite=True to replace it under the same name."
     ),
-    # diagnose_vibration: recommendations
-    "diagnosis_action_zone_c": "Schedule maintenance within next planned shutdown.",
-    "diagnosis_action_zone_d": "IMMEDIATE ACTION: Stop machine and inspect.",
+    # Both tools: the recommendation after an anomaly-model label
     "diagnosis_action_anomaly_faulty": (
         "The anomaly model labels this signal 'Faulty' because many of its segments "
         "fall outside the pattern it learned. The label does not identify a fault, and "
@@ -180,7 +180,6 @@ STATEMENTS: dict[str, str] = {
         "fault, and a sound machine can get it too. Check whether speed, load or "
         "sensor mounting changed since training; if not, measure more often."
     ),
-    "diagnosis_action_default": "Continue routine monitoring per maintenance schedule.",
     # diagnose_vibration: the last line of overall_diagnosis
     "diagnosis_evidence_strength": (
         "Combined evidence across the analyses that ran: {strength}. It counts "
@@ -220,7 +219,7 @@ STATEMENTS: dict[str, str] = {
         "condition."
     ),
     "report_anomaly_absent_remedy": (
-        "To add this check, re-run generate_diagnostic_report with anomaly_model_name "
+        "To add an anomaly-model check, run the same tool again with anomaly_model_name "
         "set to a model trained on healthy signals from this machine; "
         "train_anomaly_model trains one."
     ),
@@ -307,6 +306,9 @@ STATEMENTS: dict[str, str] = {
     "report_description_anomaly_not_computed": (
         "The anomaly model gave no verdict for this signal, so it adds nothing to this "
         "assessment."
+    ),
+    "report_description_anomaly_label": (
+        "This label is reported, not counted in the evidence strength."
     ),
     "report_motivation_zone_severity": "ISO Zone {zone} is classified as {severity}.",
     "report_motivation_zone": "ISO Zone {zone}.",
