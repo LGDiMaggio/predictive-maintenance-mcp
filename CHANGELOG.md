@@ -963,6 +963,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tool descriptions and the engineer's guide now say that a shaft speed
   off by a percent or two can make other lines look like bearing lines, and to
   use the measured speed. Text only: no result changes.
+- **An anomaly-model verdict no longer raises the evidence strength.** A
+  "Faulty" or "Suspicious" verdict is still reported, with its statement and,
+  in ISO zones A and B, its disagreement entry, but adds nothing to
+  `evidence_strength`, which now counts the ISO 20816-3 zone and the bearing
+  claim only. Many of the model's features rise with vibration amplitude, so
+  its verdict was not independent of the ISO zone, and its labels have no
+  calibrated false-alarm rate. Grades can only fall: for example, with no
+  bearing finding, zone A with a "Faulty" verdict goes from "weak" to "none",
+  and zone D with a "Faulty" verdict from "strong" to "moderate". Before 1.0
+  this is a behavior change of published fields: the next release bumps MINOR,
+  per the project's pre-1.0 rule. To keep acting on an anomaly verdict, read
+  it from the anomaly section: it is still reported, but `evidence_strength`,
+  and any rule you base on it, no longer counts it.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
@@ -1282,7 +1295,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   less than one sample between segment starts.** It advances one sample at a
   time, as training and `predict_anomalies` do. It used to drop its anomaly
   block and report that no trained model was found; the model's verdict now
-  appears and counts toward `evidence_strength` like any anomaly verdict.
+  appears.
   Training, `predict_anomalies`, the diagnosis and the PCA report now cut
   windows by one shared rule: for a signal at least one segment long and
   stored at the rate the model was trained at, they count the same windows.

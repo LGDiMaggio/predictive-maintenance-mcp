@@ -320,6 +320,14 @@ Fixture history:
   required): rpm, source and accuracy_pct as the configuration states them.
   The ImportRecordView description names the new property.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly label not counted (2026-12-11, 2026-12-13): regenerated
+  intentionally: two descriptions only, no property, enum value or type
+  changed. On diagnose_vibration the evidence_strength description says that
+  it counts ISO severity zone C or D and the bearing claim, and that an
+  anomaly-model verdict is reported, not counted; the anomaly_detection
+  description says that a verdict is reported, not counted in
+  evidence_strength.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

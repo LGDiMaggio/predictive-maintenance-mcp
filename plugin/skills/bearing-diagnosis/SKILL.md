@@ -225,8 +225,9 @@ Its `overall_diagnosis` contains the claim's sentence
 ("Bearing analysis: ..."), and the "Bearing" entries of its `recommendations`
 are the claim's actions: quote them when its `bearing_faults` block carries a
 `claim`. Its `evidence_strength` (`none`, `weak`, `moderate`, `strong`)
-counts the findings of every analysis that ran, the ISO zone among them: it
-is not a probability and not the strength of a bearing finding.
+counts the ISO zone and the bearing finding, not an anomaly-model verdict (an
+older server may count one): it is not a probability and not the strength of a
+bearing finding.
 
 The rule of Step 5 for a result without a `claim` field applies to this
 result too.

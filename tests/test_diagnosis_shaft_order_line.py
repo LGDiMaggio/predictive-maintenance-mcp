@@ -364,12 +364,12 @@ class TestGradeWithA1xLine:
         ("zone", "anomaly", "grade"),
         [
             (None, "none", "none"),  # was weak
-            (None, "suspicious", "weak"),  # 0.5, was weak (1.5)
+            (None, "suspicious", "none"),  # 0, was weak (1.5)
             ("C", "none", "weak"),  # 1.0, was moderate
-            ("C", "suspicious", "weak"),  # 1.5, was moderate
+            ("C", "suspicious", "weak"),  # 1.0, was moderate (2.5)
             ("D", "none", "moderate"),  # 2.0, was strong
-            ("D", "suspicious", "moderate"),  # 2.5, was strong
-            ("D", "faulty", "strong"),  # 3.0, was strong
+            ("D", "suspicious", "moderate"),  # 2.0, was strong (3.5)
+            ("D", "faulty", "moderate"),  # 2.0, was strong
         ],
     )
     def test_grade(self, zone, anomaly, grade):
