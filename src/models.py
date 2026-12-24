@@ -1705,6 +1705,508 @@ class BearingCheckOutcome(BaseModel):
     )
 
 
+AssetHistoryClassification = Literal[
+    "no_change",
+    "isolated_episode",
+    "unconfirmed_single_acquisition",
+    "persistent_change",
+]
+
+
+class DiagnosisHistoryReference(BaseModel):
+    """The reference the asset history compared against, as the ledger gives it."""
+
+    kind: Literal["automatic_window", "declared_baseline"] = Field(
+        description=(
+            "`declared_baseline`: the measurements somebody declared as the healthy "
+            "reference of the point (declare_healthy_baseline). `automatic_window`: "
+            "the first comparable acquisitions of the point, which nobody declared "
+            "healthy."
+        )
+    )
+    health_declared: bool = Field(
+        description=(
+            "True only for a declared baseline. When False, the reference shows what "
+            "the point looked like in its first comparable acquisitions and nothing "
+            "about its condition then: no change means unchanged against those "
+            "recordings."
+        )
+    )
+    count: int = Field(description="Acquisitions in the reference.")
+    acquired_from: Optional[str] = Field(
+        description="acquired_at of the first reference acquisition; null without one."
+    )
+    acquired_to: Optional[str] = Field(
+        description="acquired_at of the last reference acquisition; null without one."
+    )
+    provisional: bool = Field(
+        description=(
+            "True when the point has fewer usable acquisitions than the automatic "
+            "window asks for plus one, so the reference is every usable acquisition "
+            "but the latest."
+        )
+    )
+    statistics_quality: Optional[Literal["relative_only", "provisional", "full"]] = (
+        Field(
+            description=(
+                "The ledger's label for the size of the reference: `relative_only` "
+                "(fewer than 6 acquisitions), `provisional` (6 to 9) or `full` (10 or "
+                "more); null for an empty reference."
+            )
+        )
+    )
+
+
+class DiagnosisHistoryLineage(BaseModel):
+    """Which stored snapshots the asset history scored, as the ledger gives it."""
+
+    is_current: bool = Field(
+        description=(
+            "False when the assessment was made on a processing lineage of the "
+            "stored snapshots other than the current one. The amplitude indicators "
+            "are then classified as recorded and the bearing evidence is not "
+            "classified (basis `legacy`)."
+        )
+    )
+    stale_context: int = Field(
+        description=(
+            "Evaluated acquisitions scored from a snapshot computed under a "
+            "previous declaration of the point or the measurement; 0 when every "
+            "one was scored under its current declaration."
+        )
+    )
+    covered: int = Field(
+        description=(
+            "Evaluated acquisitions (the reference plus the later ones) that "
+            "stale_context is counted out of."
+        )
+    )
+    algorithm_version: Optional[int] = Field(
+        description=(
+            "Algorithm version the snapshots of the lineage assessed record; null "
+            "when they record none."
+        )
+    )
+
+
+class DiagnosisHistoryIndicator(BaseModel):
+    """One amplitude indicator of the asset history: the ledger's numbers."""
+
+    name: str = Field(
+        description=(
+            "`rms`, `peak`, `one_x`, `iso_velocity`, or `envelope_<label>` for the "
+            "envelope amplitude at the tested line of a bearing label."
+        )
+    )
+    available: bool = Field(
+        description=(
+            "False when the ledger could not compare the indicator: it needs a "
+            "usable value in every evaluated acquisition. Then the numbers are null "
+            "and unavailable_reason, missing_in and evaluated say why."
+        )
+    )
+    unit: Optional[str] = Field(
+        description="Unit of the values below; null when not declared or unavailable."
+    )
+    reference_mean: Optional[float] = Field(
+        description="Mean of the reference acquisitions."
+    )
+    reference_std: Optional[float] = Field(
+        description="Standard deviation of the reference acquisitions."
+    )
+    reference_n: Optional[int] = Field(
+        description="Reference acquisitions the mean was taken over."
+    )
+    band_low: Optional[float] = Field(
+        description="Lower edge of the ledger's reference band for this indicator."
+    )
+    band_high: Optional[float] = Field(
+        description="Upper edge of the ledger's reference band for this indicator."
+    )
+    latest: Optional[float] = Field(
+        description=(
+            "Value in the latest assessed acquisition of the point, which is the "
+            "diagnosed record only when this_record is `latest`."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of this indicator against its band. An "
+            "`envelope_<label>` indicator is context: it never drives the overall "
+            "classification, and an envelope amplitude at a fault frequency is not "
+            "bearing evidence on its own."
+        )
+    )
+    unavailable_reason: Optional[str] = Field(
+        description=(
+            "Why the indicator is unavailable, in the ledger's words; null when it is "
+            "available, or when the ledger records no reason."
+        )
+    )
+    missing_in: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions without a usable value of an unavailable "
+            "indicator; null when it is available."
+        )
+    )
+    evaluated: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions (reference plus later ones) missing_in is counted "
+            "out of; null when the indicator is available."
+        )
+    )
+
+
+class DiagnosisHistoryBearingLine(BaseModel):
+    """The ledger's evidence facts for one bearing label, and one word for them."""
+
+    label: str = Field(description="The bearing label, as the ledger names it.")
+    basis: Literal["reference_relative", "legacy", "unavailable"] = Field(
+        description=(
+            "`reference_relative`: classified against the reference band. `legacy`: "
+            "recorded by an earlier algorithm version and not classified. "
+            "`unavailable`: not classifiable; the criterion says why. Neither legacy "
+            "nor unavailable is a negative result."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of the label; null unless the basis is "
+            "`reference_relative`. `no_change` is not evidence that the bearing is "
+            "free of defects, and `persistent_change` is supported bearing evidence "
+            "above the reference band in the acquisitions the criterion counts, not "
+            "a confirmed fault."
+        )
+    )
+    reference_present: Optional[int] = Field(
+        description=(
+            "Reference acquisitions in which the snapshots record the line as "
+            "supported, out of reference_count; null on the legacy basis."
+        )
+    )
+    reference_tested: Optional[int] = Field(
+        description=(
+            "Reference acquisitions whose snapshot tested the line, out of "
+            "reference_count; null on the legacy basis. A snapshot tested the line "
+            "when it holds a bearing block for the label and does not record the "
+            "line as not testable. An acquisition that did not test the line says "
+            "nothing about it. When it is below reference_count, the line was not "
+            "looked for in every reference acquisition."
+        )
+    )
+    reference_count: int = Field(description="Acquisitions in the reference.")
+    present_in_last_k: int = Field(
+        description=(
+            "Of the last k acquisitions, those in which the snapshots record the "
+            "line as supported: a raw count, not the classification."
+        )
+    )
+    tested_in_last_k: int = Field(
+        description=(
+            "Of the last k acquisitions, those whose snapshot tested the line (see "
+            "reference_tested). When it is below k, the line was not looked for in "
+            "every one of the last acquisitions."
+        )
+    )
+    k: int = Field(description="The last acquisitions scanned for this label.")
+    relative_present_in_last_k: Optional[int] = Field(
+        description=(
+            "Of the relative_k acquisitions compared, those in which the line is "
+            "supported and its envelope amplitude is above the reference band; null "
+            "unless the basis is `reference_relative`."
+        )
+    )
+    relative_k: Optional[int] = Field(
+        description=(
+            "Acquisitions among the last k that were compared with the reference; "
+            "one that was not compared is unknown, never counted as absent. Null "
+            "unless the basis is `reference_relative`."
+        )
+    )
+    latest_relative_present: Optional[bool] = Field(
+        description=(
+            "Whether, in the latest assessed acquisition, the line is supported and "
+            "its envelope amplitude is above the reference band. Null when that "
+            "acquisition was not compared with the reference, or the basis is not "
+            "`reference_relative`; null is unknown, never absent."
+        )
+    )
+    envelope_classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of the indicator `envelope_<label>` (the "
+            "same value as in indicators); null when the ledger classified none. "
+            "An envelope amplitude at a fault frequency is not bearing evidence on "
+            "its own."
+        )
+    )
+    criterion: str = Field(description="The ledger's criterion for this label.")
+    pattern: Literal[
+        "stable",
+        "emerging",
+        "increasing",
+        "unconfirmed",
+        "absent",
+        "not_assessed",
+        "not_classified",
+    ] = Field(
+        description=(
+            "One word for the combination of the facts of this row; it adds no "
+            "threshold and is derived from these fields alone: basis, "
+            "classification, reference_present, reference_tested, reference_count, "
+            "present_in_last_k, tested_in_last_k, k and envelope_classification "
+            "(present means a count above zero). "
+            "`not_classified`: the basis is `legacy` or `unavailable`. `increasing`: "
+            "classified `persistent_change`, present in the reference. `emerging`: "
+            "classified `persistent_change`, present in no reference acquisition, "
+            "with a reference in which every acquisition tested the line. "
+            "`unconfirmed`: classified `unconfirmed_single_acquisition` or "
+            "`isolated_episode`; classified `persistent_change`, present in no "
+            "reference acquisition, with a reference in which at least one "
+            "acquisition did not test the line; or "
+            "classified `no_change` while present in the last acquisitions, unless "
+            "the row is `stable`. `stable`: classified `no_change`, present in the "
+            "reference and in the last acquisitions, with envelope_classification "
+            "`no_change`: a component this measurement point already showed in its "
+            "reference. `absent`: classified `no_change`, tested in every one of the "
+            "last k acquisitions and supported in none; this is not evidence that "
+            "the bearing is free of defects. `not_assessed`: classified `no_change`, "
+            "supported in none of the last k acquisitions, at least one of which did "
+            "not test the line. Neither `emerging` nor `increasing` says that the "
+            "latest acquisition is above the reference band: a persistent change is "
+            "a run of consecutive acquisitions among the last k, and "
+            "latest_relative_present says what the latest one holds. `not_assessed` "
+            "and `not_classified` are never a negative result and say nothing about "
+            "the machine. No word names a fault or a condition of the bearing."
+        )
+    )
+
+
+class DiagnosisHistoryQualification(BaseModel):
+    """One comparability qualification code and how many acquisitions carry it."""
+
+    code: str = Field(description="The comparability rules' code.")
+    count: int = Field(description="Acquisitions of the point that carry the code.")
+
+
+class DiagnosisHistoryComparability(BaseModel):
+    """How comparable the point's acquisitions are, as counts."""
+
+    comparable: int = Field(description="Acquisitions graded comparable.")
+    qualified: int = Field(
+        description="Acquisitions used with a qualification (see qualifications)."
+    )
+    non_comparable: int = Field(
+        description="Acquisitions the ledger left out of the assessment."
+    )
+    qualifications: list[DiagnosisHistoryQualification] = Field(
+        description="Each qualification code with its count."
+    )
+    capture_left_out: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions whose sampling rate or capture duration differs "
+            "from the reference, or is not recorded: the bearing evidence does not "
+            "compare them. Null unless the status is `assessed`."
+        )
+    )
+    capture_reasons: Optional[dict[str, int]] = Field(
+        description=(
+            "Those acquisitions by reason (`sampling_rate_differs`, "
+            "`capture_duration_differs`, `capture_not_recorded`); one acquisition "
+            "can carry two. Null unless the status is `assessed`."
+        )
+    )
+    capture_list_truncated: Optional[bool] = Field(
+        description=(
+            "True when the ledger lists fewer such acquisitions than it found, so "
+            "capture_left_out and capture_reasons count the listed ones only. Null "
+            "unless the status is `assessed`."
+        )
+    )
+
+
+class DiagnosisHistoryParameters(BaseModel):
+    """The two assessment settings the diagnosis used, the defaults of
+    assess_asset_change."""
+
+    reference_measurements: int = Field(
+        description="Size of the automatic reference window."
+    )
+    last_k: int = Field(
+        description="Latest acquisitions listed and scanned for bearing evidence."
+    )
+
+
+class DiagnosisAssetHistory(BaseModel):
+    """The change assessment of the signal's measurement point, from the asset
+    history, or why none was made.
+
+    The asset history compares the recorded acquisitions of one measurement
+    point with a reference (assess_asset_change). This block is that
+    assessment in compact form, for the point the diagnosed signal declares.
+    It is a report: no other field of the diagnosis depends on it.
+    """
+
+    status: Literal[
+        "assessed",
+        "insufficient_history",
+        "processing_not_homogeneous",
+        "not_found",
+        "no_measurement_point",
+        "unavailable",
+    ] = Field(
+        description=(
+            "`assessed`: the asset history classified the change of the point. "
+            "`insufficient_history`: too few usable acquisitions (available, "
+            "required, remedy). `processing_not_homogeneous`: no processing lineage "
+            "covers every evaluated acquisition (remedy). `not_found`: the asset "
+            "history has no such asset or point (remedy). `no_measurement_point`: "
+            "the signal declares no asset_id and measurement_point_id (remedy). "
+            "`unavailable`: the asset history could not be read or assessed. Only "
+            "`assessed` holds an assessment; every other status says nothing about "
+            "the machine."
+        )
+    )
+    asset_id: Optional[str] = Field(
+        description="The asset the signal declares; null when it declares none."
+    )
+    measurement_point_id: Optional[str] = Field(
+        description=(
+            "The measurement point the signal declares; null when it declares none."
+        )
+    )
+    statement: str = Field(
+        description=(
+            "Server sentences: quote them, never restate them more strongly. For "
+            "`assessed`: the classification with its counts, one sentence for each "
+            "reason that makes it provisional (see provisional), what the reference "
+            "is and, when this record is not the latest assessed acquisition, that "
+            "the history describes the point up to its latest assessed acquisition. "
+            "For every other status: that no historical evidence was assessed, why, "
+            "and that this says nothing about the condition of the machine."
+        )
+    )
+    provisional: Optional[bool] = Field(
+        description=(
+            "True when the classification is provisional because of the snapshots "
+            "it was scored from: lineage.stale_context is above 0 (some evaluated "
+            "acquisitions were scored from snapshots computed under a previous "
+            "declaration, so the classification does not reflect the current "
+            "declaration yet) or lineage.is_current is false. The statement then "
+            "says so, and assess_asset_change says what re-processing needs. False "
+            "otherwise; null unless the status is `assessed`. It is not "
+            "reference.provisional, which is about the size of the reference."
+        )
+    )
+    reference: Optional[DiagnosisHistoryReference] = Field(
+        description=(
+            "The reference the history compared against; null for `not_found`, "
+            "`no_measurement_point` and `unavailable`."
+        )
+    )
+    lineage: Optional[DiagnosisHistoryLineage] = Field(
+        description=(
+            "Which stored snapshots the assessment scored, as the asset history "
+            "gives it; null unless the status is `assessed`."
+        )
+    )
+    this_record: Optional[
+        Literal["latest", "earlier", "not_among_assessed", "not_identified"]
+    ] = Field(
+        description=(
+            "Where the diagnosed record stands in the history, by its measurement "
+            "id: `latest` (the latest assessed acquisition), `earlier` (one of the "
+            "last acquisitions the assessment lists, not the latest), "
+            "`not_among_assessed` (not among them: a reference acquisition, an older "
+            "one, one left out, or a record the history does not hold) or "
+            "`not_identified` (the signal carries no measurement id). Unless it is "
+            "`latest`, the assessment describes the point up to its latest assessed "
+            "acquisition, not this record. Null unless the status is `assessed`."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The asset history's overall classification, unchanged; null unless the "
+            "status is `assessed`. `no_change` is not evidence that the machine is "
+            "free of defects."
+        )
+    )
+    direction: Optional[str] = Field(
+        description=(
+            "`increase` or `decrease` of the driving amplitude indicator; null "
+            "without one."
+        )
+    )
+    sudden: Optional[bool] = Field(
+        description=(
+            "Whether a driving amplitude indicator stepped by more than twice its "
+            "band half-width between consecutive acquisitions; null unless the "
+            "status is `assessed`."
+        )
+    )
+    criterion: Optional[str] = Field(
+        description=(
+            "The asset history's criterion for the classification, in its words; "
+            "null unless the status is `assessed`."
+        )
+    )
+    indicators_driving: list[str] = Field(
+        description=(
+            "The indicators that give the classification (`evidence_<label>` for "
+            "bearing evidence); empty for `no_change` and for every other status."
+        )
+    )
+    indicators: list[DiagnosisHistoryIndicator] = Field(
+        description=(
+            "Each amplitude indicator the asset history reports, with its reference "
+            "statistics, band and latest value, or why it is unavailable. Empty "
+            "unless the status is `assessed`."
+        )
+    )
+    bearing_lines: list[DiagnosisHistoryBearingLine] = Field(
+        description=(
+            "The asset history's bearing evidence per label. Empty when the "
+            "snapshots hold no bearing block or the status is not `assessed`."
+        )
+    )
+    comparability: Optional[DiagnosisHistoryComparability] = Field(
+        description=(
+            "Counts of the point's acquisitions per comparability grade and "
+            "qualification code; null for `not_found`, `no_measurement_point` and "
+            "`unavailable`."
+        )
+    )
+    assessment_parameters: Optional[DiagnosisHistoryParameters] = Field(
+        description=(
+            "The settings the asset history was read with; null when it was not "
+            "read (`no_measurement_point`, `unavailable`)."
+        )
+    )
+    suggested_verification: Optional[str] = Field(
+        description=(
+            "At most one verification sentence the asset history calls for. It "
+            "belongs to this block and is not one of the recommendations of the "
+            "diagnosis. Null when none is called for or nothing was assessed."
+        )
+    )
+    remedy: Optional[str] = Field(
+        description=(
+            "How to get an assessment: the asset history's own remedy for "
+            "`insufficient_history` and `processing_not_homogeneous`, its suggestion "
+            "for `not_found`, and the steps that give a signal a history for "
+            "`no_measurement_point`; null otherwise."
+        )
+    )
+    available: Optional[int] = Field(
+        description="Usable acquisitions available (`insufficient_history` only)."
+    )
+    required: Optional[int] = Field(
+        description="Usable acquisitions required (`insufficient_history` only)."
+    )
+    limitation: str = Field(
+        description="What this block is and is not. The same sentence always."
+    )
+
+
 class DiagnosisResult(BaseModel):
     """Full integrated diagnosis pipeline result."""
 
@@ -1800,6 +2302,16 @@ class DiagnosisResult(BaseModel):
             "block was not computed because frequency sets are not "
             "supported by diagnose_vibration in this stage; use "
             "check_bearing_faults(frequencies=...))."
+        ),
+    )
+    asset_history: Optional[DiagnosisAssetHistory] = Field(
+        None,
+        description=(
+            "The change assessment of the signal's measurement point from the asset "
+            "history (the assessment assess_asset_change makes, in compact form), or "
+            "why none was made; diagnose_vibration always sets it. A report only: no "
+            "other field of this result depends on it, and a history that was not "
+            "assessed says nothing about the machine."
         ),
     )
 
@@ -2685,7 +3197,12 @@ class AssetChangeAssessment(BaseModel):
             "label's basis in assessed.evidence is reference_relative; "
             "reference_present, the reference acquisitions with raw presence "
             "out of reference.count, null on a lineage other than the "
-            "current one), capture_comparison (the "
+            "current one; tested_in_last_k and reference_tested, the last K "
+            "and the reference acquisitions whose snapshot tested the label's "
+            "line, that is, holds the label's bearing block and does not "
+            "record the line as not testable, reference_tested null where "
+            "reference_present is; an acquisition that did not test the line "
+            "is unknown, never absent), capture_comparison (the "
             "reference median sampling rate and capture duration, the "
             "tolerance in percent, and the acquisitions whose capture differs "
             "or is not recorded, with their reasons: sampling_rate_differs, "

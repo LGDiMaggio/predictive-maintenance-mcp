@@ -386,6 +386,30 @@ Fixture history:
   value is one bin of the windowed envelope spectrum and name
   envelope_line_amplitude; per line of the baseline comparison, reading_now
   says that the largest bin can be up to 15 % below a single line.
+- Asset history block (2026-12-24): regenerated intentionally: ADDITIVE, one
+  property added, none removed and no type changed. On diagnose_vibration,
+  DiagnosisResult gains asset_history (a DiagnosisAssetHistory or null, not
+  required), listed after parameter_sources: the change assessment of the
+  signal's measurement point from the asset history, or why none was made.
+  Eight new definitions, every field of each required: DiagnosisAssetHistory
+  (status, asset_id, measurement_point_id, statement, provisional, reference,
+  lineage, this_record, classification, direction, sudden, criterion,
+  indicators_driving, indicators, bearing_lines, comparability,
+  assessment_parameters, suggested_verification, remedy, available, required
+  and limitation), DiagnosisHistoryReference, DiagnosisHistoryLineage
+  (is_current, stale_context, covered and algorithm_version),
+  DiagnosisHistoryIndicator, DiagnosisHistoryBearingLine (label, basis,
+  classification, reference_present, reference_tested, reference_count,
+  present_in_last_k, tested_in_last_k, k, relative_present_in_last_k,
+  relative_k, latest_relative_present, envelope_classification, criterion
+  and pattern, whose words are stable, emerging, increasing, unconfirmed,
+  absent, not_assessed and not_classified), DiagnosisHistoryComparability,
+  DiagnosisHistoryQualification and DiagnosisHistoryParameters. remedy holds
+  the asset history's remedy, or its suggestion for not_found. One
+  description changed on assess_asset_change, no property, enum value or
+  type: observed names tested_in_last_k and reference_tested of
+  evidence_presence, the acquisitions whose snapshot tested the label's
+  line.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 

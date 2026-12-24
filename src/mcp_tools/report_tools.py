@@ -71,6 +71,7 @@ from ._utils import refusal_boundary, resolve_model_paths, resolve_signal
 # since U6) — replaces the former runtime import from the deprecated monolith.
 from .diagnostics_tools import (
     assess_severity,
+    asset_history_of,
     checked_anomaly_model,
     declared_rpm,
     load_anomaly_model,
@@ -1333,7 +1334,9 @@ async def generate_diagnostic_report(
         order), ``files`` (one entry per rendering), ``verdict``,
         ``evidence_strength``, ``bearing_check`` (the same block
         diagnose_vibration returns: whether the bearing check ran, and
-        why not), and ``provenance``.
+        why not), ``asset_history`` (also as diagnose_vibration returns
+        it; shown in its own section, not in ``statements``), and
+        ``provenance``.
 
     Raises:
         ValueError: If an unsupported format is requested, if rpm is not a
@@ -1390,8 +1393,13 @@ async def generate_diagnostic_report(
 
     advisory = build_advisory(diagnosis, baseline_diagnosis)
     figure = _envelope_figure(signal_data, info.sampling_rate, diagnosis)
+    asset_history = asset_history_of(signal_id, info.measurement).model_dump(
+        mode="json"
+    )
 
-    saved = save_integrated_diagnostic_report(advisory, figure, formats=requested)
+    saved = save_integrated_diagnostic_report(
+        advisory, figure, formats=requested, asset_history=asset_history
+    )
     files = saved["files"]
 
     for entry in files:
@@ -1404,6 +1412,7 @@ async def generate_diagnostic_report(
         "evidence_strength": advisory["evidence"]["strength"],
         "evidence_strength_note": advisory["evidence"]["strength_explanation"],
         "bearing_check": diagnosis["bearing_check"],
+        "asset_history": asset_history,
         "statements": saved["statements"],
         "recommendations": advisory["recommendations"],
         "provenance": advisory["provenance"],

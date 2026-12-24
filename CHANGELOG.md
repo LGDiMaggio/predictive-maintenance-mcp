@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Asset history in the diagnosis.** For a signal that declares a measurement point,
+  `diagnose_vibration` returns the change assessment of `assess_asset_change` in a new block,
+  `asset_history`, and `generate_diagnostic_report` shows it. A missing history is stated as
+  missing and says nothing about the machine. A bearing line is called `absent` only if all of
+  the last acquisitions tested it and none supports it. The block only reads the history, and
+  no other part of the diagnosis depends on it. `assess_asset_change` also returns
+  `tested_in_last_k` and `reference_tested` for each bearing label.
 - **Line amplitudes as numbers.** Each peak of `analyze_fft` and `analyze_envelope` gains
   `amplitude`, `interpolated_frequency_hz` and `amplitude_reading`, and each result names the
   unit in `amplitude_unit`. Each row of `check_bearing_faults`, and of the bearing block of
