@@ -1020,9 +1020,14 @@ class TestBearingClaimInTheDiagnosis:
             "source" in text
         )
         assert (
-            "The line test assumes the record's background is random measurement "
-            "noise, which this single acquisition does not verify; the result is "
-            "not a confirmed fault."
+            "These lines show that a frequency is present. They do not show a fault: "
+            "a bearing or machine in good condition can have them too. Judging the "
+            "condition takes more than this record, such as a comparison with an "
+            "earlier measurement of the same point, taken when it was in good "
+            "condition and under comparable conditions, or other independent "
+            "evidence. The line test assumes the record's background is random "
+            "measurement noise, which this single acquisition does not verify; the "
+            "result is not a confirmed fault."
         ) in text
         assert _bearing_actions(result) == [
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "

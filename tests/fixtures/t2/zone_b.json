@@ -81,7 +81,7 @@
       "baseline_comparison": {
         "status": "absent",
         "statement": "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
-        "remedy": "Re-run the diagnosis with a baseline signal id from the same machine in a known-good state."
+        "remedy": "To compare RMS velocity, re-run the diagnosis with a baseline signal id from the same measurement point under the same declared conditions, in a known-good state. Both recordings need the same declared unit and a severity result. To judge a change over time, use assess_asset_change, which compares a measurement point with several reference measurements and needs a declared unit on every recording."
       },
       "iso_standard_note": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "disagreements": [],

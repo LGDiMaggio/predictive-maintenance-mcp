@@ -20,7 +20,7 @@
         "Bearing characteristic-frequency matching was not attempted: no bearing designation was supplied for this signal, so BPFO, BPFI, BSF and FTF could not be computed. Without it, a spectral peak cannot be attributed to a specific bearing element.",
         "Re-run generate_diagnostic_report with bearing_id set to the bearing's designation (search_bearing_catalog lists the designations the bearing catalog holds).",
         "The largest share of STFT energy is in the 100-500 Hz band (100% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
-        "Compared with baseline t2_baseline_other_sampling_rate: no measurable change in any compared indicator. The condition described above is stable, not developing.",
+        "Compared with baseline t2_baseline_other_sampling_rate: no measurable difference in any compared indicator. Bearing lines are not compared here. One pair of recordings does not show whether the condition is stable or changing; assess_asset_change compares a measurement point with several reference measurements.",
         "RMS velocity is unchanged against baseline (2.00 mm/s, was 2.01 mm/s).",
         "Dominant frequency in the raw spectrum: 157.0 Hz.",
         "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
@@ -60,7 +60,7 @@
       },
       "baseline_comparison": {
         "status": "assessed",
-        "statement": "Compared with baseline t2_baseline_other_sampling_rate: no measurable change in any compared indicator. The condition described above is stable, not developing.",
+        "statement": "Compared with baseline t2_baseline_other_sampling_rate: no measurable difference in any compared indicator. Bearing lines are not compared here. One pair of recordings does not show whether the condition is stable or changing; assess_asset_change compares a measurement point with several reference measurements.",
         "remedy": ""
       },
       "iso_standard_note": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",

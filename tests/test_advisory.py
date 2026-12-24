@@ -450,7 +450,7 @@ class TestVerdictAndEvidence:
         ]
 
         assert statement.startswith(
-            "Envelope line test for bearing 6205 at 25.0 Hz shaft speed. The "
+            "Experimental envelope line test for bearing 6205 at 25.0 Hz shaft speed. The "
             "outer-race line (BPFO) at 80.50 Hz stands 22.4 dB above the local "
             "noise floor, and further lines of its kinematics also stand above the "
             "floor in the same spectrum."
@@ -489,7 +489,8 @@ class TestVerdictAndEvidence:
         assert advisory["verdict"]["statement"] == generated
         assert advisory["verdict"]["fault_canonical"] is None
         assert advisory["bearing_match"]["statement"] == (
-            f"Envelope line test for bearing 6205 at 25.0 Hz shaft speed. {generated}"
+            "Experimental envelope line test for bearing 6205 at 25.0 Hz shaft speed. "
+            f"{generated}"
         )
         assert {r["badge"] for r in advisory["bearing_match"]["rows"]} == {
             "not assessed"
@@ -623,16 +624,17 @@ class TestIndicatorDisagreement:
             "Indicators differ. Zone A describes overall vibration energy as "
             "acceptable, while the envelope spectrum of this single record shows the "
             "outer-race line (BPFO) above the local noise floor, with further lines "
-            "the check counts. Both can hold: a localised defect can stand out in the "
-            "envelope spectrum while adding little broadband energy, and so can "
-            "another periodic source at this frequency, such as an electrical supply "
-            "line, another machine component, a shaft harmonic if the declared speed "
-            "is not the actual one, residue of the band-pass filter on a record with "
-            "little broadband noise, or the difference frequency of two strong tones "
-            "inside the analysed band. The line warrants a comparison with a "
-            "comparable earlier measurement or an independently established "
-            "reference, or other independent evidence, despite the acceptable zone; "
-            "it is not a confirmed fault."
+            "the check counts. Both can hold: a localised defect can stand out in "
+            "the envelope spectrum while adding little broadband energy, and so can "
+            "a bearing in good condition or another periodic source at this "
+            "frequency, such as an electrical supply line, another machine "
+            "component, a shaft harmonic if the declared speed is not the actual "
+            "one, residue of the band-pass filter on a record with little broadband "
+            "noise, or the difference frequency of two strong tones inside the "
+            "analysed band. The line warrants a comparison with a comparable earlier "
+            "measurement or an independently established reference, or other "
+            "independent evidence, despite the acceptable zone; it is not a "
+            "confirmed fault."
         )
         actions = [r["action"] for r in advisory["recommendations"]]
         assert not any("actionable" in a.lower() for a in actions)
@@ -920,72 +922,38 @@ class TestBaselineComparison:
         advisory = build_advisory(diagnosis, baseline_diagnosis=diagnosis)
         block = advisory["baseline_comparison"]
         assert block["status"] == ASSESSED
-        assert block["deltas"], "an unchanged comparison is still a comparison"
-        assert "no measurable change" in block["statement"].lower()
-        envelope = next(
-            d for d in block["deltas"] if d["indicator"] == "envelope_magnitude"
-        )
-        assert envelope["statement"] == (
-            "Envelope amplitude of the outer-race line (BPFO) is unchanged against "
-            "baseline."
-        )
+        assert [d["indicator"] for d in block["deltas"]] == [
+            "rms_velocity",
+            "anomaly_ratio",
+        ], "an unchanged comparison is still a comparison"
+        assert "no measurable difference" in block["statement"]
 
-    def test_envelope_delta_reads_the_tested_line_of_the_candidate(self):
-        """The delta compares line_amplitude at the line the check tested,
-        with the strongest bin of the window in both records, and never calls
-        it the defect signature."""
-        advisory = build_advisory(
-            _diagnosis(bearing_faults=_bearing_faults()),
-            baseline_diagnosis=_diagnosis(bearing_faults=_bearing_faults(supported=())),
-        )
-        (delta,) = [
-            d
-            for d in advisory["baseline_comparison"]["deltas"]
-            if d["indicator"] == "envelope_magnitude"
-        ]
+    @pytest.mark.parametrize(
+        "supported", [("BPFO",), ("BPFO", "BPFI")], ids=["one_type", "several_types"]
+    )
+    def test_a_supported_line_absent_from_the_baseline_is_not_compared(self, supported):
+        """The two records give the block what the removed comparison read: a
+        candidate here, and the same tested line in the baseline at a lower
+        amplitude. The block is the one of the same pair without a bearing."""
 
-        assert delta["fault_type"] == "BPFO"
-        assert (delta["value"], delta["baseline_value"]) == (0.0516, 0.0011)
-        assert delta["statement"] == (
-            "Envelope amplitude of the outer-race line (BPFO) is 33.4 dB higher "
-            "than baseline (strongest bin of its search window: 80.50 Hz, "
-            "baseline 80.31 Hz)."
-        )
-        assert "signature" not in advisory["baseline_comparison"]["statement"]
+        def pair(faults, baseline_faults):
+            return build_advisory(
+                _diagnosis(bearing_faults=faults),
+                baseline_diagnosis=_diagnosis(bearing_faults=baseline_faults),
+            )["baseline_comparison"]
 
-    def test_several_types_give_one_envelope_delta_per_candidate_alike(self):
-        advisory = build_advisory(
-            _diagnosis(bearing_faults=_bearing_faults(supported=("BPFO", "BPFI"))),
-            baseline_diagnosis=_diagnosis(bearing_faults=_bearing_faults(supported=())),
+        block = pair(
+            _bearing_faults(supported=supported), _bearing_faults(supported=())
         )
-        block = advisory["baseline_comparison"]
-        deltas = [d for d in block["deltas"] if d["indicator"] == "envelope_magnitude"]
-
-        assert [d["fault_type"] for d in deltas] == ["BPFO", "BPFI"]
-        for delta in deltas:
-            assert delta["direction"] == "higher"
-            assert delta["statement"] in block["statement"]
-
-    def test_no_envelope_delta_without_a_candidate(self):
-        advisory = build_advisory(
-            _diagnosis(bearing_faults=_bearing_faults(supported=())),
-            baseline_diagnosis=_diagnosis(bearing_faults=_bearing_faults()),
-        )
-        assert not [
-            d
-            for d in advisory["baseline_comparison"]["deltas"]
-            if d["indicator"] == "envelope_magnitude"
-        ]
+        assert [d["indicator"] for d in block["deltas"]] == ["rms_velocity"]
+        assert block == pair(None, None)
 
     def test_headline_delta_is_chosen_by_meaning_not_by_magnitude(self):
-        """The three deltas are in dB, mm/s and percentage points.
+        """The two deltas are in mm/s and percentage points.
 
         Ranking them by absolute value would rank them by unit scale: a
         1-point move in anomaly ratio would outrank a 0.5 mm/s rise in RMS
         velocity for no reason other than the axis it sits on.
-
-        Neither record has a bearing candidate, so no envelope delta (which
-        would lead by design) takes part.
         """
         advisory = build_advisory(
             _diagnosis(
@@ -1350,11 +1318,6 @@ def _bearing_statements(advisory: dict, figure: dict) -> list[str]:
             for s in advisory["evidence"]["statements"]
             if s.startswith("Lines counted for")
         ),
-        *(
-            d["statement"]
-            for d in advisory["baseline_comparison"]["deltas"]
-            if d["indicator"] == "envelope_magnitude"
-        ),
     ]
     for rec in advisory["recommendations"]:
         if rec["action"].startswith("Bearing"):
@@ -1485,12 +1448,12 @@ class TestScenarioStatements:
 
         assert not wrong, wrong
 
-    def test_combined_defect_lists_candidates_alike_with_a_delta_each(
+    def test_combined_defect_lists_candidates_alike_and_compares_no_line(
         self, combined_scenario, combined_baseline
     ):
         """AE4: candidates named as candidates with their levels, both windows
-        emphasised alike, an envelope delta per candidate against a baseline,
-        no replacement and no 'most likely'."""
+        emphasised alike, no bearing line compared with a baseline, no
+        replacement and no 'most likely'."""
         diagnosis = combined_scenario["diagnosis"]
         faults = diagnosis["bearing_faults"]
         advisory = build_advisory(diagnosis, combined_baseline["diagnosis"])
@@ -1507,12 +1470,8 @@ class TestScenarioStatements:
             "BPFI",
             "BPFO",
         ]
-        deltas = [
-            d
-            for d in advisory["baseline_comparison"]["deltas"]
-            if d["indicator"] == "envelope_magnitude"
-        ]
-        assert [d["fault_type"] for d in deltas] == candidates
+        compared = advisory["baseline_comparison"]["deltas"]
+        assert {d["indicator"] for d in compared} <= {"rms_velocity", "anomaly_ratio"}
         statements = collect_statements(advisory, figure)
         assert not [s for s in statements if re.search(r"replac|most likely", s, re.I)]
 

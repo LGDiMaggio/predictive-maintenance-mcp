@@ -303,13 +303,18 @@ class TestGoldenAnalyzeEnvelope:
 #: the outer-race window, so a cage defect cannot be excluded and no single
 #: type is named (deliberate change of T1 PR C, see the module docstring).
 GOLDEN_BEARING_ASSESSMENT = (
-    "The envelope evidence of this single spectrum is consistent with an "
-    "outer-race defect, but this record is too short to test the cage line "
-    "(FTF), and a harmonic of the cage frequency falls within the search window "
-    "of the outer-race line (BPFO), so a cage defect cannot be excluded. No "
-    "single fault type is named from this spectrum. The line test assumes the "
-    "record's background is random measurement noise, which this single "
-    "acquisition does not verify; the result is not a confirmed fault."
+    "The envelope evidence of this single spectrum is consistent with an outer-race "
+    "defect, but this record is too short to test the cage line (FTF), and a "
+    "harmonic of the cage frequency falls within the search window of the outer-race "
+    "line (BPFO), so a cage defect cannot be excluded; a bearing in good condition "
+    "can show the same line too. No single fault type is named from this spectrum. "
+    "These lines show that a frequency is present. They do not show a fault: a "
+    "bearing or machine in good condition can have them too. Judging the condition "
+    "takes more than this record, such as a comparison with an earlier measurement "
+    "of the same point, taken when it was in good condition and under comparable "
+    "conditions, or other independent evidence. The line test assumes the record's "
+    "background is random measurement noise, which this single acquisition does not "
+    "verify; the result is not a confirmed fault."
 )
 
 

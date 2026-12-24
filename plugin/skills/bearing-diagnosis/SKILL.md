@@ -168,6 +168,12 @@ Report the result in the server's words:
 - Never report `no_indication` as "healthy" or "no fault": quote its
   `overall_assessment` verbatim; `no_indication` is not evidence that the
   bearing is free of defects.
+- A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  whenever you report one, because older servers do not. Judging the condition
+  takes more than one record, such as a comparison with a measurement of the
+  same point taken in good condition, or other independent evidence. When the
+  result says that the bearing's condition was not assessed, say that too.
 - Each check's `evidence_strength` (`none`, `low`, `moderate`, `high`) grades
   lines of one envelope spectrum: it is not a probability. Statistics and
   harmonics you read elsewhere never raise the claim.

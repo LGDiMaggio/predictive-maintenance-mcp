@@ -713,7 +713,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bearing actions are confirmation, comparison, reference, repeat or
   acquisition steps.
   `generate_diagnostic_report` (verdict, bearing section and its badges,
-  evidence, disagreements, actions, baseline deltas), its annotated
+  evidence, disagreements, actions), its annotated
   envelope figure (one search window around each tested line, 2 x BSF for
   the rolling element, with the claim's candidates emphasised alike) and
   `generate_envelope_report` follow the claim and the central bearing line
@@ -982,6 +982,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by hand. The plugin README has a table of the workflows each server version
   can run, and its prerequisites say that no published version runs all of them
   yet (plugin 1.5.14).
+- **Bearing results now say that a line is not a fault.** A bearing in good
+  condition can show lines at its characteristic frequencies. The bearing
+  statement, the reports, the tool descriptions, the plugin, the engineer's
+  guide and the README now say so. No outcome, claim level or grade changes.
+  The claim gains `condition_evidence`, which is always `not_assessed` today.
+- **The diagnostic report no longer compares bearing lines with a baseline
+  recording.** That comparison depended on the record length, the sampling rate
+  and one shaft speed used for both recordings, so it could show a large rise
+  on an unchanged machine. The report still compares RMS velocity and the share
+  of anomalous segments. To follow a bearing line over time, use the Asset
+  Health Ledger. Before 1.0 this is a behavior change: the next release bumps
+  MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,

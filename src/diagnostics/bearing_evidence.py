@@ -717,7 +717,6 @@ def evaluate_hypotheses(
     cage_hz: Optional[float],
     num_harmonics: int = 3,
     tolerance_pct: float = 5.0,
-    catalog: bool = False,
     envelope_band_hz: Optional[float] = None,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
 ) -> dict[str, Any]:
@@ -734,9 +733,6 @@ def evaluate_hypotheses(
         num_harmonics: Harmonics 2x .. (num_harmonics + 1)x tested per line.
         tolerance_pct: Half-width of each fundamental search window, in
             percent of its line frequency.
-        catalog: Whether the frequencies come from a catalog bearing, which
-            the diagnostic report can compare with a baseline signal; it
-            only selects the example in the confirmation step.
         envelope_band_hz: Width of the band-pass band the envelope was taken
             from (band high minus band low). Lines and references are used
             only below ``USABLE_BAND_FRACTION`` of it; None uses the whole
@@ -930,7 +926,7 @@ def evaluate_hypotheses(
         outcome = "no_indication"
 
     reason, step = _outcome_text(
-        outcome, hypotheses, checks, supported, weak, shaft_hz, cage_hz, catalog
+        outcome, hypotheses, checks, supported, weak, shaft_hz, cage_hz
     )
     return {
         "checks": checks,
@@ -1087,7 +1083,6 @@ def _outcome_text(
     weak: list[int],
     shaft_hz: Optional[float],
     cage_hz: Optional[float],
-    catalog: bool,
 ) -> tuple[str, Optional[str]]:
     """The outcome's reason and next step, from a closed list of sentences.
 
@@ -1109,16 +1104,10 @@ def _outcome_text(
         )
         reasons.append(_capital(found))
         if names:
-            example = (
-                "generate_diagnostic_report with baseline_signal_id, or the "
-                "measurement point's history through get_asset_history"
-                if catalog
-                else "the measurement point's history through get_asset_history"
-            )
             steps.append(
-                f"Confirm with {compare} (for example {example}), an independently "
-                f"established reference or other independent evidence. "
-                f"{_FIRST_MEASUREMENT}"
+                f"Confirm with {compare} (for example the measurement point's "
+                f"history through get_asset_history), an independently established "
+                f"reference or other independent evidence. {_FIRST_MEASUREMENT}"
             )
         else:
             steps.append(

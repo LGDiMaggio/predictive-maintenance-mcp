@@ -27,7 +27,6 @@ from .html_templates import create_fft_report, create_envelope_report, create_is
 from .config import REPORTS_DIR
 from .diagnostics.bearing_claims import (
     CLAIM_SENTENCES,
-    emphasised_candidates,
     envelope_labels,
     line_display_name,
     state_badge,
@@ -329,7 +328,6 @@ def save_envelope_report(
     if line_check is not None:
         labels = envelope_labels(line_check)
         assessment = line_check["overall_assessment"]
-        marked = {c["fault_type"] for c in emphasised_candidates(line_check)}
         statements = [assessment]
         if line_check.get("shaft_frequency_hz") is None:
             # A claim with shaft_tests_not_run already says the speed was not
@@ -352,7 +350,6 @@ def save_envelope_report(
                     "peak_hz": c.get("line_peak_hz"),
                     "level_db": c.get("level_db"),
                     "badge": state_badge(c["state"], line_check["claim"], c),
-                    "emphasised": c["fault_type"] in marked,
                 }
                 for c in line_check["fault_checks"]
             ],

@@ -38,7 +38,6 @@ is passed to the recommendation table.
 
 from __future__ import annotations
 
-import math
 from typing import Any, Optional
 
 from ..diagnostics.bearing_claims import (
@@ -51,7 +50,6 @@ from ..diagnostics.bearing_claims import (
     counted_lines_statements,
     counts_as_finding,
     emphasised_candidates,
-    envelope_delta_statement,
     evidence_disagreement_statement,
     line_test_statement,
     named_candidate,
@@ -99,11 +97,11 @@ _REQUIRED_KEYS = ("signal_id", "iso_severity", "fft_summary", "stft_summary")
 ACCEPTABLE_ZONES = ("A", "B")
 
 #: Which baseline delta leads the comparison sentence, most specific first.
-#: Chosen by what the movement MEANS, not by magnitude: the three deltas are
-#: measured in dB, mm/s and percentage points, so "the biggest number" would
+#: Chosen by what the difference MEANS, not by magnitude: the two deltas are
+#: measured in mm/s and percentage points, so "the biggest number" would
 #: rank them by unit scale rather than by diagnostic weight — the anomaly
 #: ratio, living on a 0-100 scale, would win almost every time.
-_HEADLINE_ORDER = ("envelope_magnitude", "rms_velocity", "anomaly_ratio")
+_HEADLINE_ORDER = ("rms_velocity", "anomaly_ratio")
 
 #: Anomaly-model verdicts that flag a departure from the learned pattern.
 _ANOMALY_FLAGS = ("Faulty", "Suspicious")
@@ -673,11 +671,15 @@ def _build_recommendations(
 def build_baseline_comparison(
     diagnosis: dict, baseline: Optional[dict]
 ) -> dict[str, Any]:
-    """Author the comparison against a healthy reference signal.
+    """Author the comparison against one earlier recording.
 
-    An absolute figure tells a technician where the machine is; a delta tells
-    them where it is going. When no baseline is supplied the block still
-    renders — it states the absence and the conclusion that absence costs.
+    It compares RMS velocity and the share of anomalous segments, and says how
+    the two recordings differ: one pair does not show whether the condition is
+    stable or changing. Bearing lines are not compared. The envelope amplitude
+    of a line grows with the record length and the sampling rate, and both
+    recordings are read at one shaft speed, so an unchanged machine could show
+    a large rise. When no baseline is supplied the block still renders — it
+    states the absence and the conclusion that absence costs.
     """
     if not baseline:
         return {
@@ -705,7 +707,7 @@ def build_baseline_comparison(
             _anomaly_delta(diagnosis, baseline),
         )
         if delta is not None
-    ] + _envelope_deltas(diagnosis, baseline)
+    ]
     unscored = _baseline_anomaly_unscored(diagnosis, baseline)
     tail = (
         " " + STATEMENTS["report_baseline_anomaly_not_compared"].format(reason=unscored)
@@ -860,59 +862,6 @@ def _anomaly_delta(diagnosis: dict, baseline: dict) -> Optional[dict]:
         "direction": direction,
         "statement": statement,
     }
-
-
-def _envelope_deltas(diagnosis: dict, baseline: dict) -> list[dict]:
-    """Compare envelope amplitude at each candidate's tested line.
-
-    One delta per candidate the claim lets a report mark, all alike, each at
-    the line its check tested: the strongest bin of the search window
-    (``line_amplitude``) in the signal against the same window in the
-    baseline, which reports it for every testable line, significant or not.
-    """
-    signal_faults = diagnosis.get("bearing_faults")
-    baseline_faults = baseline.get("bearing_faults")
-    if not signal_faults or not baseline_faults:
-        return []
-
-    deltas = []
-    for candidate in emphasised_candidates(signal_faults):
-        label = candidate["fault_type"]
-        check = next(
-            c for c in signal_faults["fault_checks"] if c["fault_type"] == label
-        )
-        reference = next(
-            (
-                c
-                for c in baseline_faults["fault_checks"]
-                if c["fault_type"] == label and c.get("line_amplitude")
-            ),
-            None,
-        )
-        if not check.get("line_amplitude") or reference is None:
-            continue
-        now = check["line_amplitude"]
-        then = reference["line_amplitude"]
-        delta_db = 20 * math.log10(now / then)
-        direction = _direction(delta_db, 0.05)
-        deltas.append(
-            {
-                "indicator": "envelope_magnitude",
-                "fault_type": label,
-                "unit": "dB",
-                "value": now,
-                "baseline_value": then,
-                "delta": round(delta_db, 2),
-                "direction": direction,
-                "statement": envelope_delta_statement(
-                    check,
-                    delta_db=delta_db,
-                    direction=direction,
-                    baseline_peak_hz=reference["line_peak_hz"],
-                ),
-            }
-        )
-    return deltas
 
 
 # ---------------------------------------------------------------------------

@@ -328,6 +328,15 @@ Fixture history:
   description says that a verdict is reported, not counted in
   evidence_strength.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Condition not assessed (2026-12-22): regenerated intentionally: ADDITIVE,
+  one property added, none removed and no type changed. BearingClaim gains
+  condition_evidence (always 'not_assessed', not required), listed after
+  policy_version, on check_bearing_faults and diagnose_vibration.
+  Descriptions extended on both, per check: supports_fault_type (a bearing in
+  good condition can have supported lines too), evidence_strength (it does
+  not grade the bearing's condition), line_amplitude and level_db (what they
+  grow with).
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

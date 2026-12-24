@@ -291,6 +291,7 @@ class TestBearingEvidenceOverTheWire:
             "acquisition_eligibility": "unknown",
             "basis": "significance_tested",
             "policy_version": 3,
+            "condition_evidence": "not_assessed",
         }
         assert summary["most_likely_fault"] is None
         assert summary["most_likely_fault_canonical"] is None
