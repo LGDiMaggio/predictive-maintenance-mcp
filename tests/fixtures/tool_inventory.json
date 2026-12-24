@@ -1054,6 +1054,7 @@
             "title": "Rpm"
           },
           "signal_id": {
+            "description": "ID of the stored signal.",
             "title": "Signal Id",
             "type": "string"
           },

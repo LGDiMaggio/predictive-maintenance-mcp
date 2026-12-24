@@ -470,6 +470,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Fixed. The descriptions of `top_peaks`, `magnitude_db` and `note` in the
   output schema say what the fields now hold. Before 1.0 this is a behavior
   change: the next release bumps MINOR, per the project's pre-1.0 rule.
+- **Shorter server instructions and tool descriptions.** Claude Code passes the model only
+  the first 4,096 characters of each, so they now fit within that, with the same rules and
+  limitations. No tool, parameter or result changes.
 - The server reports its version when a client connects. An installation from
   the main branch reports the development version 0.14.0.dev0.
 - **The server supports mcp 2.4.0.** With that SDK release, the text copy of a

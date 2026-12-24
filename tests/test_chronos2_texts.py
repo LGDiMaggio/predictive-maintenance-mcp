@@ -54,9 +54,16 @@ def test_the_tool_docstring_carries_the_approved_text(text):
     assert _flat(text) in _flat(forecast_asset_indicator.__doc__ or "")
 
 
-@pytest.mark.parametrize("bullet", T.INSTRUCTION_BULLETS)
-def test_the_server_instructions_carry_the_approved_bullets(bullet):
-    assert _flat(bullet) in _instructions()
+@pytest.mark.parametrize("text", T.DESCRIPTION_RELAY)
+def test_the_tool_description_carries_the_relay_rules(text):
+    """The three instruction bullets now live in the tool description, which a
+    client passes uncut (server-text truncation unit)."""
+    assert _flat(text) in _flat(forecast_asset_indicator.__doc__ or "")
+
+
+@pytest.mark.parametrize("text", T.INSTRUCTION_PROJECTION)
+def test_the_server_instructions_keep_the_projection_boundary(text):
+    assert _flat(text) in _instructions()
 
 
 def test_the_replaced_instruction_sentences_are_gone():
@@ -117,7 +124,8 @@ def _new_texts() -> dict[str, str]:
         "docstring": " ".join(
             [T.DOCSTRING_OPENING, T.DOCSTRING_BACKEND, T.DOCSTRING_RETURNS]
         ),
-        "instructions": " ".join(T.INSTRUCTION_BULLETS),
+        "instructions": " ".join(T.INSTRUCTION_PROJECTION),
+        "description_relay": " ".join(T.DESCRIPTION_RELAY),
         "guide": GUIDE.read_text("utf-8"),
         "changelog": " ".join(T.CHANGELOG_ENTRY),
         "catalog": T.CATALOG_ROW,

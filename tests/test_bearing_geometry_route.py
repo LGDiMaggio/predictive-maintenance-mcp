@@ -87,6 +87,25 @@ BEARING_ID_ARG = (
     "ball_diameter_mm and pitch_diameter_mm instead. An explicit geometry takes "
     "precedence over the point's declared bearing_id."
 )
+#: The condensed Args entries of diagnose_vibration (server-text truncation
+#: unit), so the description fits the length a client passes. The rules stay:
+#: never estimated, no example or guessed designation, both routes refused.
+DIAGNOSE_GEOMETRY_ARGS = {
+    "num_balls": (
+        "num_balls: Number of rolling elements, from the bearing manufacturer's data, "
+        "never estimated. Geometry and bearing_id are alternatives: passing both is "
+        "refused."
+    ),
+    "ball_diameter_mm": GEOMETRY_ARGS["ball_diameter_mm"],
+    "pitch_diameter_mm": GEOMETRY_ARGS["pitch_diameter_mm"],
+    "contact_angle_deg": GEOMETRY_ARGS["contact_angle_deg"],
+}
+DIAGNOSE_BEARING_ID_ARG = (
+    "bearing_id: Bearing designation documented for this machine (nameplate, drawing "
+    "or maintenance record), used only when in the catalog. Do not pass an example or "
+    "a guessed designation: with only the geometry, pass num_balls, ball_diameter_mm "
+    "and pitch_diameter_mm."
+)
 #: The entry it replaces.
 BEARING_ID_ARG_BEFORE = (
     "bearing_id: Bearing designation for fault detection, checked only\n            "
@@ -970,9 +989,9 @@ class TestSchemaAndTexts:
         self, listing
     ):
         text = _collapsed(listing["diagnose_vibration"]["description"])
-        for entry in GEOMETRY_ARGS.values():
+        for entry in DIAGNOSE_GEOMETRY_ARGS.values():
             assert _collapsed(entry) in text
-        assert _collapsed(BEARING_ID_ARG) in text
+        assert _collapsed(DIAGNOSE_BEARING_ID_ARG) in text
         assert _collapsed(NOT_REQUESTED) in text
         assert _collapsed(BEARING_ID_ARG_BEFORE) not in text
         assert _collapsed(NOT_REQUESTED_BEFORE) not in text

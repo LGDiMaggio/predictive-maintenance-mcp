@@ -595,84 +595,61 @@ async def estimate_rul(
 ) -> RULEstimationResult:
     """Estimate Remaining Useful Life from repeated measurements over time.
 
-    RUL is only physically meaningful when fitted on a degradation trend
-    across MULTIPLE measurements of the same machine taken at different
-    times (days/weeks/months apart). This tool refuses a single
-    recording or single point — for within-recording screening use
-    analyze_signal_trend instead.
+    RUL is only meaningful when fitted on a degradation trend across MULTIPLE
+    measurements of the same machine taken at different times (days, weeks or months
+    apart). A single recording or point is refused; for within-recording screening use
+    analyze_signal_trend.
 
-    Two mutually exclusive input routes (both need `timestamps`, one
-    entry per measurement, strictly increasing, in `time_unit`):
-    1. `feature_values`: the degradation indicator already measured
-       externally (e.g. RMS velocity trended by a data collector).
-    2. `signal_ids`: one stored signal per measurement session (loaded
-       via load_signal); each recording is reduced to a single
-       `feature_name` value, computed over the whole stored recording in
-       its declared unit, with no unit conversion and no frequency band.
-       The series is refused when its recordings declare different
-       units, assets, measurement points or measurement directions, or when their declared
-       acquisition times (acquired_at) do not follow the order of
-       `timestamps`. Only declared values are compared, so an accepted
-       series is not thereby shown to come from one asset or point, or
-       in acquisition order.
+    Two exclusive input routes, both with `timestamps` (one per measurement, strictly
+    increasing, in `time_unit`):
+    1. `feature_values`: an indicator already measured elsewhere, for example RMS
+      velocity from a data collector.
+    2. `signal_ids`: one stored signal per measurement session, each reduced to one
+      `feature_name` value over the whole recording in its declared unit, with no unit
+      conversion and no frequency band. The series is refused when its recordings
+      declare different units, assets, measurement points or directions, or acquisition
+      times out of the order of `timestamps`. Only declared values are compared, so an
+      accepted series is not thereby shown to come from one asset or point, or in
+      acquisition order.
 
-    The degradation indicator is assumed to RISE toward
-    `failure_threshold`, a limit the caller sets; reaching it is not an
-    observed component failure. A series whose first measurement is
-    already at or above failure_threshold is refused, because no time to
-    the threshold can be estimated for an indicator assumed to rise
-    toward it. A statistically significant increasing trend (slope
-    p-value < 0.05) is required before any RUL is computed. Every value,
-    timestamp and the threshold must be finite numbers, and the
-    exponential method needs every value to be positive whenever it
-    fits; such input is refused, never dropped.
+    The indicator is assumed to RISE toward `failure_threshold`, a limit the caller
+    sets; reaching it is not an observed component failure. A series whose first
+    measurement is already at or above failure_threshold is refused. A significant
+    increasing trend (slope p-value < 0.05) is required before any RUL is computed.
+    Non-finite input, and a non-positive value for the exponential method, are refused,
+    never dropped.
 
-    Outcomes (status): 'estimated' (time to the threshold computed);
-    'no_degradation_trend' (the slope test found no significant
-    increasing trend, or could not be computed; nothing about the
-    machine's health follows); 'model_threshold_crossed' (the latest
-    measurement is below the threshold, but the fitted model places the
-    indicator at or above it: a model estimate, not an observed
-    exceedance); 'model_not_rising' (a significant rise, but the
-    requested model's rate at the latest measurement is not positive);
-    'threshold_already_exceeded' (the latest measurement is at or above
-    the threshold).
+    status: 'estimated'; 'no_degradation_trend' (no significant rising trend, or none
+    computable: nothing about the machine's health follows); 'model_threshold_crossed'
+    (the latest measurement is below the threshold but the fitted model is above it: a
+    model estimate, not an observed exceedance); 'model_not_rising' (a significant rise,
+    but the model's rate at the latest measurement is not positive);
+    'threshold_already_exceeded' (the latest measurement is at or above it).
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        failure_threshold: Indicator limit, in the same units as the
-            feature values; reaching it is not an observed component
-            failure. No default is imposed. An ISO 20816-3 zone C/D
-            boundary, as assess_severity reports it for the machine's
-            group and support (boundary values from ISO 10816-3:2009), is
-            a threshold only for values comparable with that assessment:
-            velocity RMS over its evaluation band, measured under
-            comparable conditions. The whole-recording feature of the
-            signal_ids route is not band-limited, so a zone boundary is
-            not a threshold for it.
-        timestamps: Measurement times in `time_unit`, strictly
-            increasing (e.g. hours since first measurement).
-        feature_values: Indicator values, one per measurement
-            (mutually exclusive with signal_ids).
-        signal_ids: Stored signal IDs, one per measurement session
-            (mutually exclusive with feature_values).
-        feature_name: Time-domain feature used to reduce each signal
-            (default: "rms"). Ignored for feature_values input, where
-            the result reports feature_name as None.
-        method: "linear" (default), "exponential", or "kalman"
-            (kalman needs approximately uniform measurement spacing; its
-            estimate can change with the time unit, and its interval has
-            no validated coverage).
-        time_unit: Label for the time axis; RUL and
-            observation_horizon are expressed in this unit.
+        failure_threshold: Indicator limit in the units of the values; no default. An
+            ISO 20816-3 zone C/D boundary (as assess_severity reports it, boundary
+            values from ISO 10816-3:2009) is a threshold only for values comparable with
+            that assessment: velocity RMS over its evaluation band, measured under
+            comparable conditions. It is not one for the whole-recording feature of the
+            signal_ids route.
+        timestamps: Measurement times in `time_unit`, strictly increasing.
+        feature_values: Measured indicator values, one per measurement (excludes
+            signal_ids); never values projected by forecast_asset_indicator.
+        signal_ids: Stored signal IDs, one per session (excludes feature_values).
+        feature_name: Time-domain feature for each signal (default "rms"); None in the
+            result for feature_values input.
+        method: "linear" (default), "exponential" or "kalman" (needs roughly uniform
+            spacing; its estimate can change with the time unit and its interval has no
+            validated coverage).
+        time_unit: Label of the time axis; rul and observation_horizon use it.
 
     Returns:
-        RULEstimationResult with status, rul and extrapolation_ratio
-        (only when estimated), modelled_current_value (only when
-        model_threshold_crossed), fit_r_squared (goodness of fit, NOT a
-        confidence), observation_horizon, measurements (signal_ids route
-        only: each recording's signal_id, value and declared unit), and
-        a plain-language message.
+        RULEstimationResult with status, rul and extrapolation_ratio (only when
+            estimated), modelled_current_value (only when model_threshold_crossed),
+            fit_r_squared (goodness of fit, NOT a confidence), observation_horizon,
+            measurements (signal_ids route: each recording's value and declared unit),
+            and a plain-language message.
     """
     # --- Input route validation -----------------------------------
     if method not in ("linear", "exponential", "kalman"):
@@ -1039,76 +1016,61 @@ async def forecast_asset_indicator(
 ) -> IndicatorForecastResult:
     """Project one condition indicator's future values from its own history.
 
-    Takes an indicator series the caller already has, for example velocity
-    RMS from a data collector or a bearing temperature exported from a
-    historian, and projects it forward on a regular UTC grid with a
-    statistical reference method or, where an operator has installed it,
-    the Chronos-2 forecasting model, returning P10, P50 and P90 per step. It
-    reads nothing the server holds, no signal_id and no asset history: only
-    the series passed in the call. The result is a projection of the
-    indicator, not a fault detection, a failure probability or a
-    remaining-useful-life estimate. Do not pass its values to estimate_rul
-    or assess_severity.
+    Takes a series the caller already has and projects it forward on a regular UTC grid
+    with a statistical reference method or, where an operator has installed it, the
+    Chronos-2 forecasting model, returning P10, P50 and P90 per step. It reads only the
+    series passed in the call: no signal_id and no asset history. The result is a
+    projection of the indicator, not a fault detection, a failure probability or a
+    remaining-useful-life estimate. Never derive a time to a threshold, a probability of
+    crossing one or an ISO zone from projected values, and never pass them to
+    estimate_rul or assess_severity: they treat every value as measured.
+
+    Relaying: quote interpretation, method_note and interval_note; report the backend
+    that ran and every warning. The band is nominal for the reference methods; with
+    chronos2 it comes from the model and its coverage on the series is not validated.
+    Report the reference anchors beside the model's values: they cover a few steps, not
+    every step. A flat naive median repeats the last bin by construction; it does not
+    mean the indicator will stay stable.
 
     Args:
-        ctx: MCP context. Unused: see this module's docstring on logging.
-        observed_at: ISO 8601 instants, one per value, each with 'Z' or a
-            UTC offset (for example '2026-10-24T08:00:00Z'), strictly
-            increasing; at most 2048. An instant before 1971 or more than
-            one day after the server clock is refused. A missing
-            observation is expressed by omitting its instant and its value,
-            never by null, zero or an interpolated value.
-        values: The indicator's measured values, one finite number per
-            instant. The schema accepts null only so that the server can
-            refuse it with an explanation.
-        indicator: What the values measure, for example 'velocity RMS'.
-        unit: The unit recorded at the source, for example 'mm/s' or
-            'degC'. Never inferred: ask the user when it is unknown.
-        resolution: Grid step of at most 30 days, a whole number followed
-            by s, min, h, d or w, for example '10min' or '1h'. Bins are
-            aligned to the Unix epoch in UTC, so '1d' bins are UTC days and
-            '1w' bins start on Thursdays; the series may span at most
-            100000 bins.
-        horizon_steps: Steps to project, 1 to 256. A horizon longer than
-            30 days is refused as a call error; a horizon longer than the
-            observed history span (last instant minus first instant)
-            returns insufficient_history with the largest supported
-            horizon.
-        backend: 'naive' (default; repeats the last observed bin),
-            'seasonal_naive' (repeats the same phase of the declared season)
-            or 'chronos2' (the optional Chronos-2 model; available only where
-            an operator has installed and configured it, otherwise refused
-            with a remedy). With 'chronos2' the history needs at least 64
-            observed bins within its most recent 2,048 bins, horizon_steps is
-            at most 144, older bins are not used by the model, and the result
-            carries the reference backend's P10, P50 and P90 at the
-            forecast's anchor steps; season_length_steps, when given, selects
-            the seasonal_naive reference. The first 'chronos2' call in a
-            server process may be refused while the model loads; call again
-            as the refusal says.
-        aggregation: How several values in one bin combine: 'mean'
-            (default), 'median', 'max' or 'last'.
-        season_length_steps: Season in grid steps as the user states it,
-            required for 'seasonal_naive' (for example 24 when the user
-            says the pattern repeats daily at '1h') and never inferred;
-            omit it for 'naive'.
+        observed_at: ISO 8601 instants, one per value, each with 'Z' or a UTC offset,
+            strictly increasing; at most 2048. None before 1971 or more than one day
+            after the server clock. Omit a missing observation; never null, zero or
+            interpolated.
+        values: Measured values, one finite number per instant.
+        indicator: What the values measure ('velocity RMS').
+        unit: The unit recorded at the source ('mm/s', 'degC'); never inferred: ask the
+            user when it is unknown.
+        resolution: Grid step of at most 30 days: a whole number and s, min, h, d or w
+            ('10min', '1h'), aligned to the Unix epoch in UTC ('1w' starts on
+            Thursdays); the series may span at most 100000 bins.
+        horizon_steps: Steps to project, 1 to 256. A horizon longer than 30 days is
+            refused; one longer than the observed span returns insufficient_history with
+            the largest one supported.
+        backend: 'naive' (default; repeats the last observed bin), 'seasonal_naive'
+            (repeats the same phase of the declared season) or 'chronos2' (the optional
+            Chronos-2 model; available only where an operator has installed and
+            configured it, otherwise refused with a remedy). With 'chronos2' the history
+            needs at least 64 observed bins within its most recent 2,048 bins,
+            horizon_steps is at most 144, older bins are not used by the model, and the
+            result carries the reference backend's P10, P50 and P90 at the forecast's
+            anchor steps; season_length_steps, when given, selects the seasonal_naive
+            reference. The first 'chronos2' call in a server process may be refused
+            while the model loads; call again as the refusal says.
+        aggregation: 'mean' (default), 'median', 'max' or 'last' within a bin.
+        season_length_steps: The season in grid steps as the user states it, required
+            for 'seasonal_naive' and never inferred.
 
     Returns:
-        IndicatorForecastResult with status 'forecast' (quantiles per step,
-        anchor steps with absolute times, warnings, history counts,
-        provenance and fixed interpretation texts) or
-        'insufficient_history' (reason_code, available and required
-        amounts, max_supported_horizon_steps and a remedy). Quote
-        interpretation, method_note and interval_note when reporting a
-        projection. The history needs at least 10 difference pairs;
-        seasonal naive also needs two full seasons. With 'chronos2', a call
-        whose reference cannot be computed is refused rather than answered
-        without its reference anchors. A call whose band is too
-        narrow to report at the level of its values is refused, with a
-        remedy. A forecast result exceeding the server's conservative
-        32,000-byte serialized-output limit is refused. When possible, the
-        refusal suggests a shorter horizon that has been recomputed and
-        checked to fit.
+        IndicatorForecastResult with status 'forecast' (quantiles per step, anchors,
+            warnings, provenance and interpretation texts) or 'insufficient_history'
+            (with the amounts, max_supported_horizon_steps and a remedy). The history
+            needs at least 10 difference pairs; seasonal naive also needs two full
+            seasons. With 'chronos2', a call whose reference cannot be computed is
+            refused rather than answered without its reference anchors. A forecast
+            result exceeding the server's conservative 32,000-byte serialized-output
+            limit is refused. When possible, the refusal suggests a shorter horizon
+            checked to fit.
     """
     from .. import __version__  # lazy: the package imports this module
 
