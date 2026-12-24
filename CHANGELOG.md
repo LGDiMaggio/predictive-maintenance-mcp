@@ -1287,6 +1287,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Imports no longer stop at 250 records.** A source index lets validation
   skip records of other files. A damaged record proven to belong to another
   file no longer blocks an import.
+- **Manuals are read with a pypdf that limits a crafted PDF's memory use
+  (CVE-2026-150312, GHSA-vxwm-8m4v-3m2w).** Such a file, placed in the manuals
+  or the bearing catalogs folder, could make the server use a large amount of
+  memory. The package now needs pypdf 7.3.1 or later, so upgrading it upgrades
+  pypdf too. An environment that pins an older pypdf has to raise that pin.
+  The project's lock file and the Docker image move from pypdf 6.21.4 to
+  7.4.2. Since pypdf 7.2, the text of a table row stays on one line instead of
+  one line per cell.
 
 ## [0.13.0] - 2026-08-14
 
