@@ -337,6 +337,12 @@ Fixture history:
   not grade the bearing's condition), line_amplitude and level_db (what they
   grow with).
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Bearing line not counted (2026-12-24): regenerated intentionally: one
+  description only, no property, enum value or type changed. On
+  diagnose_vibration the evidence_strength description says that only ISO
+  severity zone C or D counts as a finding, and that bearing lines and
+  anomaly-model verdicts are reported, not counted.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

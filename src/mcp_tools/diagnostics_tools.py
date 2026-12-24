@@ -2380,8 +2380,8 @@ async def diagnose_vibration(
         The bearing evidence is experimental: it reports lines that a bearing
         in good condition can show too. evidence_strength ('none', 'weak',
         'moderate' or 'strong') counts the findings of the analyses that ran,
-        the ISO zone among them, and a bearing finding once, but no
-        anomaly-model verdict: it is not a confidence score or a probability,
+        and only the ISO zone counts as one: it is not a confidence score or a
+        probability,
         it does not identify or confirm a fault type, and 'none' does not
         establish that the machine is healthy. When the strongest line of the
         spectrum lies near 1x or 2x of the shaft speed, overall_diagnosis

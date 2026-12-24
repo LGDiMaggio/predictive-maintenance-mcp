@@ -567,7 +567,10 @@ class TestNoConfidenceLabel:
         assert advisory["evidence"]["strength"] == "strong"
         explanation = advisory["evidence"]["strength_explanation"]
         assert "counts the findings" in explanation.lower()
-        assert "a bearing finding once" in explanation.lower()
+        assert "only the iso severity zone counts as one" in explanation.lower()
+        assert "bearing lines and anomaly labels are reported, not counted" in (
+            explanation.lower()
+        )
         assert "not a" in explanation.lower()
 
     def test_confidence_appears_only_where_it_is_being_denied(self):

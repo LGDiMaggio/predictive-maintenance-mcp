@@ -48,7 +48,6 @@ from ..diagnostics.bearing_claims import (
     WITHHELD,
     claim_actions,
     counted_lines_statements,
-    counts_as_finding,
     emphasised_candidates,
     evidence_disagreement_statement,
     line_test_statement,
@@ -73,7 +72,7 @@ NOT_COMPUTED = "not_computed"
 #: Always rendered next to ``evidence_strength``. The categorical value on its
 #: own invites a reader, or a model, to hear a probability; this sentence is
 #: what stops that reading.
-EVIDENCE_STRENGTH_EXPLANATION = CLAIM_SENTENCES["evidence_strength_explanation"]
+EVIDENCE_STRENGTH_EXPLANATION = STATEMENTS["report_evidence_strength_explanation"]
 
 #: The description of a bearing action, per claim level.
 _ACTION_DESCRIPTION = {
@@ -108,18 +107,18 @@ _ANOMALY_FLAGS = ("Faulty", "Suspicious")
 
 #: Points each finding of one acquisition adds to its evidence strength.
 #: Elevated broadband vibration is direct physical evidence of a problem but is
-#: not corroborated on its own; a bearing claim counts once. An anomaly-model
-#: label has no entry: it is reported, not counted. Changing a weight changes
+#: not corroborated on its own. Only the ISO zone has entries. A bearing line
+#: from one record and an anomaly-model label are reported, not counted: a
+#: bearing in good condition can show the same line. Changing a weight changes
 #: a statistical decision rule, not a wording.
 EVIDENCE_POINTS = {
     "iso_zone_c": 1.0,
     "iso_zone_d": 2.0,
-    "bearing_finding": 1.0,
 }
 
 #: The grades above "none", each with the points it stays below; at or above
 #: the last bound the grade is "strong". Severity alone (zone D, 2 points)
-#: therefore stays below "strong".
+#: stays below "strong", so with these points no diagnosis reaches it.
 EVIDENCE_GRADE_BOUNDS = (("weak", 2.0), ("moderate", 3.0))
 
 
@@ -343,11 +342,11 @@ def score_evidence_strength(
       none. A zone outside A to C counts as zone D. A refused ISO block
       (undeclared unit, insufficient sampling rate) adds nothing: no verdict,
       no points.
-    - Bearing claim (:mod:`..diagnostics.bearing_claims`): one finding when
-      ``counts_as_finding`` holds for the claim (single-spectrum evidence, or
-      qualified from an indicated or several-types outcome); a withheld claim
-      and one held back as inconclusive add nothing. A bearing check that was
-      not computed adds nothing.
+    - Bearing claim (:mod:`..diagnostics.bearing_claims`): adds nothing. It is
+      still reported, with its statement and next step, but it is not counted:
+      a bearing in good condition can show the same lines, so a line from one
+      record does not establish a problem. A bearing check that was not
+      computed adds nothing either.
     - Anomaly model: adds nothing. A "Faulty" or "Suspicious" label is still
       reported, but it is not counted: many of the model's features rise
       with vibration amplitude, so the label is not independent of the ISO
@@ -360,15 +359,17 @@ def score_evidence_strength(
 
     Zero points grade "none"; otherwise the first grade of
     ``EVIDENCE_GRADE_BOUNDS`` whose bound the points stay below, else
-    "strong". A quiet machine with no findings therefore grades "none", and
-    severity alone never grades "strong". The grade is never a probability and
-    never names or confirms a fault type.
+    "strong". The grade therefore follows the ISO zone alone and never reaches
+    "strong", and "none" does not mean good condition. It is not a confidence
+    in a bearing fault, it is never a probability, and it never names or
+    confirms a fault type.
 
     Args:
         iso_severity: The pipeline's ISO block, assessed (with ``zone``) or
             refused (``status: "refused"``).
         bearing_faults: The bearing check result with its ``claim``, or None
-            when no check ran.
+            when no check ran. Kept in the signature; it does not affect the
+            grade.
         anomaly: The anomaly model's result with ``overall_health``, a
             not-computed section, or None when no model was named. Kept in
             the signature; it does not affect the grade.
@@ -383,8 +384,6 @@ def score_evidence_strength(
             points += EVIDENCE_POINTS["iso_zone_c"]
         elif zone not in ACCEPTABLE_ZONES:
             points += EVIDENCE_POINTS["iso_zone_d"]
-    if bearing_faults and counts_as_finding(bearing_faults["claim"]):
-        points += EVIDENCE_POINTS["bearing_finding"]
 
     if points == 0.0:
         return "none"

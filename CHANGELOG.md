@@ -707,11 +707,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   noise level of 0 is withheld. Every single-spectrum and qualified
   statement closes with the line test's assumption of a random-noise
   background, which one acquisition does not verify, and says that the
-  result is not a confirmed fault. The bearing text, actions and combined
-  `evidence_strength` of `diagnose_vibration` follow the claim: a bearing
-  finding counts once, the weight of two for high evidence is gone, and the
-  bearing actions are confirmation, comparison, reference, repeat or
-  acquisition steps.
+  result is not a confirmed fault. The bearing text and actions of
+  `diagnose_vibration` follow the claim: the bearing actions are
+  confirmation, comparison, reference, repeat or acquisition steps.
   `generate_diagnostic_report` (verdict, bearing section and its badges,
   evidence, disagreements, actions), its annotated
   envelope figure (one search window around each tested line, 2 x BSF for
@@ -966,11 +964,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An anomaly-model verdict no longer raises the evidence strength.** A
   "Faulty" or "Suspicious" verdict is still reported, with its statement and,
   in ISO zones A and B, its disagreement entry, but adds nothing to
-  `evidence_strength`, which now counts the ISO 20816-3 zone and the bearing
-  claim only. Many of the model's features rise with vibration amplitude, so
-  its verdict was not independent of the ISO zone, and its labels have no
-  calibrated false-alarm rate. Grades can only fall: for example, with no
-  bearing finding, zone A with a "Faulty" verdict goes from "weak" to "none",
+  `evidence_strength`. Many of the model's features rise with vibration
+  amplitude, so its verdict was not independent of the ISO zone, and its
+  labels have no calibrated false-alarm rate. Grades can only fall: for
+  example, zone A with a "Faulty" verdict goes from "weak" to "none",
   and zone D with a "Faulty" verdict from "strong" to "moderate". Before 1.0
   this is a behavior change of published fields: the next release bumps MINOR,
   per the project's pre-1.0 rule. To keep acting on an anomaly verdict, read
@@ -994,6 +991,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of anomalous segments. To follow a bearing line over time, use the Asset
   Health Ledger. Before 1.0 this is a behavior change: the next release bumps
   MINOR, per the project's pre-1.0 rule.
+- **A bearing line from one record no longer raises the evidence strength.** It
+  is still reported, with its statement and next step. `evidence_strength` now
+  follows the ISO 20816-3 zone: grades can only fall, "strong" is no longer
+  reached, and "none" does not mean good condition. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
