@@ -415,6 +415,13 @@
         "reference_sampling_rate_hz": 10000.0,
         "tolerance_pct": 1.0
       },
+      "envelope_quantity": {
+        "slots_evaluated": 30,
+        "slots_not_interpolated": null,
+        "slots_with_bearing_labels": 30,
+        "slots_with_line_amplitude": 0,
+        "used": "spectrum_bin"
+      },
       "evidence_presence": {
         "BPFI": {
           "k": 5,
@@ -1135,6 +1142,13 @@
         "reference_sampling_rate_hz": 10000.0,
         "tolerance_pct": 1.0
       },
+      "envelope_quantity": {
+        "slots_evaluated": 30,
+        "slots_not_interpolated": null,
+        "slots_with_bearing_labels": 30,
+        "slots_with_line_amplitude": 0,
+        "used": "spectrum_bin"
+      },
       "evidence_presence": {
         "BPFI": {
           "k": 5,
@@ -1816,6 +1830,13 @@
         "reference_sampling_rate_hz": 10000.0,
         "tolerance_pct": 1.0
       },
+      "envelope_quantity": {
+        "slots_evaluated": 11,
+        "slots_not_interpolated": null,
+        "slots_with_bearing_labels": 11,
+        "slots_with_line_amplitude": 0,
+        "used": "spectrum_bin"
+      },
       "evidence_presence": {
         "BPFI": {
           "k": 1,
@@ -2445,6 +2466,13 @@
         "reference_duration_s": 2.0,
         "reference_sampling_rate_hz": 10000.0,
         "tolerance_pct": 1.0
+      },
+      "envelope_quantity": {
+        "slots_evaluated": 11,
+        "slots_not_interpolated": null,
+        "slots_with_bearing_labels": 11,
+        "slots_with_line_amplitude": 0,
+        "used": "spectrum_bin"
       },
       "evidence_presence": {
         "BPFI": {

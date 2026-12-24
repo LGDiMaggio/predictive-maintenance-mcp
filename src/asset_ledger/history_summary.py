@@ -609,6 +609,7 @@ def _block(
         "criterion": None,
         "indicators_driving": [],
         "indicators": [],
+        "envelope_quantity": None,
         "bearing_lines": [],
         "comparability": None,
         "assessment_parameters": None,
@@ -729,6 +730,11 @@ def summarize_assessment(
         * ``indicators``, ``bearing_lines``, ``comparability``: the verdict's
           numbers and facts, compacted; each bearing label also carries
           ``pattern`` (:func:`bearing_line_pattern`).
+        * ``envelope_quantity``: for ``assessed``, the verdict's
+          ``observed.envelope_quantity``, unchanged: which stored reading of
+          the envelope the ``envelope_<label>`` indicators and the bearing
+          evidence hold. None when the verdict does not carry it and for
+          every other status.
         * ``this_record``: one of :data:`THIS_RECORD_VALUES` for ``assessed``,
           None otherwise.
         * ``assessment_parameters`` and ``limitation``.
@@ -762,7 +768,8 @@ def summarize_assessment(
         return block
 
     assessed = _mapping(verdict.get("assessed"))
-    this_record = _this_record(measurement_id, _mapping(verdict.get("observed")))
+    observed = _mapping(verdict.get("observed"))
+    this_record = _this_record(measurement_id, observed)
     lineage = _lineage(verdict)
     block.update(
         lineage=lineage,
@@ -774,6 +781,7 @@ def summarize_assessment(
         criterion=assessed.get("criterion"),
         indicators_driving=list(assessed.get("indicators_driving") or []),
         indicators=_indicators(verdict),
+        envelope_quantity=observed.get("envelope_quantity"),
         bearing_lines=_bearing_lines(verdict),
         suggested_verification=verdict.get("suggested_verification"),
         statement=_assessed_statement(

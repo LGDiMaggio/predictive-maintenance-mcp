@@ -1857,6 +1857,40 @@ class DiagnosisHistoryIndicator(BaseModel):
     )
 
 
+class DiagnosisHistoryEnvelopeQuantity(BaseModel):
+    """Which stored reading of the envelope one assessment of the asset history
+    uses, the same for every acquisition, and the counts behind it."""
+
+    used: Optional[Literal["line_amplitude", "spectrum_bin"]] = Field(
+        description=(
+            "Which stored reading the `envelope_<label>` indicators and the bearing "
+            "evidence of this assessment hold. `line_amplitude`: the amplitude of "
+            "the envelope oscillation in the unit of the point, used only when every "
+            "evaluated acquisition with bearing labels holds it. `spectrum_bin`: the "
+            "largest bin of the envelope spectrum, which grows with the record "
+            "length. Null when no evaluated acquisition has bearing labels."
+        )
+    )
+    slots_with_line_amplitude: int = Field(
+        description="Evaluated acquisitions that hold the line amplitude."
+    )
+    slots_with_bearing_labels: int = Field(
+        description="Evaluated acquisitions that have bearing labels."
+    )
+    slots_evaluated: int = Field(
+        description="Evaluated acquisitions (reference plus later ones)."
+    )
+    slots_not_interpolated: Optional[dict[str, int]] = Field(
+        description=(
+            "Per label, the evaluated acquisitions whose line amplitude was not "
+            "interpolated: it is the amplitude of the largest bin, which for a "
+            "single line can be up to 15 percent below the line, or the tested "
+            "window holds no bin (amplitude 0, no reading). Null unless used is "
+            "`line_amplitude`."
+        )
+    )
+
+
 class DiagnosisHistoryBearingLine(BaseModel):
     """The ledger's evidence facts for one bearing label, and one word for them."""
 
@@ -2160,6 +2194,13 @@ class DiagnosisAssetHistory(BaseModel):
             "Each amplitude indicator the asset history reports, with its reference "
             "statistics, band and latest value, or why it is unavailable. Empty "
             "unless the status is `assessed`."
+        )
+    )
+    envelope_quantity: Optional[DiagnosisHistoryEnvelopeQuantity] = Field(
+        description=(
+            "Which stored reading of the envelope the `envelope_<label>` indicators "
+            "above and the bearing evidence below hold, as the asset history reports "
+            "it; null unless the status is `assessed`."
         )
     )
     bearing_lines: list[DiagnosisHistoryBearingLine] = Field(
@@ -3207,6 +3248,20 @@ class AssetChangeAssessment(BaseModel):
             "tolerance in percent, and the acquisitions whose capture differs "
             "or is not recorded, with their reasons: sampling_rate_differs, "
             "capture_duration_differs, capture_not_recorded), "
+            "envelope_quantity (which stored reading of the envelope the "
+            "envelope indicators and the bearing evidence of this assessment "
+            "use, the same for every acquisition: used is 'line_amplitude', "
+            "the amplitude of the envelope oscillation in the unit of the "
+            "point, 'spectrum_bin', the largest bin of the envelope spectrum, "
+            "which grows with the record length, or null when no evaluated "
+            "acquisition has bearing labels; the line amplitude is used only "
+            "when every evaluated acquisition with bearing labels holds it: "
+            "slots_with_line_amplitude of slots_with_bearing_labels, out of "
+            "slots_evaluated; slots_not_interpolated, per label the evaluated "
+            "acquisitions whose line amplitude was not interpolated: the "
+            "amplitude of the largest bin, which for a single line can be up "
+            "to 15 percent below the line, or a tested window that holds no "
+            "bin (amplitude 0, no reading); null for 'spectrum_bin'), "
             "indicators_unavailable with reasons (an envelope indicator needs "
             "a usable value in every evaluated acquisition: one missing, or "
             "listed in capture_comparison, makes it unavailable while it "

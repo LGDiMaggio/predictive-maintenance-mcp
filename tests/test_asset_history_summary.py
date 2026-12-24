@@ -37,6 +37,7 @@ import pytest
 from predictive_maintenance_mcp.asset_ledger import assessment, history_summary
 from predictive_maintenance_mcp.asset_ledger.assessment import (
     CLASSIFICATIONS,
+    ENVELOPE_QUANTITIES,
     EVIDENCE_BASES,
     REFERENCE_KINDS,
     STATISTICS_QUALITIES,
@@ -119,6 +120,7 @@ KEYS = [
     "criterion",
     "indicators_driving",
     "indicators",
+    "envelope_quantity",
     "bearing_lines",
     "comparability",
     "assessment_parameters",
@@ -145,6 +147,18 @@ def block_of(
 def line(block: dict[str, Any], label: str = "BPFO") -> dict[str, Any]:
     (entry,) = [row for row in block["bearing_lines"] if row["label"] == label]
     return entry
+
+
+def with_line_amplitudes(index: int) -> dict[str, Any]:
+    """A quiet bearing block whose labels also hold the line amplitude; the
+    BPFO line of the fourth acquisition could not be interpolated."""
+    block = state_block()
+    for label, entry in block["labels"].items():
+        entry["envelope_line_amplitude"] = 0.01
+        entry["envelope_line_reading"] = (
+            "lower_bound" if (index, label) == (4, "BPFO") else "interpolated"
+        )
+    return block
 
 
 def split_lineages() -> list[dict[str, Any]]:
@@ -259,6 +273,12 @@ class TestShape:
             for words in listed:
                 if words & set(quantities):
                     assert words == set(quantities)
+
+    def test_the_model_takes_exactly_the_ledgers_envelope_quantities(self):
+        fields = DiagnosisAssetHistory.model_json_schema()
+        used = fields["$defs"]["DiagnosisHistoryEnvelopeQuantity"]["properties"]["used"]
+        assert sorted(used["anyOf"][0]["enum"]) == sorted(ENVELOPE_QUANTITIES)
+        assert used["anyOf"][1] == {"type": "null"}
 
     def test_the_summary_does_not_change_the_verdict(self):
         verdict = verdict_of(current_events(STABLE * 2, bearing_of=supported_at({20})))
@@ -451,6 +471,7 @@ class TestNoAssessment:
         assert block["lineage"] is None and block["provisional"] is None
         assert block["indicators_driving"] == []
         assert block["indicators"] == [] and block["bearing_lines"] == []
+        assert block["envelope_quantity"] is None
         assert block["suggested_verification"] is None
 
 
@@ -628,6 +649,65 @@ class TestAssessed:
             "one_x",
             "iso_velocity",
         ]
+
+    @pytest.mark.parametrize(
+        "bearing_of, expected",
+        [
+            (
+                None,
+                {
+                    "used": "spectrum_bin",
+                    "slots_with_line_amplitude": 0,
+                    "slots_with_bearing_labels": 20,
+                    "slots_evaluated": 20,
+                    "slots_not_interpolated": None,
+                },
+            ),
+            (
+                with_line_amplitudes,
+                {
+                    "used": "line_amplitude",
+                    "slots_with_line_amplitude": 20,
+                    "slots_with_bearing_labels": 20,
+                    "slots_evaluated": 20,
+                    "slots_not_interpolated": {
+                        "BPFO": 1,
+                        "BPFI": 0,
+                        "BSF": 0,
+                        "FTF": 0,
+                    },
+                },
+            ),
+            (
+                lambda index: None,
+                {
+                    "used": None,
+                    "slots_with_line_amplitude": 0,
+                    "slots_with_bearing_labels": 0,
+                    "slots_evaluated": 20,
+                    "slots_not_interpolated": None,
+                },
+            ),
+        ],
+        ids=["spectrum bin", "line amplitude", "no bearing labels"],
+    )
+    def test_the_envelope_quantity_is_the_ledgers(self, bearing_of, expected):
+        verdict, block = block_of(current_events(STABLE * 2, bearing_of=bearing_of))
+
+        assert block["envelope_quantity"] == verdict["observed"]["envelope_quantity"]
+        assert block["envelope_quantity"] == expected
+        model = DiagnosisAssetHistory(**block)
+        assert model.model_dump(mode="json") == block
+
+    def test_a_verdict_without_the_envelope_quantity_gives_none(self):
+        verdict = verdict_of(series_events(STABLE + [1.0]))
+        del verdict["observed"]["envelope_quantity"]
+        block = summarize_assessment(verdict)
+
+        assert block["status"] == "assessed"
+        assert list(block) == KEYS
+        assert block["envelope_quantity"] is None
+        assert DiagnosisAssetHistory(**block).envelope_quantity is None
 
     def test_comparability_is_counted_per_grade_code_and_capture_reason(self):
         events = current_events(

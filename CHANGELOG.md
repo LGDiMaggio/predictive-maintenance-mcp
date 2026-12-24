@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The asset history stores the amplitude of each envelope line.** New snapshots hold
+  `envelope_line_amplitude` and `envelope_line_reading` beside `envelope_amplitude`, which
+  keeps its value. For a stationary line the new amplitude does not grow with the record
+  length. `assess_asset_change` uses it only when every evaluated acquisition holds it, and
+  the earlier reading otherwise, never both; `observed.envelope_quantity` names the reading
+  used. An existing history is assessed as before until then.
 - **Asset history in the diagnosis.** For a signal that declares a measurement point,
   `diagnose_vibration` returns the change assessment of `assess_asset_change` in a new block,
   `asset_history`, and `generate_diagnostic_report` shows it. A missing history is stated as
