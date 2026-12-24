@@ -142,6 +142,10 @@ Fixture history:
   check_bearing_faults gains the optional baseline_signal_id (string or null,
   default null): without it the result is as before. No other tool's schema
   changed; no tool added or removed; counts 44/0/4.
+- Signal handle description (2026-12-17): regenerated intentionally: one
+  description added. diagnose_vibration's signal_id carries "ID of the
+  stored signal." in its schema; the tool description no longer repeats it.
+  No type, default or required parameter changed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\

@@ -1349,8 +1349,8 @@ class TestToolTexts:
             "machine; adds\n            baseline_comparison."
         )
         sentence = (
-            " speed_check: what the record's own\n        spectrum shows near the "
-            "declared shaft speed; an estimate, not a\n        measured speed."
+            " speed_check: what the record's own spectrum shows\n            near the "
+            "declared shaft speed; an estimate, not a measured speed."
         )
         assert doc.count(parameter) == 1 and doc.count(sentence) == 1
         assert len(parameter) + len(sentence) <= 250

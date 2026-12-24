@@ -1379,14 +1379,13 @@ class TestReprocessStopRule:
 
     @staticmethod
     def reference_surfaces() -> dict[str, str]:
-        from predictive_maintenance_mcp import server
-
         changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
         unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
         assessment = AssetChangeAssessment.model_fields
         declaration = MeasurementPointDeclarationResult.model_fields
+        # The server instructions name no stop rule: it is whole in the
+        # assess_asset_change description, which a client passes uncut.
         return {
-            "server instructions": server.mcp.instructions or "",
             "assess_asset_change docstring": asset_tools.assess_asset_change.__doc__,
             "declare_measurement_point docstring": (
                 asset_tools.declare_measurement_point.__doc__
@@ -1426,7 +1425,6 @@ class TestReprocessStopRule:
         without the token starts one)."""
         surfaces = self.reference_surfaces()
         listing = [
-            "server instructions",
             "assess_asset_change docstring",
             "AssetChangeAssessment.reprocess",
             "AssetChangeAssessment.remedy",
@@ -1449,7 +1447,6 @@ class TestReprocessStopRule:
         )
         surfaces = self.reference_surfaces()
         stating = [
-            "server instructions",
             "assess_asset_change docstring",
             "AssetChangeAssessment.reprocess",
             "EXAMPLES.md",
