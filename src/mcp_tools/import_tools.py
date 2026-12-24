@@ -736,11 +736,16 @@ def import_signal_file(
     <stem>_c<index> (or <signal_id_prefix>_c<index>), then each bound
     channel is recorded in the asset ledger with its own interpretation.
     Repeating the same import returns 'already_imported' with the same ids.
+    Repeating it with another attestation.speed_reference, or with none,
+    updates the import record and the stored signals without overwrite, and
+    a notice says so.
 
     Restore: pass only import_id (64 lowercase hex characters, from
     get_signal_imports) to store the channels of a recorded import again,
     with no new confirmation; the original file must still hold the
-    recorded bytes at a recorded location.
+    recorded bytes at a recorded location. A signal that is still stored is
+    brought in line with the speed statement the record carries, and a
+    notice says so.
 
     Mixing import_id with filepath, config or import_digest is refused.
 

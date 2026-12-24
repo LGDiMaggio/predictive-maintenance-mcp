@@ -12,6 +12,7 @@ without the block must keep them.
 """
 
 import copy
+import hashlib
 import inspect
 from pathlib import Path
 from typing import Any, Optional
@@ -25,12 +26,14 @@ from predictive_maintenance_mcp import config
 from predictive_maintenance_mcp.asset_ledger.store import (
     EVENT_MEASUREMENT_POINT_DECLARED,
     LedgerStore,
+    LedgerWriteError,
     make_event,
 )
 from predictive_maintenance_mcp.canonical_json import canonical_json, content_hash
 from predictive_maintenance_mcp.mcp_tools import acquisition_tools
 from predictive_maintenance_mcp.mcp_tools.import_tools import _record_view
 from predictive_maintenance_mcp.signal_acquisition.repository import (
+    DecodedChannel,
     SignalRepository,
     get_repository,
 )
@@ -43,6 +46,10 @@ from predictive_maintenance_mcp.signal_import import (
 )
 from predictive_maintenance_mcp.signal_import.attestation import SPEED_SOURCES
 from predictive_maintenance_mcp.signal_import.records import ImportRecordStore
+from predictive_maintenance_mcp.signal_import.service import _same_channel
+from predictive_maintenance_mcp.signal_import.validation import (
+    _history as history_module,
+)
 
 RATE = 25600
 RPM = "1480"
@@ -96,6 +103,15 @@ WITHDRAWN_NOTICE = (
     "stored channels carried a stated source of the shaft speed. This "
     "configuration states none, and neither the record nor the stored channels "
     "carry one."
+)
+UPDATED_NOTICE = (
+    "This interpretation was imported before with another result, or none, of the "
+    "check for rows left out of the data range; its stored channels and its import "
+    "record now carry the current result."
+)
+CALLER_ASSERTED_SENTENCE = (
+    " The caller_asserted flag changed with it, from false to true: the "
+    "statement shown now is caller-asserted."
 )
 REMEDY = " Correct every listed field and validate the configuration again."
 DECIMAL_HELP = (
@@ -276,6 +292,23 @@ def run(service, path: Path, conf: dict[str, Any], **kwargs: Any):
         result.import_digest,
         channel="python_api",
         transport=None,
+        **kwargs,
+    )
+
+
+def run_as_tool_caller(service, path: Path, conf: dict[str, Any], **kwargs: Any):
+    """The import as the MCP adapter runs it: through the channel whose
+    confirmations are recorded as caller-asserted."""
+    validated = validate_import(
+        str(path), conf, channel="mcp_tool_argument", transport="stdio"
+    )
+    assert validated.outcome == "ready", [i.message for i in validated.issues]
+    return service.import_(
+        str(path),
+        conf,
+        validated.import_digest,
+        channel="mcp_tool_argument",
+        transport="stdio",
         **kwargs,
     )
 
@@ -715,18 +748,26 @@ class TestSpeedOrigin:
         result = validate_import(str(path), again, channel="python_api")
         assert speed_issues(result) == [point_origin_issue("measured", first.import_id)]
 
+    @pytest.mark.parametrize(
+        "damage",
+        [
+            pytest.param(b'{"not": "an event"}\n', id="a line that is no event"),
+            pytest.param(b'{"schema": "pmm-import-rec', id="a torn last line"),
+        ],
+    )
     def test_an_origin_the_records_do_not_show_is_refused_not_accepted(
-        self, write, service
+        self, write, service, damage
     ):
-        """A later line of the cited record cannot be read, so one of its
-        confirmations may be missing: where its speed comes from is not
-        established."""
+        """A later line of the cited record cannot be read, or its last line
+        was never finished, so one of its confirmations may be missing: where
+        its speed comes from is not established."""
         path = speed_file(write)
         first = run(service, path, configuration(MEASURED))
+        again = citing(configuration(), first.import_id, "measured")
+        assert speed_issues(ready(path, again)) == []
         record = config.get_import_dir() / "records" / f"{first.import_id}.jsonl"
         with open(record, "ab") as handle:
-            handle.write(b'{"not": "an event"}\n')
-        again = citing(configuration(), first.import_id, "measured")
+            handle.write(damage)
         result = validate_import(str(path), again, channel="python_api")
         assert result.outcome == "invalid"
         assert speed_issues(result) == [
@@ -741,6 +782,160 @@ class TestSpeedOrigin:
         result = validate_import(str(path), again, channel="python_api")
         assert result.outcome == "invalid"
         assert speed_issues(result) == [unknown_origin_issue("measured", "ab" * 32)]
+
+    @pytest.mark.parametrize("found", ["when the records are sized", "while reading"])
+    def test_records_not_read_in_full_are_refused_not_accepted(
+        self, write, service, monkeypatch, found
+    ):
+        """One record of these bytes holds more than a validation reads per
+        file, so the records are not compared at all: where the cited import
+        took its speed is not established, although that import's own record
+        was within the bound and, in the second case, already read."""
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        other_conf = configuration(MEASURED)
+        other_conf["interpretation"]["defaults"]["operating_state"] = "steady"
+        other_conf["attestation"]["bases"]["defaults.operating_state"] = {
+            "basis": "user_stated"
+        }
+        second = run(service, path, other_conf, signal_id_prefix="second")
+        cited, larger = sorted([first.import_id, second.import_id])
+        again = citing(
+            other_conf if cited == second.import_id else configuration(),
+            cited,
+            "measured",
+        )
+        assert speed_issues(ready(path, again)) == []
+
+        records = config.get_import_dir() / "records"
+        with open(records / f"{larger}.jsonl", "ab") as handle:
+            handle.write(b" " * 4096 + b"\n")
+        limit = (records / f"{cited}.jsonl").stat().st_size
+        assert (records / f"{larger}.jsonl").stat().st_size > limit
+        monkeypatch.setattr(history_module, "HISTORY_FILE_BYTES_LIMIT", limit)
+        if found == "while reading":
+            # The directory was sized before the larger record grew.
+            entries = history_module._file_entries
+            monkeypatch.setattr(
+                history_module,
+                "_file_entries",
+                lambda directory, names: [
+                    (name, 1, regular) for name, _, regular in entries(directory, names)
+                ],
+            )
+        result = validate_import(str(path), again, channel="python_api")
+        assert result.outcome == "invalid"
+        assert result.import_digest is None
+        assert speed_issues(result) == [unknown_origin_issue("measured", cited)]
+        (incomplete,) = [i for i in result.issues if i.code == "history_incomplete"]
+        assert incomplete.message.startswith(
+            f"The import record {larger[:12]} holds more than the {limit} bytes one "
+            f"validation reads per file, so earlier imports of these bytes were "
+            f"not compared."
+        )
+
+    @pytest.mark.parametrize("origin", ["stated", "a point declaration"])
+    def test_a_record_that_cites_itself_is_followed_once(
+        self, write, service, ledger_dir, origin
+    ):
+        """The same interpretation is imported twice: first with its speed
+        stated or taken from the point, then with the speed accepted from
+        that import, which is the record itself. Its citation of itself adds
+        nothing and ends there; the first confirmation decides."""
+        path = speed_file(write)
+        declare_point()
+        base = (
+            bound_configuration({"source": "nominal"}, rpm="1490")
+            if origin == "stated"
+            else point_configuration("nominal")
+        )
+        first = run(service, path, base)
+        again = run(service, path, citing(base, first.import_id, "nominal"))
+        assert again.import_id == first.import_id
+        bases = [
+            attested["attestation"]["bases"]["defaults.rpm"]
+            for attested in events(service.get_import(first.import_id), "attestation")
+        ]
+        assert [entry["basis"] for entry in bases] == [
+            "user_stated" if origin == "stated" else "user_accepted_point_value",
+            "user_accepted_prior_value",
+        ]
+        assert bases[1]["import_id"] == first.import_id
+        result = validate_import(
+            str(path), citing(base, first.import_id, "measured"), channel="python_api"
+        )
+        assert speed_issues(result) == (
+            []
+            if origin == "stated"
+            else [point_origin_issue("measured", first.import_id)]
+        )
+        assert result.outcome == ("ready" if origin == "stated" else "invalid")
+
+    def test_citations_that_only_lead_back_to_each_other_are_refused(self, write):
+        """A record whose only confirmation accepts the speed from the record
+        itself: the server never writes one, and following it ends without an
+        origin, so the source is refused."""
+        path = speed_file(write)
+        conf = citing(configuration(), REFERENCE_IMPORT_ID, "measured")
+        canonical = normalize_configuration(conf)
+        data = path.read_bytes()
+        store = ImportRecordStore(config.get_import_dir())
+        written = store.write_interpretation(
+            hashlib.sha256(data).hexdigest(), len(data), canonical["interpretation"]
+        )
+        assert written.import_id == REFERENCE_IMPORT_ID
+        store.append_event(
+            written.import_id, "attestation", {"attestation": canonical["attestation"]}
+        )
+        result = validate_import(str(path), conf, channel="python_api")
+        assert result.outcome == "invalid"
+        assert speed_issues(result) == [
+            unknown_origin_issue("measured", REFERENCE_IMPORT_ID)
+        ]
+
+    @pytest.mark.parametrize("named", [None, ["not", "an", "id"], {"import": "id"}])
+    def test_a_recorded_citation_that_names_no_import_is_refused(
+        self, write, service, named
+    ):
+        """A confirmation of the cited record accepts the speed from an
+        earlier import and names none (a line the server never writes): the
+        origin is not established, whatever stands in place of the id."""
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        again = citing(configuration(), first.import_id, "measured")
+        assert speed_issues(ready(path, again)) == []
+        ImportRecordStore(config.get_import_dir()).append_event(
+            first.import_id,
+            "attestation",
+            {
+                "attestation": {
+                    "bases": {
+                        "defaults.rpm": {
+                            "basis": "user_accepted_prior_value",
+                            "import_id": named,
+                        }
+                    }
+                }
+            },
+        )
+        result = validate_import(str(path), again, channel="python_api")
+        assert result.outcome == "invalid"
+        assert speed_issues(result) == [
+            unknown_origin_issue("measured", first.import_id)
+        ]
+
+    def test_a_cited_import_that_confirmed_no_speed_is_refused(self, write, service):
+        """The cited import is of the same bytes and sets no shaft speed, so
+        its confirmation names no basis for one: it shows no origin."""
+        path = speed_file(write)
+        without_speed = run(service, path, configuration(rpm=None))
+        again = citing(configuration(), without_speed.import_id, "measured")
+        result = validate_import(str(path), again, channel="python_api")
+        assert result.import_id != without_speed.import_id
+        assert result.outcome == "invalid"
+        assert speed_issues(result) == [
+            unknown_origin_issue("measured", without_speed.import_id)
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -1024,14 +1219,17 @@ class _LockWithReleaseHook:
 
 class TestUpdateOfAStoredSignal:
     """A second import with another statement updates a signal the store
-    already holds: the statement, and nothing else."""
+    already holds: the statement and what goes with it (the basis recorded
+    for the speed, and the caller-asserted flag when the statement is
+    caller-asserted), and nothing else."""
 
-    def test_an_update_changes_the_statement_and_nothing_else(
+    def test_an_update_changes_the_statement_and_what_goes_with_it_only(
         self, write, repo, service
     ):
         """The second configuration comes from another location of the same
         bytes, through another confirmation channel and with another
-        declared_by: none of it reaches the stored signal."""
+        declared_by: none of it reaches the stored signal, except that the
+        statement it shows now is caller-asserted."""
         path = speed_file(write)
         first = run(service, path, configuration(MEASURED))
         signal_id = first.channels[0].signal_id
@@ -1053,10 +1251,12 @@ class TestUpdateOfAStoredSignal:
             transport="stdio",
         )
         assert again.status == "already_imported"
-        assert again.notices == [RESTATED_NOTICE]
+        assert again.notices == [RESTATED_NOTICE + CALLER_ASSERTED_SENTENCE]
         after = repo.get_signal_info(signal_id)
+        assert before["import_provenance"]["caller_asserted"] is False
         expected = copy.deepcopy(before)
         expected["import_provenance"]["speed_reference"] = expected_block
+        expected["import_provenance"]["caller_asserted"] = True
         assert after == expected
         assert after["filepath"] == before["filepath"]
         assert Path(after["filepath"]).name == "speed.csv"
@@ -1064,28 +1264,18 @@ class TestUpdateOfAStoredSignal:
         provenance = after["import_provenance"]
         assert provenance["confirmation_channel"] == "python_api"
         assert provenance["transport"] is None
-        assert provenance["caller_asserted"] is False
         assert provenance["bases"] == before["import_provenance"]["bases"]
         assert provenance["overrides"] == before["import_provenance"]["overrides"]
         assert np.array_equal(repo.get_signal(signal_id), samples)
         assert repo.signal_count == 1
 
-    def test_the_record_repeats_its_outcome_with_the_new_statement_only(
+    def test_the_record_repeats_its_outcome_with_the_new_statement_and_its_flag(
         self, write, repo, service
     ):
         path = speed_file(write)
         first = run(service, path, configuration(MEASURED))
         second = configuration({"source": "estimated", "accuracy_pct": "5"})
-        validated = validate_import(
-            str(path), second, channel="mcp_tool_argument", transport="stdio"
-        )
-        service.import_(
-            str(path),
-            second,
-            validated.import_digest,
-            channel="mcp_tool_argument",
-            transport="stdio",
-        )
+        run_as_tool_caller(service, path, second)
         earlier, latest = events(service.get_import(first.import_id), "outcome")
         expected = copy.deepcopy(earlier)
         expected["status"] = "already_imported"
@@ -1094,6 +1284,8 @@ class TestUpdateOfAStoredSignal:
             "source": "estimated",
             "accuracy_pct": "5",
         }
+        assert earlier["channels"][0]["provenance"]["caller_asserted"] is False
+        expected["channels"][0]["provenance"]["caller_asserted"] = True
         assert latest == expected
         # A restore after the store is emptied gives the same signal back.
         signal_id = first.channels[0].signal_id
@@ -1305,6 +1497,196 @@ class TestRestoreOfAStoredSignal:
         assert restored.notices == []
         assert repo.get_signal_info(signal_id) == taken["info"]
 
+    def test_a_restore_names_a_basis_of_the_speed_that_changed(
+        self, write, repo, service, ledger_dir
+    ):
+        """This store holds the channel with a point speed called nominal.
+        Another server states the same speed itself and calls it measured.
+        The restore brings the statement and the basis here together, and
+        says both."""
+        path = speed_file(write)
+        declare_point()
+        first = run(service, path, point_configuration("nominal"))
+        signal_id = first.channels[0].signal_id
+        stated = bound_configuration({"source": "measured"}, rpm="1490")
+        elsewhere = run(SignalImportService(SignalRepository()), path, stated)
+        assert elsewhere.import_id == first.import_id
+        before = repo.get_signal_info(signal_id)
+        bases = before["import_provenance"]["bases"]
+        assert bases["defaults.rpm"] == "user_accepted_point_value"
+        assert before["import_provenance"]["speed_reference"]["source"] == "nominal"
+
+        restored = service.rematerialize(first.import_id)
+        assert restored.notices == [
+            f"Stored channel(s) ['{signal_id}'] showed another stated source or "
+            f"accuracy of the shaft speed than the import record, or none; they "
+            f"now show the record's statement: source 'measured', no stated "
+            f"uncertainty. The basis recorded for the shaft speed changed with "
+            f"it, from 'user_accepted_point_value' to 'user_stated'."
+        ]
+        expected = copy.deepcopy(before)
+        expected["import_provenance"]["speed_reference"] = {
+            "rpm": "1490",
+            "source": "measured",
+            "accuracy_pct": None,
+        }
+        expected["import_provenance"]["bases"]["defaults.rpm"] = "user_stated"
+        assert repo.get_signal_info(signal_id) == expected
+        assert service.rematerialize(first.import_id).notices == []
+
+
+class TestCallerAssertedStatement:
+    """A statement that a tool caller asserted is never shown under an
+    earlier confirmation that was not caller-asserted: updating the statement
+    of a stored signal with one sets its caller_asserted flag, and no later
+    statement sets it back."""
+
+    SECOND = {"source": "estimated", "accuracy_pct": "5"}
+    EXPECTED = {"rpm": RPM, "source": "estimated", "accuracy_pct": "5"}
+
+    def flags(self, repo, service, first) -> tuple[Any, Any]:
+        """caller_asserted as the stored signal and the record's latest
+        outcome show it."""
+        stored = repo.get_signal_info(first.channels[0].signal_id)
+        latest = events(service.get_import(first.import_id), "outcome")[-1]
+        return (
+            stored["import_provenance"]["caller_asserted"],
+            latest["channels"][0]["provenance"]["caller_asserted"],
+        )
+
+    def test_a_statement_a_tool_caller_asserted_sets_the_flag_and_says_so(
+        self, write, repo, service
+    ):
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        assert first.caller_asserted is False
+        assert self.flags(repo, service, first) == (False, False)
+        again = run_as_tool_caller(service, path, configuration(self.SECOND))
+        assert again.caller_asserted is True
+        assert again.notices == [RESTATED_NOTICE + CALLER_ASSERTED_SENTENCE]
+        assert shown(repo, first) == self.EXPECTED
+        assert self.flags(repo, service, first) == (True, True)
+
+    def test_no_later_statement_sets_the_flag_back(self, write, repo, service):
+        path = speed_file(write)
+        first = run_as_tool_caller(service, path, configuration(MEASURED))
+        assert self.flags(repo, service, first) == (True, True)
+        again = run(service, path, configuration(self.SECOND))
+        assert again.caller_asserted is False
+        assert again.notices == [RESTATED_NOTICE]
+        assert shown(repo, first) == self.EXPECTED
+        assert self.flags(repo, service, first) == (True, True)
+        withdrawn = run(service, path, configuration())
+        assert withdrawn.notices == [WITHDRAWN_NOTICE]
+        assert self.flags(repo, service, first) == (True, True)
+
+    def test_a_tool_caller_who_withdraws_the_statement_sets_no_flag(
+        self, write, repo, service
+    ):
+        """With no statement left to show, nothing a caller asserted is shown
+        under the earlier confirmation."""
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        again = run_as_tool_caller(service, path, configuration())
+        assert again.notices == [WITHDRAWN_NOTICE]
+        assert shown(repo, first) is None
+        assert self.flags(repo, service, first) == (False, False)
+        provenance = repo.get_signal_info(first.channels[0].signal_id)[
+            "import_provenance"
+        ]
+        assert content_hash(provenance) == REFERENCE_PROVENANCE_HASH
+
+    def test_the_basis_and_the_flag_are_both_named_when_both_change(
+        self, write, repo, service, ledger_dir
+    ):
+        path = speed_file(write)
+        declare_point()
+        first = run(service, path, point_configuration("nominal"))
+        stated = bound_configuration({"source": "measured"}, rpm="1490")
+        again = run_as_tool_caller(service, path, stated)
+        assert again.notices == [
+            RESTATED_NOTICE + " The basis recorded for the shaft speed changed "
+            "with it, from 'user_accepted_point_value' to 'user_stated'."
+            + CALLER_ASSERTED_SENTENCE
+        ]
+        assert self.flags(repo, service, first) == (True, True)
+
+    def test_a_restore_sets_the_flag_the_record_carries_and_says_so(
+        self, write, repo, service
+    ):
+        """Another server, with its own signal store, takes the second
+        statement from a tool caller. Until the restore this store shows the
+        first statement, which no caller asserted."""
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        signal_id = first.channels[0].signal_id
+        other_repo = SignalRepository()
+        run_as_tool_caller(
+            SignalImportService(other_repo), path, configuration(self.SECOND)
+        )
+        before = repo.get_signal_info(signal_id)
+        assert before["import_provenance"]["caller_asserted"] is False
+        restored = service.rematerialize(first.import_id)
+        assert restored.notices == [
+            f"Stored channel(s) ['{signal_id}'] showed another stated source or "
+            f"accuracy of the shaft speed than the import record, or none; they "
+            f"now show the record's statement: source 'estimated', an uncertainty "
+            f"of plus or minus 5 % of the speed value." + CALLER_ASSERTED_SENTENCE
+        ]
+        expected = copy.deepcopy(before)
+        expected["import_provenance"]["speed_reference"] = self.EXPECTED
+        expected["import_provenance"]["caller_asserted"] = True
+        assert repo.get_signal_info(signal_id) == expected
+        assert service.rematerialize(first.import_id).notices == []
+
+
+class TestOrderOfTheTwoWrites:
+    """A repeat that changes the statement appends the record's outcome
+    first and updates the stored signal after it, so the store is never ahead
+    of the record."""
+
+    def test_a_failed_outcome_append_leaves_the_stored_signal_as_it_was(
+        self, write, repo, service, monkeypatch
+    ):
+        path = speed_file(write)
+        first = run(service, path, configuration(MEASURED))
+        signal_id = first.channels[0].signal_id
+        before = repo.get_signal_info(signal_id)
+        recorded = kinds(service.get_import(first.import_id))
+        second = {"source": "estimated", "accuracy_pct": "5"}
+        append = ImportRecordStore.append_event
+        attempts: list[str] = []
+
+        def failing_outcome(self, import_id: str, kind: str, payload: Any) -> str:
+            attempts.append(kind)
+            if kind == "outcome":
+                raise LedgerWriteError("Short write while appending the outcome.")
+            return append(self, import_id, kind, payload)
+
+        with monkeypatch.context() as patched:
+            patched.setattr(ImportRecordStore, "append_event", failing_outcome)
+            with pytest.raises(LedgerWriteError) as failed:
+                run(service, path, configuration(second))
+        assert str(failed.value) == "Short write while appending the outcome."
+        assert attempts == ["attestation", "outcome"]
+        # The store shows what the record's latest outcome carries.
+        assert repo.get_signal_info(signal_id) == before
+        record = service.get_import(first.import_id)
+        assert kinds(record) == recorded + ["attestation"]
+        assert _record_view(record).speed_reference.model_dump() == SHOWN_MEASURED
+        assert service.rematerialize(first.import_id).notices == []
+        assert repo.get_signal_info(signal_id) == before
+        # Repeating the import completes it.
+        again = run(service, path, configuration(second))
+        assert again.notices == [RESTATED_NOTICE]
+        assert shown(repo, first) == {"rpm": RPM, **second}
+        record = service.get_import(first.import_id)
+        assert kinds(record) == recorded + ["attestation", "outcome"]
+        assert _record_view(record).speed_reference.model_dump() == {
+            "rpm": RPM,
+            **second,
+        }
+
 
 # ---------------------------------------------------------------------------
 # Several channels: a store that holds only some of them, or holds them with
@@ -1430,6 +1812,129 @@ class TestSeveralChannels:
             column_1,
             column_2,
         ]
+
+
+# ---------------------------------------------------------------------------
+# Which stored signal is a channel of an import: one comparison, two uses
+# ---------------------------------------------------------------------------
+
+IDENTITY = {"import_id": "ab" * 32, "samples_digest": "cd" * 32, "column": 1}
+
+
+def channel_item(provenance: Any) -> DecodedChannel:
+    return DecodedChannel(
+        signal_id="held",
+        filepath=Path("held.csv"),
+        samples=np.linspace(-1.0, 1.0, 64),
+        sampling_rate=float(RATE),
+        signal_unit="g",
+        measurement=None,
+        import_provenance=provenance,
+    )
+
+
+class TestChannelIdentity:
+    """The import decides whether a stored signal is its own channel in two
+    places: before it stores (same, other, absent) and before it updates a
+    speed statement. Both compare the import, the samples and the column; the
+    update also requires that the stored signal shows an import at all."""
+
+    @pytest.mark.parametrize(
+        "stored,wanted,presence,updatable",
+        [
+            pytest.param(
+                {**IDENTITY, "unit": "g", "caller_asserted": False},
+                IDENTITY,
+                "same",
+                True,
+                id="the same import, samples and column",
+            ),
+            pytest.param(
+                IDENTITY,
+                {**IDENTITY, "import_id": "ef" * 32},
+                "other",
+                False,
+                id="another import",
+            ),
+            pytest.param(
+                IDENTITY,
+                {**IDENTITY, "samples_digest": "01" * 32},
+                "other",
+                False,
+                id="other samples",
+            ),
+            pytest.param(
+                IDENTITY,
+                {**IDENTITY, "column": 2},
+                "other",
+                False,
+                id="another column",
+            ),
+            pytest.param(
+                {"import_id": IDENTITY["import_id"]},
+                IDENTITY,
+                "other",
+                False,
+                id="a stored signal that shows only the import",
+            ),
+            pytest.param(
+                {key: IDENTITY[key] for key in ("import_id", "samples_digest")},
+                {key: IDENTITY[key] for key in ("import_id", "samples_digest")},
+                "same",
+                True,
+                id="no column on either side",
+            ),
+            pytest.param(
+                None, IDENTITY, "other", False, id="a signal that was not imported"
+            ),
+            pytest.param(IDENTITY, {}, "other", False, id="an empty provenance"),
+            pytest.param(
+                {},
+                {},
+                "same",
+                False,
+                id="an empty provenance on both sides",
+            ),
+            pytest.param(
+                None,
+                {},
+                "same",
+                False,
+                id="an empty provenance and a signal that was not imported",
+            ),
+            pytest.param(
+                {"samples_digest": IDENTITY["samples_digest"], "column": 1},
+                {"samples_digest": IDENTITY["samples_digest"], "column": 1},
+                "same",
+                False,
+                id="no import on either side",
+            ),
+        ],
+    )
+    def test_the_two_uses_agree_except_on_a_signal_that_shows_no_import(
+        self, repo, service, stored, wanted, presence, updatable
+    ):
+        repo.insert_decoded([channel_item(stored)])
+        info = repo.get_signal_info("held")
+        assert info["import_provenance"] == stored
+        item = channel_item(wanted)
+        assert service._presence(item) == presence
+        assert _same_channel(info["import_provenance"], wanted) is updatable
+        # The update acts on that answer: a statement reaches the stored
+        # signal only when it is this channel and shows its import.
+        stating = channel_item({**wanted, "speed_reference": SHOWN_MEASURED})
+        changed = service._align_speed_statement(stating)
+        assert (changed is not None) is updatable
+        after = repo.get_signal_info("held")["import_provenance"]
+        if updatable:
+            assert after == {**stored, "speed_reference": SHOWN_MEASURED}
+        else:
+            assert after == stored
+
+    def test_an_id_that_holds_nothing_is_absent(self, service):
+        item = channel_item(IDENTITY)
+        assert service._presence(item) == "absent"
+        assert service._align_speed_statement(item) is None
 
 
 # ---------------------------------------------------------------------------
@@ -1564,6 +2069,69 @@ class TestTools:
             )["record"]
             assert record["speed_reference"] is None
             assert [a["speed_reference"] for a in record["attestations"]] == [None]
+
+    @pytest.mark.anyio
+    async def test_a_recorded_statement_without_a_source_is_shown_as_none(
+        self, write, clean_store
+    ):
+        """An import record is a file, and a line of it may not be one the
+        server wrote. A confirmation whose speed reference names no source
+        states nothing that can be shown: the record view shows none for it
+        and keeps the statement of the stored channels."""
+        path = speed_file(write)
+        async with Client(server(), mode="legacy") as client:
+            _, imported = await import_over_mcp(client, path, configuration(MEASURED))
+            import_id = imported["import_id"]
+            store = ImportRecordStore(config.get_import_dir())
+            (attested,) = events(store.read(import_id), "attestation")
+            unreadable = copy.deepcopy(attested)
+            unreadable["attestation"]["speed_reference"] = {"accuracy_pct": "0.5"}
+            store.append_event(import_id, "attestation", unreadable)
+            record = (await ok(client, "get_signal_imports", {"import_id": import_id}))[
+                "record"
+            ]
+        assert [a["speed_reference"] for a in record["attestations"]] == [
+            SHOWN_MEASURED,
+            None,
+        ]
+        assert record["speed_reference"] == SHOWN_MEASURED
+
+    @pytest.mark.anyio
+    async def test_a_recorded_channel_without_a_provenance_states_nothing(
+        self, write, clean_store
+    ):
+        """The record's latest outcome holds a channel with no provenance (a
+        line the server does not write). It shows no statement and no check
+        result, and importing again records both."""
+        path = speed_file(write)
+        async with Client(server(), mode="legacy") as client:
+            _, imported = await import_over_mcp(client, path, configuration(MEASURED))
+            import_id = imported["import_id"]
+            signal_id = imported["channels"][0]["signal_id"]
+            store = ImportRecordStore(config.get_import_dir())
+            (outcome,) = events(store.read(import_id), "outcome")
+            bare = copy.deepcopy(outcome)
+            del bare["channels"][0]["provenance"]
+            store.append_event(import_id, "outcome", bare)
+            record = (await ok(client, "get_signal_imports", {"import_id": import_id}))[
+                "record"
+            ]
+            assert record["speed_reference"] is None
+            assert record["acquisition_completeness"] is None
+
+            _, again = await import_over_mcp(client, path, configuration(MEASURED))
+            assert again["status"] == "already_imported"
+            assert again["notices"] == [UPDATED_NOTICE, RESTATED_NOTICE]
+            record = (await ok(client, "get_signal_imports", {"import_id": import_id}))[
+                "record"
+            ]
+            assert record["speed_reference"] == SHOWN_MEASURED
+            assert record["acquisition_completeness"] == {
+                "partial_acquisition": False,
+                "excluded_rows": [],
+            }
+            info = await ok(client, "get_signal_info", {"signal_id": signal_id})
+            assert info["import_provenance"]["speed_reference"] == SHOWN_MEASURED
 
     @pytest.mark.anyio
     async def test_the_refusals_reach_a_client_in_the_servers_words(

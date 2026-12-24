@@ -185,9 +185,13 @@ changes the `import_digest`, so validate again after changing it.
 
 Importing the same file and interpretation again with another source or
 accuracy, or with none, updates the import record and the stored signals. On a
-signal the store already holds, only the statement changes, together with the
-basis recorded for `defaults.rpm` when the new configuration gives the speed
-another basis; the import's notice names that change. Restoring an import by
+signal the store already holds, the statement changes, together with two values
+that describe it: the basis recorded for `defaults.rpm`, when the new
+configuration gives the speed another basis, and `caller_asserted`, which
+becomes true when the new statement is sent through the MCP tools and the
+signal was not caller-asserted before. No later statement sets
+`caller_asserted` back to false. Nothing else the stored signal shows changes,
+and the import's notice names each of these two changes. Restoring an import by
 `import_id` stores the statement the record carries, brings a signal the store
 still holds in line with it, and says so in a notice.
 
