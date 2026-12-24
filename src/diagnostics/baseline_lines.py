@@ -75,13 +75,15 @@ duration.
 A line. A record has a line at a tested frequency when the bearing check's own
 ``state`` for that frequency on the compared part of that record is
 ``supported``. ``unconfirmed`` and ``shared`` (a significant line the check
-does not attribute), ``absent`` and ``not_testable`` are not a line here. The
-compared part of each record is checked by the same function, with the same
-tolerance and corroboration rule, as the bearing check itself, at that
-record's own speed: the comparison cannot hold a line the check does not, or
-miss one it has. Each row carries both states. When the current record is the
-longer one, they are the states of its compared part, which can differ from
-the states the bearing check gives the whole record.
+does not attribute), ``absent`` and ``not_testable`` are not a line for the
+comparison. :func:`significant_lines` reads the amplitude of the line in
+``supported``, ``unconfirmed`` and ``shared`` for the rows of the bearing
+check. The compared part of each record is checked by the same function, with
+the same tolerance and corroboration rule, as the bearing check itself, at
+that record's own speed: the comparison cannot hold a line the check does not,
+or miss one it has. Each row carries both states. When the current record is
+the longer one, they are the states of its compared part, which can differ
+from the states the bearing check gives the whole record.
 
 An amplitude. The line is the strongest bin of the check's own search window
 on the check's own envelope spectrum (same band, same method), read with
@@ -115,7 +117,8 @@ from ..signal_processing.spectral import (
     LINE_INTERPOLATED,
     SpectralLine,
     envelope_amplitude_scale,
-    envelope_spectrum_arrays,
+    envelope_analysis_arrays,
+    envelope_line_with_ratio_to_mean,
     estimate_lines,
     resolve_envelope_band,
 )
@@ -132,6 +135,7 @@ __all__ = [
     "BLOCK_STATUSES",
     "LINE_STATUSES",
     "LINE_STATE",
+    "SIGNIFICANT_LINE_STATES",
     "LIMITATION",
     "CODE_ASSET_DIFFERS",
     "CODE_POINT_DIFFERS",
@@ -144,6 +148,7 @@ __all__ = [
     "BaselineLine",
     "BaselineComparison",
     "compare_with_baseline",
+    "significant_lines",
 ]
 
 #: The two statuses of a comparison.
@@ -165,6 +170,11 @@ LINE_STATUSES: tuple[str, ...] = (
 
 #: The state of the bearing check that counts as a line.
 LINE_STATE = "supported"
+
+#: The states of the bearing check in which it read a significant line at the
+#: tested frequency, whether or not the line supports the hypothesis: the
+#: states :func:`significant_lines` reads an amplitude in.
+SIGNIFICANT_LINE_STATES: tuple[str, ...] = (LINE_STATE, "unconfirmed", "shared")
 
 #: The fixed sentence every result carries.
 LIMITATION = (
@@ -315,8 +325,8 @@ LINE_FIELD_DESCRIPTIONS: dict[str, str] = {
     "reading_now": (
         "`interpolated` when the amplitude was interpolated between frequency "
         "bins; `lower_bound` when it could not be and the value is the largest "
-        "bin, which a line between two bins exceeds by up to 15 %; null without "
-        "a line."
+        "bin, which for a single line can be up to 15 % below the line; null "
+        "without a line."
     ),
     "reading_in_baseline": "The same for the baseline record.",
     "ratio_db": (
@@ -675,27 +685,36 @@ def _check(
 
 
 def _readings(
-    record: Recording,
+    samples: Any,
+    sampling_rate: float,
     summary: Mapping[str, Any],
     expected: Optional[Mapping[str, float]],
     tolerance_pct: float,
+    states: tuple[str, ...] = (LINE_STATE,),
 ) -> list[_Reading]:
-    """Every tested frequency of *summary* in *record*, in the check's order.
+    """Every tested frequency of *summary* in a record, in the check's order.
 
     The envelope spectrum is the check's: the same validated samples, band
-    and function. It is computed only when the check supports a line.
+    and function. It is computed only when a check is in one of *states*.
+    Each line read carries its ratio to the mean of that envelope
+    (``ratio_to_mean``), set by the function the envelope analysis sets it
+    with.
 
     Args:
-        record: The record *summary* was computed on.
+        samples: The record *summary* was computed on.
+        sampling_rate: Its sampling frequency (Hz).
         summary: The bearing check's summary of that record.
         expected: The expected frequencies given to the check, by label, on
             the explicit-frequencies route; None on the other routes, where
             the summary echoes the computed ones.
         tolerance_pct: The tolerance the check ran with.
+        states: The states of the check whose line is read; the comparison
+            reads the lines the check supports.
     """
-    fs = float(record.sampling_rate)
+    fs = float(sampling_rate)
     echoed = summary["bearing_frequencies"]
     spectrum: Optional[tuple[np.ndarray, np.ndarray, int]] = None
+    envelope_mean = 0.0
     readings: list[_Reading] = []
     for check in summary["fault_checks"]:
         label = check["fault_type"]
@@ -706,16 +725,69 @@ def _readings(
             label, expected_hz, FAULT_TYPE_CANONICAL.get(label.upper())
         ).line_hz
         line: Optional[SpectralLine] = None
-        if check["state"] == LINE_STATE:
+        if check["state"] in states:
             if spectrum is None:
-                samples = validate_signal_and_fs(record.samples, fs)
-                freqs, mags = envelope_spectrum_arrays(
-                    samples, fs, resolve_envelope_band(fs, None)
+                validated = validate_signal_and_fs(samples, fs)
+                _, envelope, freqs, mags = envelope_analysis_arrays(
+                    validated, fs, resolve_envelope_band(fs, None)
                 )
-                spectrum = (freqs, mags, len(samples))
-            line = _read_line(*spectrum, fs, line_hz, tolerance_pct, check)
+                spectrum = (freqs, mags, len(validated))
+                envelope_mean = float(np.mean(envelope))
+            line = envelope_line_with_ratio_to_mean(
+                _read_line(*spectrum, fs, line_hz, tolerance_pct, check),
+                envelope_mean,
+            )
         readings.append(_Reading(label, line_hz, check["state"], line))
     return readings
+
+
+def significant_lines(
+    samples: Any,
+    sampling_rate: float,
+    summary: Mapping[str, Any],
+    expected: Optional[Mapping[str, float]],
+    tolerance_pct: float,
+) -> list[Optional[SpectralLine]]:
+    """The envelope line of each tested frequency of a finished bearing check.
+
+    For a check whose state is one of :data:`SIGNIFICANT_LINE_STATES`, the
+    line at its tested frequency on the whole record, read as the comparison
+    reads a line (see "An amplitude" in the module docstring): its amplitude
+    is that of the envelope oscillation, in the unit of the signal, its
+    status says whether the amplitude was interpolated or is a lower bound,
+    and its ``ratio_to_mean`` is that amplitude over the mean of the envelope.
+    The states are those in which the check read a significant line, whether
+    or not it supports the hypothesis, so a line is not evidence of a fault.
+
+    Args:
+        samples: The record *summary* was computed on, whole.
+        sampling_rate: Its sampling frequency (Hz).
+        summary: The bearing check's summary of that record; read, never
+            modified.
+        expected: The expected frequencies given to the check, by label, on
+            the explicit-frequencies route; None on the other routes, where
+            the summary echoes the computed ones.
+        tolerance_pct: The tolerance the check ran with.
+
+    Returns:
+        One entry per check of *summary*, in its order: the line, or None
+        for a check in another state (``absent``, ``not_testable``).
+
+    Raises:
+        RuntimeError: If a line read here is not the line the check reports
+            (see :func:`_read_line`).
+    """
+    return [
+        reading.line
+        for reading in _readings(
+            samples,
+            sampling_rate,
+            summary,
+            expected,
+            tolerance_pct,
+            SIGNIFICANT_LINE_STATES,
+        )
+    ]
 
 
 def _read_line(
@@ -727,7 +799,7 @@ def _read_line(
     tolerance_pct: float,
     check: Mapping[str, Any],
 ) -> SpectralLine:
-    """The line of a supported check, read as an amplitude of the signal.
+    """The line of a check that found one, read as an amplitude of the signal.
 
     The peak is the strongest bin of the check's search window, selected as
     the check selects it.
@@ -742,7 +814,7 @@ def _read_line(
         raise RuntimeError(
             f"The envelope line read for {check['fault_type']} lies at "
             f"{float(freqs[peak]):.3f} Hz, the bearing check reports it at "
-            f"{check['line_peak_hz']} Hz: the comparison and the check no longer "
+            f"{check['line_peak_hz']} Hz: the reading and the check no longer "
             f"read the same spectrum."
         )
     (line,) = estimate_lines(
@@ -1033,8 +1105,20 @@ def compare_with_baseline(
     )
     if too_short:
         return replace(over_the_duration, reasons=too_short)
-    now = _readings(part_now, summary_now, frequencies, tolerance_pct)
-    then = _readings(part_then, summary_then, baseline_frequencies, tolerance_pct)
+    now = _readings(
+        part_now.samples,
+        part_now.sampling_rate,
+        summary_now,
+        frequencies,
+        tolerance_pct,
+    )
+    then = _readings(
+        part_then.samples,
+        part_then.sampling_rate,
+        summary_then,
+        baseline_frequencies,
+        tolerance_pct,
+    )
     return replace(
         over_the_duration,
         status=STATUS_COMPARED,

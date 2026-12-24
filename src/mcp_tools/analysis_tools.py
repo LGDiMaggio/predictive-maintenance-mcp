@@ -16,7 +16,7 @@ notifications; any fact a caller needs is carried by the return value.
 """
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -35,6 +35,9 @@ from ..models import (
 )
 from ..signal_processing.spectral import (
     HAMMING_WINDOW,
+    LINE_INTERPOLATED,
+    LINE_LOWER_BOUND,
+    SpectralLine,
     amplitude_spectrum,
     compute_psd as _compute_psd,
     compute_stft_spectrogram as _compute_stft,
@@ -75,6 +78,33 @@ _ENVELOPE_READING = (
     "  depth. Above 1 the envelope is impulsive and the ratio is not a depth.",
     "- A peak is a line of this spectrum, not a finding about the machine.",
 )
+
+
+def _line_fields(line: SpectralLine) -> dict[str, Any]:
+    """The typed reading of a listed peak, from the line its note describes.
+
+    The numbers are those of the text of ``describe_line`` for the same
+    line: its amplitude when the line was interpolated or is given as a
+    lower bound, its frequency when it was interpolated, and how it was
+    read. A peak that is not read as a line of its own (within the main lobe
+    or the sidelobes of a stronger line) has no amplitude: the largest bin
+    its note names includes part of that other line.
+
+    Returns:
+        ``amplitude``, ``interpolated_frequency_hz`` and ``amplitude_reading``
+        of a ``SpectralPeak``.
+    """
+    return {
+        "amplitude": (
+            line.amplitude
+            if line.status in (LINE_INTERPOLATED, LINE_LOWER_BOUND)
+            else None
+        ),
+        "interpolated_frequency_hz": (
+            line.frequency_hz if line.status == LINE_INTERPOLATED else None
+        ),
+        "amplitude_reading": line.status,
+    }
 
 
 def _select_segment(
@@ -278,6 +308,7 @@ async def analyze_fft(
                 magnitude=round(mag_val, 6),
                 magnitude_db=round(mag_db, 2),
                 note=note,
+                **_line_fields(line),
             )
         )
 
@@ -297,6 +328,7 @@ async def analyze_fft(
         sampling_rate=sampling_rate,
         num_samples=N,
         frequency_resolution=frequency_resolution,
+        amplitude_unit=info.signal_unit,
     )
 
 
@@ -423,7 +455,10 @@ async def analyze_envelope(
         num_peaks=num_peaks,
         signal_unit=info.signal_unit,
     )
-    top_peaks = [SpectralPeak(**p) for p in result["top_peaks"]]
+    top_peaks = [
+        SpectralPeak(**peak, **_line_fields(line))
+        for peak, line in zip(result["top_peaks"], result["lines"])
+    ]
 
     unit = info.signal_unit
 
@@ -481,6 +516,7 @@ async def analyze_envelope(
         filter_band=(filter_low, filter_high),
         top_peaks=top_peaks,
         diagnosis="\n".join(diagnosis_lines),
+        amplitude_unit=unit,
     )
 
 

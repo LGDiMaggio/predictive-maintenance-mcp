@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Line amplitudes as numbers.** Each peak of `analyze_fft` and `analyze_envelope` gains
+  `amplitude`, `interpolated_frequency_hz` and `amplitude_reading`, and each result names the
+  unit in `amplitude_unit`. Each row of `check_bearing_faults`, and of the bearing block of
+  `diagnose_vibration`, gains `envelope_line_amplitude`, `envelope_line_reading` and
+  `envelope_modulation_depth`, the ratio of that amplitude to the mean of the envelope. A
+  value that could not be read is null, never 0. A small modulation depth is not evidence of
+  a healthy bearing, and a large one is not evidence of damage. No existing value, state or
+  recommendation changes.
 - `check_bearing_faults` returns two new report-only blocks. No other field of
   the result depends on either, and neither is computed for the snapshots of
   the asset history or for the reports.
