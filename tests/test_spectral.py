@@ -3,13 +3,17 @@
 import numpy as np
 import pytest
 from scipy.fft import fft, fftfreq
+from scipy.signal import butter, hilbert, sosfiltfilt
 
+from predictive_maintenance_mcp.signal_processing import spectral
 from predictive_maintenance_mcp.signal_processing.spectral import (
     amplitude_near_frequency,
     amplitude_spectrum,
     compute_psd,
     compute_stft_spectrogram,
     compute_envelope_spectrum,
+    envelope_analysis_arrays,
+    envelope_spectrum_arrays,
     select_leading_segment,
     validate_bandpass_band,
 )
@@ -448,3 +452,982 @@ class TestEnvelopeDetrendWindow:
                     f"DC-skirt artifact at {p['frequency_hz']} Hz "
                     f"({p['magnitude_db']} dB)"
                 )
+
+
+# ---------------------------------------------------------------------------
+# Peaks read as lines of the signal. Every expected value below follows from
+# how the signal is built (a sine of stated amplitude and frequency; a
+# carrier whose amplitude is modulated with a stated depth), never from the
+# engine.
+# ---------------------------------------------------------------------------
+
+AM_FS = 12000.0
+AM_CARRIER_HZ = 3000.0
+
+#: Window name -> (the engine's description of it, the numpy builder the two
+#: spectra use).
+WINDOWS = {
+    "hamming": (spectral.HAMMING_WINDOW, np.hamming),
+    "hann": (spectral.HANN_WINDOW, np.hanning),
+}
+
+
+def _windowed_spectrum(samples: np.ndarray, window_name: str):
+    """Positive bins of ``|FFT(samples * window)|`` and the factor from them
+    to amplitudes: ``2 / sum(window)``, written out here from numpy alone."""
+    n = samples.size
+    weights = WINDOWS[window_name][1](n)
+    values = np.abs(fft(samples * weights))[1 : (n - 1) // 2 + 1]
+    return values, 2.0 / float(np.sum(weights))
+
+
+def _tone(amplitude: float, bins: float, n: int, phase: float = 0.7) -> np.ndarray:
+    """A sine of the stated amplitude, *bins* cycles long over *n* samples."""
+    return amplitude * np.cos(2 * np.pi * bins * np.arange(n) / n + phase)
+
+
+def _lines(samples: np.ndarray, window_name: str, num_lines: int = 20, **kwargs):
+    values, scale = _windowed_spectrum(samples, window_name)
+    return spectral.find_spectral_lines(
+        values,
+        num_lines,
+        samples.size,
+        AM_FS / samples.size,
+        WINDOWS[window_name][0],
+        scale,
+        **kwargs,
+    )
+
+
+def _modulated_carrier(
+    depth: float,
+    seconds: float,
+    carrier_amplitude: float = 1.0,
+    rate_hz: float = 100.0,
+) -> np.ndarray:
+    """``E0 (1 + m cos(2 pi fm t)) sin(2 pi fc t)``: the envelope is
+    ``E0 (1 + m cos(2 pi fm t))``, of mean ``E0``, with one line of
+    amplitude ``E0 m`` at ``fm``."""
+    t = np.arange(int(round(AM_FS * seconds))) / AM_FS
+    envelope = carrier_amplitude * (1.0 + depth * np.cos(2 * np.pi * rate_hz * t))
+    return envelope * np.sin(2 * np.pi * AM_CARRIER_HZ * t)
+
+
+def _strongest(result: dict):
+    """The strongest peak of ``compute_envelope_spectrum`` and its line."""
+    return max(
+        zip(result["top_peaks"], result["lines"]), key=lambda pair: pair[0]["magnitude"]
+    )
+
+
+class TestWindowGains:
+    @pytest.mark.parametrize("n", [3, 4, 10, 1001, 12000])
+    def test_coherent_gain_is_the_mean_of_the_window(self, n):
+        assert spectral.hamming_coherent_gain(n) == pytest.approx(
+            float(np.sum(np.hamming(n))) / n, rel=1e-12
+        )
+
+    @pytest.mark.parametrize("n", [2, 1, 0, -5])
+    def test_coherent_gain_needs_three_samples(self, n):
+        with pytest.raises(ValueError, match="at least 3 samples"):
+            spectral.hamming_coherent_gain(n)
+
+    @pytest.mark.parametrize("n", [3, 4, 28, 1001, 12000])
+    def test_envelope_scale_is_two_over_the_sum_of_the_window(self, n):
+        assert spectral.envelope_amplitude_scale(n) == pytest.approx(
+            2.0 / float(np.sum(np.hanning(n))), rel=1e-12
+        )
+
+    @pytest.mark.parametrize("n", [2, 1, 0, -3])
+    def test_envelope_scale_needs_three_samples(self, n):
+        with pytest.raises(ValueError, match="at least 3 samples"):
+            spectral.envelope_amplitude_scale(n)
+
+    def test_amplitude_spectrum_over_the_coherent_gain_is_two_x_over_sum_w(self):
+        """The factor ``analyze_fft`` hands to the line reading."""
+        rng = np.random.default_rng(3)
+        samples = rng.standard_normal(4001)
+        _, mags = amplitude_spectrum(samples, AM_FS)
+        values, scale = _windowed_spectrum(samples, "hamming")
+        np.testing.assert_allclose(
+            mags / spectral.hamming_coherent_gain(samples.size),
+            values * scale,
+            rtol=1e-12,
+        )
+
+
+class TestWindowTransform:
+    """The transform of the windows as numpy builds them (symmetric form)."""
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    @pytest.mark.parametrize("n", [28, 29, 1000, 1001])
+    def test_matches_the_window_as_numpy_builds_it(self, window_name, n):
+        window, builder = WINDOWS[window_name]
+        weights = builder(n)
+        k = np.arange(n)
+        for offset in np.linspace(-6.0, 6.0, 241):
+            direct = abs(np.sum(weights * np.exp(-2j * np.pi * offset * k / n)))
+            direct /= np.sum(weights)
+            assert abs(spectral.window_transform(offset, n, window)) == pytest.approx(
+                direct, abs=1e-12
+            ), offset
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    def test_tends_to_the_closed_form_of_the_periodic_window(self, window_name):
+        """``sinc(x) (a0 - c x^2) / (a0 (1 - x^2))``, ``c = a0 - a1``: the
+        difference falls as ``1 / n``, and is not negligible on a short
+        record."""
+        window, _ = WINDOWS[window_name]
+        c = window.a0 - window.a1
+        offsets = [x for x in np.linspace(0.0, 6.0, 121) if abs(x - 1.0) > 1e-9]
+
+        def worst(n: int) -> float:
+            return max(
+                abs(
+                    spectral.window_transform(x, n, window)
+                    - np.sinc(x) * (window.a0 - c * x * x) / (window.a0 * (1 - x * x))
+                )
+                for x in offsets
+            )
+
+        assert worst(100_000) < 1e-5
+        assert worst(1000) < 1e-3
+        assert worst(28) > 1e-2
+
+    @pytest.mark.parametrize(
+        "window_name, reading", [("hamming", 0.8174), ("hann", 0.8488)]
+    )
+    def test_half_a_bin_off_reads_the_scalloping_loss(self, window_name, reading):
+        """The largest bin of a line midway between two bins: 18 % low with
+        the Hamming window, 15 % low with the Hann window. The values are
+        those of the closed form at ``x = 0.5``."""
+        window, _ = WINDOWS[window_name]
+        c = window.a0 - window.a1
+        closed_form = np.sinc(0.5) * (window.a0 - c / 4.0) / (window.a0 * 0.75)
+        assert closed_form == pytest.approx(reading, abs=1e-4)
+        assert spectral.window_transform(0.5, 12000, window) == pytest.approx(
+            closed_form, abs=1e-4
+        )
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    @pytest.mark.parametrize("n", [64, 65, 1000, 1001])
+    def test_sidelobe_bound_holds_everywhere_outside_the_main_lobe(
+        self, window_name, n
+    ):
+        """Against the transform of the window itself, sampled 32 times per
+        bin from 2 bins to ``n - 2`` bins."""
+        window, builder = WINDOWS[window_name]
+        weights = builder(n)
+        pad = 32
+        transform = np.abs(fft(weights, n * pad)) / np.sum(weights)
+        offsets = np.arange(n * pad) / pad
+        outside = (offsets >= 2.0) & (offsets <= n - 2.0)
+        bound = spectral.sidelobe_bound(offsets[outside], n, window)
+        # 1e-13: the rounding of the FFT where the transform vanishes.
+        assert np.all(transform[outside] <= bound * (1.0 + 1e-9) + 1e-13)
+        # The bound is reached at the top of each sidelobe, not a loose one.
+        near = offsets[outside] <= 20.0
+        assert np.max(transform[outside][near] / bound[near]) > 0.99
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    def test_sidelobe_bound_tends_to_its_closed_form(self, window_name):
+        """``|a0 - c x^2| / (a0 pi |x| |1 - x^2|)`` for many samples."""
+        window, _ = WINDOWS[window_name]
+        c = window.a0 - window.a1
+        x = np.linspace(3.0, 60.0, 400)
+        closed_form = np.abs(window.a0 - c * x * x) / (
+            window.a0 * np.pi * x * np.abs(1 - x * x)
+        )
+        np.testing.assert_allclose(
+            spectral.sidelobe_bound(x, 1_000_000, window), closed_form, rtol=1e-3
+        )
+
+    def test_sidelobe_bound_is_zero_inside_the_main_lobe_and_repeats(self):
+        n = 1000
+        window = spectral.HAMMING_WINDOW
+        inside = spectral.sidelobe_bound(np.array([0.0, 0.5, -1.9, 1.99]), n, window)
+        assert np.all(inside == 0.0)
+        # The spectrum of a sampled record repeats every n bins.
+        assert np.all(
+            spectral.sidelobe_bound(np.array([n - 1.0, n + 1.5]), n, window) == 0.0
+        )
+        np.testing.assert_allclose(
+            spectral.sidelobe_bound(np.array([7.3, -7.3, n + 7.3]), n, window),
+            spectral.sidelobe_bound(np.array([7.3]), n, window)[0],
+            rtol=1e-9,
+        )
+
+
+#: Offsets of a line from its nearest bin, both sides.
+BIN_OFFSETS = [round(0.1 * k, 1) for k in range(-5, 6)]
+
+
+class TestLineInterpolation:
+    """A sine of amplitude A reads A wherever it falls between two bins."""
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    @pytest.mark.parametrize("n", [4000, 4001])
+    @pytest.mark.parametrize("offset", BIN_OFFSETS)
+    def test_noise_free_sine_reads_its_amplitude_and_frequency(
+        self, window_name, n, offset
+    ):
+        amplitude, position = 2.5, 400.0 + offset
+        lines = _lines(_tone(amplitude, position, n), window_name)
+
+        assert len(lines) == 1
+        (line,) = lines
+        assert line.status == spectral.LINE_INTERPOLATED
+        assert line.reason == ""
+        assert line.amplitude == pytest.approx(amplitude, rel=0.005)
+        bin_hz = AM_FS / n
+        assert abs(line.frequency_hz / bin_hz - position) <= 0.02
+        # The largest bin alone never exceeds the line.
+        assert line.bin_amplitude <= amplitude * (1.0 + 1e-6)
+        assert abs(line.bin_frequency_hz / bin_hz - position) <= 0.5 + 1e-9
+
+    @pytest.mark.parametrize(
+        "window_name, percent_low", [("hamming", 18), ("hann", 15)]
+    )
+    def test_the_largest_bin_alone_reads_up_to_18_or_15_percent_low(
+        self, window_name, percent_low
+    ):
+        """What the interpolation removes: midway between two bins the
+        largest bin is low by the scalloping loss of the window."""
+        (line,) = _lines(_tone(1.0, 400.5, 4000), window_name)
+        assert round(100.0 * (1.0 - line.bin_amplitude)) == percent_low
+        assert round(100.0 * line.worst_case_low) == percent_low
+        assert line.amplitude == pytest.approx(1.0, rel=0.005)
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    def test_same_line_reads_the_same_at_three_record_lengths(self, window_name):
+        """A 1000.47 Hz sine of amplitude 1.7, 0.5 s, 2 s and 10 s long: off
+        a bin at every length, by 0.235, 0.06 and 0.3 of a bin."""
+        readings, largest_bins = [], []
+        for seconds in (0.5, 2.0, 10.0):
+            n = int(AM_FS * seconds)
+            (line,) = _lines(_tone(1.7, 1000.47 * seconds, n), window_name)
+            readings.append(line.amplitude)
+            largest_bins.append(line.bin_amplitude)
+        assert readings == pytest.approx([1.7, 1.7, 1.7], rel=1e-3)
+        # The largest bins alone differ by several percent between lengths.
+        assert max(largest_bins) / min(largest_bins) > 1.05
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    def test_noisy_sine_stays_within_the_noise_of_its_bins(self, window_name):
+        """White noise of standard deviation ``sigma`` puts, in each
+        quadrature of a gain-corrected bin, a deviation
+        ``s = sigma sqrt(2 sum(w^2)) / sum(w)``. The estimate is built from
+        two such bins. Stated bounds over 60 seeded records: every amplitude
+        within ``5 s`` of the truth, every frequency within ``5 s / A``
+        bins, and a root-mean-square amplitude error below ``1.5 s``."""
+        window, builder = WINDOWS[window_name]
+        n, amplitude, sigma = 4000, 1.0, 0.05
+        weights = builder(n)
+        s = sigma * np.sqrt(2.0 * np.sum(weights**2)) / np.sum(weights)
+        assert s < 0.002  # the bounds below are tighter than 1 % of the line
+
+        errors = []
+        for seed in range(60):
+            position = 400.0 + BIN_OFFSETS[seed % len(BIN_OFFSETS)]
+            noise = sigma * np.random.default_rng([8421, seed]).standard_normal(n)
+            lines = _lines(_tone(amplitude, position, n) + noise, window_name)
+            line = max(lines, key=lambda found: found.bin_amplitude)
+            assert line.status == spectral.LINE_INTERPOLATED, seed
+            assert abs(line.amplitude - amplitude) <= 5.0 * s, seed
+            assert abs(line.frequency_hz / (AM_FS / n) - position) <= 5.0 * s, seed
+            errors.append(line.amplitude - amplitude)
+        assert np.sqrt(np.mean(np.square(errors))) < 1.5 * s
+
+
+class TestLineConditions:
+    """Where the conditions of the estimate fail, the peak keeps its largest
+    bin and says why."""
+
+    def test_peak_two_bins_from_0_hz_is_a_lower_bound(self):
+        """A sine 2.3 bins long: its peak has one analyzed bin below it."""
+        lines = _lines(_tone(1.0, 2.3, 4000), "hamming")
+        line = lines[0]
+        assert line.bin_index == 1
+        assert line.status == spectral.LINE_LOWER_BOUND
+        assert line.reason == ("peak within two bins of the end of the analyzed range")
+        assert line.amplitude == line.bin_amplitude
+        assert line.frequency_hz == line.bin_frequency_hz
+
+    def test_peak_two_bins_from_the_end_of_the_range_is_a_lower_bound(self):
+        samples = _tone(1.0, 400.3, 4000)
+        values, scale = _windowed_spectrum(samples, "hamming")
+        # Range cut one bin above the peak bin (bin 400 is index 399).
+        cut = spectral.find_spectral_lines(
+            values, 20, 4000, 3.0, spectral.HAMMING_WINDOW, scale, analyzed_bins=401
+        )
+        (line,) = cut
+        assert line.bin_index == 399
+        assert line.status == spectral.LINE_LOWER_BOUND
+        assert 0.82 <= line.amplitude <= 1.0
+        # One bin more and the same peak is interpolated.
+        (line,) = spectral.find_spectral_lines(
+            values, 20, 4000, 3.0, spectral.HAMMING_WINDOW, scale, analyzed_bins=402
+        )
+        assert line.status == spectral.LINE_INTERPOLATED
+        assert line.amplitude == pytest.approx(1.0, rel=0.005)
+
+    def test_weaker_of_two_lines_three_bins_apart_is_not_interpolated(self):
+        """The main lobes overlap: the bins beside the weaker peak do not
+        fall away towards the stronger line."""
+        n = 4000
+        samples = _tone(1.0, 400.2, n) + _tone(0.5, 403.2, n, phase=1.7)
+        lines = _lines(samples, "hamming")
+        strong, weak = lines[0], lines[1]
+        assert strong.status == spectral.LINE_INTERPOLATED
+        assert strong.amplitude == pytest.approx(1.0, rel=0.01)
+        assert weak.status == spectral.LINE_LOWER_BOUND
+        assert weak.reason == (
+            "the bins around the peak do not have the shape of one stationary line"
+        )
+        assert weak.amplitude == weak.bin_amplitude
+
+    def test_larger_neighbour_too_low_for_a_line_is_not_interpolated(self):
+        """A lone bin: no window spreads a stationary line so little. A
+        neighbour short of the on-bin value by less than the tolerance is
+        read as a line on the bin."""
+        window = spectral.HANN_WINDOW
+        on_bin = spectral.window_transform(1.0, 4000, window)
+        assert on_bin == pytest.approx(0.5, abs=1e-3)
+
+        def read(neighbour: float):
+            values = np.zeros(41)
+            values[19:22] = [neighbour, 1.0, neighbour]
+            (line,) = spectral.estimate_lines(values, [20], 4000, 1.0, window, 2.0)
+            return line
+
+        assert read(0.2).status == spectral.LINE_LOWER_BOUND
+        assert read(0.2).amplitude == 2.0
+        close = read(on_bin - 0.5 * spectral.AMPLITUDE_TOLERANCE * (1.0 + on_bin))
+        assert close.status == spectral.LINE_INTERPOLATED
+        assert close.amplitude == pytest.approx(2.0, rel=1e-12)
+        assert close.frequency_hz == pytest.approx(21.0, rel=1e-12)
+        far = read(on_bin - 2.0 * spectral.AMPLITUDE_TOLERANCE * (1.0 + on_bin))
+        assert far.status == spectral.LINE_LOWER_BOUND
+
+    def test_a_bin_inside_the_main_lobe_of_a_stronger_line_is_unresolved(self):
+        """The bin beside the peak of one line, read as a peak of its own."""
+        samples = _tone(1.0, 400.0, 4000)
+        values, scale = _windowed_spectrum(samples, "hann")
+        strong, beside = spectral.estimate_lines(
+            values, [399, 400], 4000, 3.0, spectral.HANN_WINDOW, scale
+        )
+        assert strong.status == spectral.LINE_INTERPOLATED
+        assert beside.status == spectral.LINE_UNRESOLVED
+        assert beside.stronger_line_hz == pytest.approx(strong.frequency_hz)
+        assert beside.amplitude == beside.bin_amplitude
+
+    def test_a_sidelobe_maximum_is_attributed_to_its_line(self):
+        samples = _tone(1.0, 400.4, 4000)
+        values, scale = _windowed_spectrum(samples, "hamming")
+        # The local maximum of the sidelobes above the line.
+        candidates = [
+            i for i in range(401, 420) if values[i - 1] < values[i] > values[i + 1]
+        ]
+        strong, lobe = spectral.estimate_lines(
+            values, [399, candidates[0]], 4000, 3.0, spectral.HAMMING_WINDOW, scale
+        )
+        assert strong.status == spectral.LINE_INTERPOLATED
+        assert lobe.status == spectral.LINE_SIDELOBE
+        assert lobe.stronger_line_hz == pytest.approx(400.4 * 3.0, abs=0.06)
+        assert lobe.bin_amplitude < spectral.SIDELOBE_MARGIN * lobe.leakage_bound
+        assert lobe.bin_amplitude < 0.01  # Hamming sidelobes: below 1 % of the line
+
+    def test_leakage_of_a_stronger_line_is_reported_with_the_estimate(self):
+        """Two lines 6.3 bins apart: the weaker one is interpolated, and the
+        bound of what the stronger one leaks into it is stated. The estimate
+        is off by no more than that bound over the window's reading."""
+        n = 4000
+        samples = _tone(1.0, 400.2, n) + _tone(0.5, 406.5, n, phase=1.7)
+        strong, weak = _lines(samples, "hamming")
+        assert weak.status == spectral.LINE_INTERPOLATED
+        assert weak.stronger_line_hz == pytest.approx(strong.frequency_hz)
+        assert weak.leakage_bound > spectral.AMPLITUDE_TOLERANCE * weak.bin_amplitude
+        assert weak.leakage_bound < 0.01  # under 1 % of the stronger line
+        assert abs(weak.amplitude - 0.5) <= weak.leakage_bound / 0.8
+        assert strong.leakage_bound == 0.0 and strong.stronger_line_hz is None
+
+    def test_two_lines_closer_than_the_main_lobe_are_read_as_one(self):
+        """A stated limit, not a feature: 1.5 bins apart, the two lines merge
+        into one main lobe and the reading describes neither."""
+        n = 4000
+        samples = _tone(1.0, 400.2, n, phase=0.0) + _tone(0.8, 401.7, n, phase=0.0)
+        lines = _lines(samples, "hamming")
+        assert len(lines) == 1
+        assert lines[0].status == spectral.LINE_INTERPOLATED
+        assert lines[0].amplitude not in (
+            pytest.approx(1.0, rel=0.02),
+            pytest.approx(0.8, rel=0.02),
+        )
+
+
+class TestFindSpectralLines:
+    """The lines of a spectrum: interior local maxima, strongest first, the
+    sidelobes of a stronger line left out."""
+
+    def _find(self, values, num_lines=20, **kwargs):
+        return spectral.find_spectral_lines(
+            np.asarray(values, dtype=float),
+            num_lines,
+            4000,
+            1.0,
+            spectral.HAMMING_WINDOW,
+            1.0,
+            **kwargs,
+        )
+
+    def test_the_first_and_the_last_bin_are_never_peaks(self):
+        assert self._find([3.0, 1.0, 2.0, 5.0]) == []
+        assert [line.bin_index for line in self._find([3.0, 1.0, 4.0, 1.0, 5.0])] == [2]
+
+    def test_the_skirt_of_a_constant_offset_is_not_a_peak(self):
+        """Offset 2.5 and a sine of amplitude 1.0 at 120.3 bins. The first
+        bin, on the skirt of the offset, is the largest bin of the spectrum;
+        the only line is the sine."""
+        n = 4000
+        samples = 2.5 + _tone(1.0, 120.3, n)
+        values, scale = _windowed_spectrum(samples, "hamming")
+        assert int(np.argmax(values)) == 0
+        lines = spectral.find_spectral_lines(
+            values, 20, n, 3.0, spectral.HAMMING_WINDOW, scale
+        )
+        assert len(lines) == 1
+        assert lines[0].bin_index == 119
+        assert lines[0].amplitude == pytest.approx(1.0, rel=0.005)
+
+    def test_a_line_above_the_analyzed_range_is_not_a_peak_of_it(self):
+        """A sine at 400.4 bins and a range that ends below it: neither the
+        last bin, on the skirt of the line, nor the sidelobes of the line
+        inside the range are listed."""
+        n = 4000
+        values, scale = _windowed_spectrum(_tone(1.0, 400.4, n), "hamming")
+        for analyzed_bins in (398, 390, 300):
+            found = spectral.find_spectral_lines(
+                values,
+                20,
+                n,
+                3.0,
+                spectral.HAMMING_WINDOW,
+                scale,
+                analyzed_bins=analyzed_bins,
+            )
+            assert found == [], analyzed_bins
+        # A weaker line inside the range is still found.
+        values, scale = _windowed_spectrum(
+            _tone(1.0, 400.4, n) + _tone(0.05, 250.3, n), "hamming"
+        )
+        (line,) = spectral.find_spectral_lines(
+            values, 20, n, 3.0, spectral.HAMMING_WINDOW, scale, analyzed_bins=390
+        )
+        assert line.bin_index == 249
+        assert line.amplitude == pytest.approx(0.05, rel=0.01)
+
+    @pytest.mark.parametrize("window_name", sorted(WINDOWS))
+    @pytest.mark.parametrize("n", [4000, 4001])
+    @pytest.mark.parametrize("position", [100.1, 100.3, 100.45, 1500.2, 1500.4])
+    def test_one_line_without_noise_is_listed_once(self, window_name, n, position):
+        """A noise-free sine between two bins: the whole list holds the line
+        alone. With the Hamming window the spectrum has two more local
+        maxima, the first sidelobe on each side, 43 dB below the line."""
+        values, _ = _windowed_spectrum(_tone(1.0, position, n), window_name)
+        if window_name == "hamming":
+            interior = values[1:-1]
+            maxima = (interior > values[:-2]) & (interior > values[2:])
+            assert np.sum(maxima & (interior > 1e-3 * np.max(values))) == 3
+        lines = _lines(_tone(1.0, position, n), window_name)
+        assert [line.bin_index for line in lines] == [int(round(position)) - 1]
+
+    def test_two_lines_without_noise_are_listed_once_each(self):
+        """Two noise-free sines between bins, 800 bins apart, amplitudes 1.0
+        and 0.3: the list holds the two lines and nothing else."""
+        n = 4000
+        samples = _tone(1.0, 400.3, n) + _tone(0.3, 1200.45, n, phase=2.1)
+        lines = _lines(samples, "hamming")
+        assert [line.bin_index for line in lines] == [399, 1199]
+        assert lines[0].amplitude == pytest.approx(1.0, rel=0.005)
+        assert lines[1].amplitude == pytest.approx(0.3, rel=0.005)
+
+    @pytest.mark.parametrize("seconds", [1.0, 2.0, 10.0])
+    def test_a_sine_on_a_bin_without_noise_is_one_line(self, seconds):
+        n = int(AM_FS * seconds)
+        _, mags = amplitude_spectrum(_tone(1.0, 1000.0 * seconds, n), AM_FS)
+        lines = spectral.find_spectral_lines(
+            mags,
+            20,
+            n,
+            AM_FS / n,
+            spectral.HAMMING_WINDOW,
+            1.0 / spectral.hamming_coherent_gain(n),
+        )
+        assert [line.bin_frequency_hz for line in lines] == [pytest.approx(1000.0)]
+        assert lines[0].amplitude == pytest.approx(1.0, rel=1e-6)
+
+    def test_a_second_line_is_listed_above_the_sidelobes_and_not_below(self):
+        """50 bins from a line of amplitude 1 the Hamming sidelobes are
+        bounded by ``|a0 - c x^2| / (a0 pi x |1 - x^2|)``, about 0.001. A
+        second line of 0.05 stands far above twice that and is listed; one
+        of 0.0001 lies below it and is attributed to the sidelobes."""
+        n = 4000
+        bound = abs(0.54 - 0.08 * 50.0**2) / (0.54 * np.pi * 50.0 * (50.0**2 - 1))
+        assert 0.0009 < bound < 0.001
+        assert 0.0001 < spectral.SIDELOBE_MARGIN * bound < 0.05
+
+        listed = _lines(_tone(1.0, 400.3, n) + _tone(0.05, 450.4, n), "hamming")
+        assert [line.bin_index for line in listed] == [399, 449]
+        assert listed[1].amplitude == pytest.approx(0.05, rel=0.03)
+
+        alone = _lines(_tone(1.0, 400.3, n) + _tone(0.0001, 450.4, n), "hamming")
+        assert [line.bin_index for line in alone] == [399]
+
+    def test_strongest_first_then_frequency_order(self):
+        values = [0.0, 5.0, 0.0, 9.0, 0.0, 2.0, 0.0, 7.0, 0.0]
+        assert [line.bin_index for line in self._find(values, 2)] == [3, 7]
+        assert [line.bin_index for line in self._find(values, 3)] == [1, 3, 7]
+        assert [line.bin_index for line in self._find(values, 10)] == [1, 3, 5, 7]
+
+    def test_equal_peaks_keep_the_lower_frequencies(self):
+        values = [0.0, 4.0, 0.0, 4.0, 0.0, 4.0, 0.0]
+        assert [line.bin_index for line in self._find(values, 2)] == [1, 3]
+
+    def test_a_flat_top_is_one_peak(self):
+        values = [0.0, 2.0, 2.0, 0.0, 1.0, 0.0]
+        assert [line.bin_index for line in self._find(values, 5)] == [1, 4]
+
+    def test_a_spectrum_without_an_interior_maximum_has_no_line(self):
+        assert self._find(np.zeros(100)) == []
+        assert self._find(np.zeros(0)) == []
+        assert self._find(np.full(50, 3.0)) == []
+        assert self._find(np.linspace(5.0, 1.0, 50)) == []
+
+    def test_a_local_maximum_far_below_the_strongest_is_not_a_peak(self):
+        """Half the sampling rate away from a line the sidelobes of the Hann
+        window vanish, so only the floor decides between the two small
+        maxima."""
+        floor = spectral.PEAK_FLOOR_RATIO
+        assert floor == 1e-9
+        values = np.zeros(2500)
+        values[[10, 2009, 2011]] = [1.0, 2 * floor, floor / 2]
+        lines = spectral.find_spectral_lines(
+            values, 5, 4000, 1.0, spectral.HANN_WINDOW, 1.0
+        )
+        assert [line.bin_index for line in lines] == [10, 2009]
+
+    def test_the_search_order_does_not_change_the_result(self, monkeypatch):
+        """Reading a few candidates at a time, or all at once, lists the
+        same lines: noise with five sines, and a noise-free pair."""
+        n = 4000
+        rng = np.random.default_rng(77)
+        noisy = 0.3 * rng.standard_normal(n) + sum(
+            _tone(a, p, n, phase=p)
+            for a, p in ((1.0, 211.3), (0.7, 508.5), (0.2, 730.1), (0.05, 99.9))
+        )
+        clean = _tone(1.0, 300.4, n) + _tone(0.02, 1200.3, n)
+        for samples in (noisy, clean):
+            for num_lines in (1, 3, 20):
+                results = []
+                for per_line in (1, 16, 10**9):
+                    monkeypatch.setattr(spectral, "_HEAD_PER_LINE", per_line)
+                    results.append(_lines(samples, "hamming", num_lines))
+                assert results[0] == results[1] == results[2], num_lines
+                assert 1 <= len(results[0]) <= num_lines
+
+    def test_lines_are_in_frequency_order_and_never_adjacent(self):
+        rng = np.random.default_rng(31)
+        samples = _tone(1.0, 333.3, 4000) + rng.standard_normal(4000)
+        lines = _lines(samples, "hamming")
+        indices = [line.bin_index for line in lines]
+        assert len(indices) == 20
+        assert indices == sorted(indices)
+        assert all(b - a > 1 for a, b in zip(indices, indices[1:]))
+
+    @pytest.mark.parametrize("num_lines", [0, -1])
+    def test_num_lines_must_be_positive(self, num_lines):
+        with pytest.raises(ValueError, match="num_lines must be at least 1"):
+            self._find(np.arange(5.0), num_lines)
+
+    def test_arguments_are_checked(self):
+        with pytest.raises(ValueError, match="1-D"):
+            self._find(np.zeros((3, 3)))
+        with pytest.raises(ValueError, match="analyzed_bins"):
+            self._find(np.zeros(10), analyzed_bins=11)
+        with pytest.raises(ValueError, match="at least 3 samples"):
+            spectral.find_spectral_lines(
+                np.zeros(10), 5, 2, 1.0, spectral.HAMMING_WINDOW, 1.0
+            )
+        with pytest.raises(ValueError, match="bin spacing"):
+            spectral.estimate_lines(
+                np.zeros(10), [3], 100, 0.0, spectral.HANN_WINDOW, 1.0
+            )
+
+
+def _line(**changes) -> spectral.SpectralLine:
+    base = dict(
+        bin_index=107,
+        bin_frequency_hz=108.0,
+        bin_amplitude=0.694,
+        status=spectral.LINE_INTERPOLATED,
+        frequency_hz=107.54,
+        amplitude=0.8,
+        reason="",
+        worst_case_low=0.151,
+        leakage_bound=0.0,
+        stronger_line_hz=None,
+    )
+    base.update(changes)
+    return spectral.SpectralLine(**base)
+
+
+class TestDescribeLine:
+    """The sentences of the two tools, word for word."""
+
+    def test_interpolated_line(self):
+        assert spectral.describe_line(_line(), "g") == (
+            "line amplitude 0.8 g at 107.54 Hz, interpolated between bins"
+        )
+
+    def test_unit_not_declared(self):
+        assert spectral.describe_line(_line()) == (
+            "line amplitude 0.8 (unit not declared) at 107.54 Hz, interpolated "
+            "between bins"
+        )
+
+    def test_leakage_above_the_tolerance_is_stated(self):
+        line = _line(leakage_bound=0.02, stronger_line_hz=3000.2)
+        assert spectral.describe_line(line, "g") == (
+            "line amplitude 0.8 g at 107.54 Hz, interpolated between bins; the "
+            "sidelobes of the stronger line at 3000.2 Hz can put up to 0.02 g in "
+            "these bins"
+        )
+        quiet = _line(leakage_bound=0.001, stronger_line_hz=3000.2)
+        assert spectral.describe_line(quiet, "g") == spectral.describe_line(
+            _line(), "g"
+        )
+
+    def test_lower_bound_says_why_and_by_how_much(self):
+        line = _line(
+            status=spectral.LINE_LOWER_BOUND,
+            amplitude=0.694,
+            frequency_hz=108.0,
+            reason="peak within two bins of the end of the analyzed range",
+        )
+        assert spectral.describe_line(line, "g") == (
+            "largest bin 0.694 g at 108 Hz, not interpolated (peak within two bins "
+            "of the end of the analyzed range): for a single line a lower bound "
+            "that can be up to 15 % low"
+        )
+        hamming = _line(
+            status=spectral.LINE_LOWER_BOUND,
+            reason="the bins around the peak do not have the shape of one "
+            "stationary line",
+            worst_case_low=0.1826,
+        )
+        assert spectral.describe_line(hamming, "mm/s").endswith(
+            "not interpolated (the bins around the peak do not have the shape of "
+            "one stationary line): for a single line a lower bound that can be up "
+            "to 18 % low"
+        )
+
+    def test_unresolved_and_sidelobe(self):
+        unresolved = _line(status=spectral.LINE_UNRESOLVED, stronger_line_hz=107.0)
+        assert spectral.describe_line(unresolved, "g") == (
+            "largest bin 0.694 g at 108 Hz, within two bins of the stronger line at "
+            "107 Hz: the two are not resolved and this value includes part of that "
+            "line"
+        )
+        sidelobe = _line(
+            status=spectral.LINE_SIDELOBE, stronger_line_hz=95.3, leakage_bound=0.5
+        )
+        assert spectral.describe_line(sidelobe, "g") == (
+            "largest bin 0.694 g at 108 Hz, within the window sidelobes of the "
+            "stronger line at 95.3 Hz (up to 0.5 g there): not a separate line"
+        )
+
+    def test_ratio_to_the_envelope_mean(self):
+        assert spectral.describe_line(_line(ratio_to_mean=0.792), "g").endswith(
+            "interpolated between bins; ratio of the line to the envelope mean 0.792"
+        )
+        assert spectral.describe_line(_line(ratio_to_mean=1.66), "g").endswith(
+            "ratio of the line to the envelope mean 1.66 (above 1: impulsive "
+            "envelope, not a modulation depth)"
+        )
+        bound = _line(status=spectral.LINE_LOWER_BOUND, reason="why", ratio_to_mean=0.4)
+        assert spectral.describe_line(bound, "g").endswith(
+            "; ratio of the line to the envelope mean at least 0.4"
+        )
+
+    def test_every_sentence_is_plain_ascii(self):
+        lines = [
+            _line(ratio_to_mean=1.2, leakage_bound=0.1, stronger_line_hz=1.0),
+            _line(status=spectral.LINE_LOWER_BOUND, reason="why", ratio_to_mean=0.1),
+            _line(status=spectral.LINE_UNRESOLVED, stronger_line_hz=1.0),
+            _line(status=spectral.LINE_SIDELOBE, stronger_line_hz=1.0),
+        ]
+        for line in lines:
+            for unit in ("g", None):
+                assert spectral.describe_line(line, unit).isascii()
+
+
+class TestUncorrectedEnvelopeSpectrum:
+    """``envelope_analysis_arrays`` keeps its scale: the magnitude of the FFT
+    of the mean-removed, Hann-windowed envelope, with no normalization."""
+
+    def test_matches_the_formula_written_out(self):
+        rng = np.random.default_rng(8)
+        signal = _modulated_carrier(0.5, 1.0) + 0.1 * rng.standard_normal(12000)
+        nyquist = AM_FS / 2.0
+        sos = butter(4, [500.0 / nyquist, 5000.0 / nyquist], btype="band", output="sos")
+        expected_filtered = sosfiltfilt(sos, signal)
+        expected_envelope = np.abs(hilbert(expected_filtered))
+        n = signal.size
+        windowed = (expected_envelope - np.mean(expected_envelope)) * np.hanning(n)
+        axis = fftfreq(n, 1 / AM_FS)
+        expected_mags = np.abs(fft(windowed)[axis > 0])
+
+        filtered, envelope, freqs, mags = envelope_analysis_arrays(signal, AM_FS)
+        np.testing.assert_array_equal(filtered, expected_filtered)
+        np.testing.assert_array_equal(envelope, expected_envelope)
+        np.testing.assert_array_equal(freqs, axis[axis > 0])
+        np.testing.assert_array_equal(mags, expected_mags)
+        arr_freqs, arr_mags = envelope_spectrum_arrays(signal, AM_FS)
+        np.testing.assert_array_equal(arr_freqs, freqs)
+        np.testing.assert_array_equal(arr_mags, mags)
+
+    def test_grows_with_the_record_length(self):
+        """Ten times the samples, ten times the magnitude of the same line:
+        the property that makes this spectrum a ratio-only quantity."""
+        readings = []
+        for seconds in (1.0, 10.0):
+            freqs, mags = envelope_spectrum_arrays(
+                _modulated_carrier(0.5, seconds), AM_FS
+            )
+            readings.append(float(np.max(mags[np.abs(freqs - 100.0) <= 3.0])))
+        assert readings[1] / readings[0] == pytest.approx(10.0, rel=0.01)
+
+
+class TestEnvelopePeaksKeepTheirValues:
+    """``magnitude`` of an envelope peak is the spectrum bin, as before; the
+    line reading stands beside it."""
+
+    def test_magnitude_is_the_bin_of_the_uncorrected_spectrum(self):
+        rng = np.random.default_rng(21)
+        signal = _modulated_carrier(0.5, 1.0) + 0.2 * rng.standard_normal(12000)
+        result = compute_envelope_spectrum(signal, AM_FS, num_peaks=12)
+        freqs, mags = envelope_spectrum_arrays(signal, AM_FS)
+        assert len(result["top_peaks"]) == len(result["lines"]) == 12
+        for peak, line in zip(result["top_peaks"], result["lines"]):
+            assert set(peak) == {"frequency_hz", "magnitude", "magnitude_db", "note"}
+            assert peak["frequency_hz"] == round(float(freqs[line.bin_index]), 3)
+            assert peak["magnitude"] == round(float(mags[line.bin_index]), 6)
+            assert peak["magnitude_db"] == round(
+                float(20 * np.log10(mags[line.bin_index] / np.max(mags))), 2
+            )
+        strongest, _ = _strongest(result)
+        # On this scale a line of amplitude 0.5 reads in the thousands.
+        assert strongest["magnitude"] > 1000.0
+        assert strongest["magnitude_db"] == 0.0
+
+    def test_peak_list_from_arrays_is_the_same_list(self):
+        rng = np.random.default_rng(22)
+        signal = _modulated_carrier(0.25, 2.0) + 0.2 * rng.standard_normal(24000)
+        result = compute_envelope_spectrum(signal, AM_FS, num_peaks=7)
+        freqs, mags = envelope_spectrum_arrays(signal, AM_FS)
+        from_arrays = spectral.envelope_top_peaks(freqs, mags, AM_FS / signal.size, 7)
+        assert [p["note"] for p in from_arrays] == [""] * 7
+        for peak, plain in zip(result["top_peaks"], from_arrays):
+            assert {**peak, "note": ""} == plain
+
+    def test_result_keeps_its_three_keys_and_adds_the_numbers(self):
+        result = compute_envelope_spectrum(_modulated_carrier(0.5, 1.0), AM_FS)
+        assert set(result) == {
+            "top_peaks",
+            "diagnosis",
+            "num_envelope_samples",
+            "lines",
+            "envelope_mean",
+            "signal_rms",
+            "band_rms",
+            "band_rms_share",
+            "band_holds_signal",
+        }
+        assert result["num_envelope_samples"] == 12000
+
+    def test_levels_do_not_depend_on_the_unit_of_the_record(self):
+        """The same record in a unit 1e14 times larger: same peaks, same
+        levels in dB. An absolute floor on the magnitudes would misstate the
+        levels of the small one."""
+        rng = np.random.default_rng(23)
+        signal = _modulated_carrier(0.5, 1.0) + 0.05 * rng.standard_normal(12000)
+        large = compute_envelope_spectrum(signal, AM_FS, num_peaks=8)
+        small = compute_envelope_spectrum(1e-14 * signal, AM_FS, num_peaks=8)
+        assert min(p["magnitude_db"] for p in large["top_peaks"]) < -30.0
+        assert [(p["frequency_hz"], p["magnitude_db"]) for p in small["top_peaks"]] == [
+            (p["frequency_hz"], p["magnitude_db"]) for p in large["top_peaks"]
+        ]
+
+
+class TestEnvelopeLines:
+    """Each envelope peak read as a line: amplitude in the signal's unit,
+    frequency, and ratio to the envelope mean."""
+
+    #: Off a bin at 0.5 s, 2 s and 10 s: by 0.235, 0.06 and 0.3 of a bin.
+    RATE_HZ = 100.47
+
+    @pytest.mark.parametrize("seconds", [0.5, 2.0, 10.0])
+    @pytest.mark.parametrize("noise", [0.0, 0.05])
+    def test_line_reads_carrier_amplitude_times_depth(self, seconds, noise):
+        """Depth 0.5 on a carrier of amplitude 2.0: the line reads 1.0 at
+        100.47 Hz and its ratio to the envelope mean is 0.5, at every record
+        length."""
+        signal = _modulated_carrier(0.5, seconds, 2.0, self.RATE_HZ)
+        if noise:
+            signal = signal + noise * np.random.default_rng(5).standard_normal(
+                signal.size
+            )
+        result = compute_envelope_spectrum(signal, AM_FS, num_peaks=5)
+        _, line = _strongest(result)
+        assert line.status == spectral.LINE_INTERPOLATED
+        assert line.amplitude == pytest.approx(1.0, rel=0.01)
+        assert abs(line.frequency_hz - self.RATE_HZ) <= 0.02 / seconds
+        assert line.ratio_to_mean == pytest.approx(0.5, rel=0.01)
+        assert result["envelope_mean"] == pytest.approx(2.0, rel=0.01)
+
+    def test_the_spectrum_bin_alone_would_not_agree_between_lengths(self):
+        """The largest bin of the same line, corrected for the window gain,
+        differs by several percent between the three record lengths."""
+        bins = []
+        for seconds in (0.5, 2.0, 10.0):
+            result = compute_envelope_spectrum(
+                _modulated_carrier(0.5, seconds, 2.0, self.RATE_HZ), AM_FS
+            )
+            bins.append(_strongest(result)[1].bin_amplitude)
+        assert max(bins) / min(bins) > 1.05
+        assert max(bins) <= 1.0 + 1e-3
+
+    def test_ratio_with_one_sideband_is_about_half_the_depth(self):
+        """A carrier and the upper sideband of a depth 0.5 modulation, the
+        lower one cut. The envelope is ``sqrt(1 + m^2/4 + m cos(theta))``;
+        its first harmonic over its mean, integrated here, is 0.244: about
+        half the depth."""
+        m = 0.5
+        t = np.arange(int(AM_FS * 2)) / AM_FS
+        signal = np.sin(2 * np.pi * 2000.0 * t) + (m / 2.0) * np.sin(
+            2 * np.pi * (2000.0 + self.RATE_HZ) * t
+        )
+        theta = np.linspace(0.0, 2 * np.pi, 4096, endpoint=False)
+        envelope = np.sqrt(1.0 + m * m / 4.0 + m * np.cos(theta))
+        expected = (
+            2.0 * abs(np.mean(envelope * np.exp(-1j * theta))) / np.mean(envelope)
+        )
+        assert expected == pytest.approx(m / 2.0, rel=0.05)
+
+        _, line = _strongest(compute_envelope_spectrum(signal, AM_FS))
+        assert abs(line.frequency_hz - self.RATE_HZ) <= 0.01
+        assert line.ratio_to_mean == pytest.approx(expected, rel=0.01)
+
+    def test_ratio_with_a_sideband_cut_by_the_band_is_about_half_the_depth(self):
+        """The same reading when the filter band does the cutting: carrier
+        3 kHz, modulation 1000.3 Hz, band from 2.7 kHz. The lower sideband
+        at 2 kHz is filtered out."""
+        t = np.arange(int(AM_FS * 2)) / AM_FS
+        signal = (1.0 + 0.5 * np.cos(2 * np.pi * 1000.3 * t)) * np.sin(
+            2 * np.pi * 3000.0 * t
+        )
+        whole = compute_envelope_spectrum(signal, AM_FS, (500.0, 5000.0))
+        cut = compute_envelope_spectrum(signal, AM_FS, (2700.0, 5000.0))
+        assert _strongest(whole)[1].ratio_to_mean == pytest.approx(0.5, rel=0.02)
+        assert _strongest(cut)[1].ratio_to_mean == pytest.approx(0.25, rel=0.15)
+
+    def test_ratio_of_an_impulse_train_exceeds_one(self):
+        """Bursts of a 3 kHz resonance decaying in 1 ms, every 10.03 ms. The
+        envelope is a train of pulses ``exp(-t / tau)`` of period ``T``:
+        mean ``tau / T``, first harmonic ``2 (tau / T) / sqrt(1 + (2 pi tau
+        / T)^2)``, so the ratio is ``2 / sqrt(1 + (2 pi tau / T)^2)`` = 1.69.
+        It is not a modulation depth, and the text says so."""
+        tau, period = 0.001, 0.01003
+        t = np.arange(int(AM_FS * 2)) / AM_FS
+        signal = np.zeros_like(t)
+        for k in range(int(t[-1] / period) + 1):
+            since = t - k * period
+            on = since >= 0
+            signal[on] += np.exp(-since[on] / tau) * np.sin(
+                2 * np.pi * AM_CARRIER_HZ * since[on]
+            )
+        expected = 2.0 / np.sqrt(1.0 + (2 * np.pi * tau / period) ** 2)
+        assert expected == pytest.approx(1.69, abs=0.01)
+
+        result = compute_envelope_spectrum(signal, AM_FS, signal_unit="g")
+        peak, line = _strongest(result)
+        assert abs(line.frequency_hz - 1.0 / period) <= 0.05
+        assert line.ratio_to_mean == pytest.approx(expected, rel=0.05)
+        assert line.ratio_to_mean > 1.0
+        assert peak["note"].endswith(
+            "(above 1: impulsive envelope, not a modulation depth)"
+        )
+        assert result["envelope_mean"] == pytest.approx(tau / period, rel=0.1)
+
+    def test_share_of_the_rms_in_the_band(self):
+        """A 3 kHz sine of amplitude 1 inside the band and a 50 Hz sine of
+        amplitude 3 below it: the band holds ``1 / sqrt(1 + 9)`` of the
+        r.m.s. of the record."""
+        t = np.arange(int(AM_FS)) / AM_FS
+        signal = np.sin(2 * np.pi * 3000.0 * t) + 3.0 * np.sin(2 * np.pi * 50.0 * t)
+        result = compute_envelope_spectrum(signal, AM_FS)
+        assert result["signal_rms"] == pytest.approx(np.sqrt(5.0), rel=1e-6)
+        assert result["band_rms"] == pytest.approx(np.sqrt(0.5), rel=0.01)
+        assert result["band_rms_share"] == pytest.approx(1.0 / np.sqrt(10.0), rel=0.01)
+        assert "Share of the signal's r.m.s. in the analysis band: 31.6 %" in (
+            result["diagnosis"]
+        )
+
+    def test_notes_and_text_carry_the_line_reading(self):
+        result = compute_envelope_spectrum(
+            _modulated_carrier(0.5, 1.0, 2.0, self.RATE_HZ), AM_FS, signal_unit="g"
+        )
+        peak, line = _strongest(result)
+        assert peak["note"] == spectral.describe_line(line, "g")
+        assert peak["note"].startswith("line amplitude 1 g at 100.47 Hz, interpolated")
+        assert peak["note"] in result["diagnosis"]
+        assert "Envelope mean: 2 g" in result["diagnosis"]
+
+
+class TestEnvelopeOfARecordWithoutSignal:
+    """A record of zeros and a constant: nothing in the band, no peak, no
+    exception."""
+
+    @pytest.mark.parametrize("level", [0.0, 2.5, -1e6])
+    def test_no_peak_and_a_text_that_says_so(self, level):
+        result = compute_envelope_spectrum(np.full(12000, level), AM_FS)
+        assert result["top_peaks"] == []
+        assert result["lines"] == []
+        assert result["band_holds_signal"] is False
+        assert result["signal_rms"] == pytest.approx(abs(level))
+        assert result["band_rms"] <= 1e-9 * abs(level)
+        assert "The analysis band holds no signal" in result["diagnosis"]
+        assert "No envelope peak is listed." in result["diagnosis"]
+
+    def test_a_record_with_signal_in_the_band_is_not_refused(self):
+        """A large offset beside a small in-band sine: the band still holds
+        a signal, a millionth of the r.m.s. of the record."""
+        signal = 1000.0 + 1e-3 * _modulated_carrier(0.5, 1.0)
+        result = compute_envelope_spectrum(signal, AM_FS)
+        assert result["band_holds_signal"] is True
+        assert result["band_rms_share"] == pytest.approx(7.5e-7, rel=0.1)
+        assert _strongest(result)[1].amplitude == pytest.approx(0.5e-3, rel=0.02)
+
+    def test_peak_list_of_a_spectrum_of_zeros_is_empty(self):
+        freqs = np.arange(1.0, 101.0)
+        assert spectral.envelope_top_peaks(freqs, np.zeros(100), 1.0, 5) == []
+        assert spectral.envelope_top_peaks(freqs[:0], np.zeros(0), 1.0, 5) == []
+
+    def test_peak_list_of_plain_arrays_is_unchanged(self):
+        freqs = np.arange(1.0, 101.0)
+        mags = np.zeros(100)
+        mags[[20, 60]] = [2.0, 1.0]
+        assert spectral.envelope_top_peaks(freqs, mags, 1.0, 2) == [
+            {"frequency_hz": 21.0, "magnitude": 2.0, "magnitude_db": 0.0, "note": ""},
+            {"frequency_hz": 61.0, "magnitude": 1.0, "magnitude_db": -6.02, "note": ""},
+        ]

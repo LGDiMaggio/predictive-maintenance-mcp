@@ -47,6 +47,14 @@ companion, or "not_declared" when none is declared, instead of always
 cases in the same way and is pinned by the expected-value tests of
 ``tests/test_severity_axis_provenance.py``; every other key and golden case
 is unchanged.
+
+Deliberate change (2026-12-24): ``note`` of an ``analyze_envelope`` peak, an
+empty text in the old tool, now states the amplitude of the line in the
+signal's unit, its frequency and its ratio to the envelope mean. The snapshot
+is unchanged: the two ``analyze_envelope`` tests compare every peak's
+frequency, ``magnitude`` and level in dB with it, which are what they were,
+and leave the ``note`` to the expected-value tests of
+``tests/test_analysis_tools.py``.
 """
 
 import json
@@ -257,7 +265,35 @@ class TestGoldenAssessSeverity:
 # ===========================================================================
 
 
+def envelope_peak_numbers(old: dict) -> list[dict]:
+    """The snapshot's envelope peaks without their ``note``.
+
+    The numbers of a peak (frequency, ``magnitude``, level in dB) are pinned
+    by the snapshot; the ``note`` is text the old tool left empty.
+    """
+    assert all(peak["note"] == "" for peak in old["top_peaks"])
+    return [
+        {key: value for key, value in peak.items() if key != "note"}
+        for peak in old["top_peaks"]
+    ]
+
+
 class TestGoldenAnalyzeEnvelope:
+    def test_snapshot_magnitudes_are_on_the_scale_of_the_spectrum(self, golden):
+        """What the comparison below pins: the strongest golden_bearing peak
+        (an envelope line of amplitude 0.8 on a carrier of amplitude 1) reads
+        1734 on the scale of the envelope spectrum, not 0.8."""
+        old = golden["analyze_envelope"]["spectrum_route_bearing"]
+        assert max(p["magnitude"] for p in old["top_peaks"]) == pytest.approx(
+            1734.210812
+        )
+        assert set(old["top_peaks"][0]) == {
+            "frequency_hz",
+            "magnitude",
+            "magnitude_db",
+            "note",
+        }
+
     @pytest.mark.asyncio
     async def test_matches_compute_envelope_spectrum_tool(
         self, golden, golden_repo, mock_ctx
@@ -272,7 +308,8 @@ class TestGoldenAnalyzeEnvelope:
             segment_duration=None,  # old tool analyzed the full signal
         )
         dump = new.model_dump(mode="json")
-        assert_matches(dump["top_peaks"], old["top_peaks"], path="top_peaks")
+        assert_matches(dump["top_peaks"], envelope_peak_numbers(old), path="top_peaks")
+        assert all(peak["note"] for peak in dump["top_peaks"])
         assert dump["num_samples"] == old["num_samples"]
         assert dump["signal_id"] == old["signal_id"]
         assert tuple(dump["filter_band"]) == tuple(old["frequency_range"])
@@ -289,7 +326,7 @@ class TestGoldenAnalyzeEnvelope:
             segment_duration=None,
         )
         dump = new.model_dump(mode="json")
-        assert_matches(dump["top_peaks"], old["top_peaks"], path="top_peaks")
+        assert_matches(dump["top_peaks"], envelope_peak_numbers(old), path="top_peaks")
         assert tuple(dump["filter_band"]) == tuple(old["frequency_range"])
 
 

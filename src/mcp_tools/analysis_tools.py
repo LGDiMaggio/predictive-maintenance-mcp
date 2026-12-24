@@ -34,11 +34,16 @@ from ..models import (
     STFTResult,
 )
 from ..signal_processing.spectral import (
+    HAMMING_WINDOW,
     amplitude_spectrum,
     compute_psd as _compute_psd,
     compute_stft_spectrogram as _compute_stft,
     compute_envelope_spectrum as _compute_envelope,
+    describe_line,
+    find_spectral_lines,
+    hamming_coherent_gain,
     select_leading_segment,
+    window_transform,
 )
 from ..signal_processing.features import extract_time_domain_features
 from ..signal_validation import validate_overlap_ratio
@@ -50,6 +55,26 @@ logger = logging.getLogger(__name__)
 #: sosfiltfilt padding for a 4th-order Butterworth band-pass in second-order
 #: sections is 27, and the signal must be longer.
 _ENVELOPE_MIN_SAMPLES = 28
+
+#: Largest number of peaks ``analyze_fft`` lists.
+_FFT_TOP_PEAKS = 20
+
+#: How to read the peaks of ``analyze_envelope``, appended to its text.
+_ENVELOPE_READING = (
+    "Reading the peaks:",
+    "- magnitude is the value of the spectrum bin on the server's envelope",
+    "  scale. It has no unit and grows with the number of samples.",
+    "- line amplitude is the amplitude of that oscillation of the envelope, in",
+    "  the signal's unit. For a stationary line it is the same for any record",
+    "  length. A line whose frequency wanders over the record (bearing slip,",
+    "  speed drift) is spread over several bins and reads lower as the record",
+    "  grows.",
+    "- The ratio of a line to the envelope mean equals the modulation depth",
+    "  only for a sinusoidal modulation of depth up to 1 with both sidebands",
+    "  inside the filter band. With one sideband cut it is about half the",
+    "  depth. Above 1 the envelope is impulsive and the ratio is not a depth.",
+    "- A peak is a line of this spectrum, not a finding about the machine.",
+)
 
 
 def _select_segment(
@@ -100,6 +125,33 @@ async def analyze_fft(
     segment_duration=None to analyze the entire signal, or pass
     random_seed to sample a seeded random segment position instead.
 
+    Peaks: top_peaks lists up to 20 spectral lines, in frequency order. A
+    peak is a bin above both its neighbours, and both must lie inside the
+    analyzed range, so the first and the last bin are never peaks: the
+    skirt of a constant offset next to 0 Hz and the skirt of a line above
+    max_frequency are not listed. A local maximum that the window sidelobes
+    of a stronger line account for (it reads below twice their bound) is
+    not listed either. The list can hold fewer than 20 peaks, or none.
+    magnitude_db is relative to the strongest listed peak.
+    peak_frequency and peak_magnitude describe the largest bin, which can
+    be such a skirt.
+
+    Amplitudes: magnitude, peak_magnitude and rms_spectral are on the
+    server's FFT scale (Hamming window, 2|X|/N, no window gain correction),
+    on which a sine of amplitude A on a frequency bin reads about 0.54 A
+    and a sine between two bins less. The 1x amplitude of the asset history
+    and the shaft-order lines are on the same scale. Each peak's note gives
+    the amplitude of the line in the signal's unit and its frequency,
+    interpolated from the peak bin and its larger neighbour. For a
+    stationary line the amplitude is the same for any record length; a line
+    whose frequency wanders over the record (speed drift) is spread over
+    several bins and reads lower as the record grows. The estimate holds
+    for one stationary line whose peak has two analyzed bins on each side
+    and is clear of other lines; two lines closer than about two bins are
+    read as one. Where the estimate is known not to hold, the note gives
+    the largest bin corrected for the window gain, for a single line a
+    lower bound that can be up to 18 % low, and says why.
+
     Args:
         ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal (from load_signal).
@@ -112,7 +164,8 @@ async def analyze_fft(
             deterministic leading segment).
 
     Returns:
-        FFTResult with top peaks, dominant peak, and spectrum stats.
+        FFTResult with the spectral lines, the largest bin, and spectrum
+        stats.
 
     Raises:
         ValueError: If the signal_id is not loaded, the stored signal has no
@@ -146,6 +199,7 @@ async def analyze_fft(
     # the shared core of spectral.py, so the asset ledger's 1x amplitude and
     # the diagnosis pipeline's fft_summary coincide with these numbers.
     frequencies, magnitudes = amplitude_spectrum(signal_data, sampling_rate)
+    whole_spectrum = magnitudes
 
     # Apply maximum frequency limit if specified. A limit below the first bin
     # (zero, negative or NaN included) would leave no bin to analyze; it is
@@ -172,22 +226,59 @@ async def analyze_fft(
     # Calculate frequency resolution
     frequency_resolution = sampling_rate / N
 
-    # Build compact summary: top N peaks + stats (no full arrays)
-    top_n = 20
-    max_mag = float(np.max(magnitudes)) if len(magnitudes) > 0 else 1e-12
-    order = np.argsort(magnitudes)[::-1]
-    n_peaks = min(top_n, len(order))
-    top_idx = np.sort(order[:n_peaks])  # sort back by frequency
+    # Build compact summary: spectral lines + stats (no full arrays). The
+    # lines are interior local maxima, not the largest bins: the window
+    # spreads one line over adjacent bins, which would otherwise fill the
+    # list. Only the peaks taken are interpolated. The search sees the whole
+    # spectrum, so that the sidelobes of a line above max_frequency are not
+    # listed as lines of the analyzed range.
+    coherent_gain = hamming_coherent_gain(N)
+    lines = find_spectral_lines(
+        whole_spectrum,
+        _FFT_TOP_PEAKS,
+        N,
+        frequency_resolution,
+        HAMMING_WINDOW,
+        1.0 / coherent_gain,
+        analyzed_bins=len(magnitudes),
+    )
+    # Levels are relative to the strongest listed line, never to a bin at
+    # the end of the range.
+    reference = max((float(magnitudes[line.bin_index]) for line in lines), default=0.0)
+    reference_note = ""
+    if lines and peak_idx == 0 and peak_magnitude > reference:
+        # The largest bin is the first one. A constant offset c puts
+        # 2 |c| |W(1)| in it on this scale, W being the window transform one
+        # bin from 0 Hz times the coherent gain. The offset is the mean of
+        # the record under the same window, which is what the bin at 0 Hz
+        # reads: the plain mean would include the last partial cycle of
+        # every line.
+        offset = float(np.dot(signal_data, np.hamming(N))) / (coherent_gain * N)
+        skirt = (
+            2.0 * abs(offset) * coherent_gain * window_transform(1.0, N, HAMMING_WINDOW)
+        )
+        if skirt >= 0.5 * peak_magnitude:
+            unit = info.signal_unit
+            offset_text = f"{offset:.4g} {unit}" if unit else f"{offset:.4g}"
+            reference_note = (
+                f"; 0 dB reference of this list: the largest bin of the spectrum, "
+                f"at {peak_frequency:.6g} Hz, is the skirt of the constant offset "
+                f"of the record ({offset_text}), not a line"
+            )
 
     top_peaks = []
-    for i in top_idx:
-        mag_val = float(magnitudes[i])
-        mag_db = float(20 * np.log10(max(mag_val, 1e-12) / max(max_mag, 1e-12)))
+    for line in lines:
+        mag_val = float(magnitudes[line.bin_index])
+        mag_db = float(20 * np.log10(mag_val / reference))
+        note = describe_line(line, info.signal_unit)
+        if mag_val == reference:
+            note += reference_note
         top_peaks.append(
             SpectralPeak(
-                frequency_hz=round(float(frequencies[i]), 3),
+                frequency_hz=round(float(frequencies[line.bin_index]), 3),
                 magnitude=round(mag_val, 6),
                 magnitude_db=round(mag_db, 2),
+                note=note,
             )
         )
 
@@ -237,6 +328,29 @@ async def analyze_envelope(
     The requested band must fit the signal: an invalid band (low <= 0,
     low >= high, high > Nyquist) raises a ValueError — it is NEVER
     silently clamped. The band used is echoed in the result.
+
+    Amplitudes: each peak's magnitude is the value of the spectrum bin on
+    the server's envelope scale, which has no unit and grows with the
+    number of samples; the bearing line test and the asset history read the
+    same scale. Each peak's note, repeated in the diagnosis text, gives the
+    amplitude of that oscillation of the envelope in the signal's unit and
+    its frequency, interpolated from the peak bin and its larger neighbour.
+    For a stationary line the amplitude is the same for any record length;
+    a line whose frequency wanders over the record (bearing slip, speed
+    drift) is spread over several bins and reads lower as the record grows.
+    Two lines closer than about two bins are read as one. Where the
+    estimate is known not to hold, the note gives the largest bin, for a
+    single line a lower bound that can be up to 15 % low, and says why.
+
+    The note also gives the ratio of the line to the envelope mean. It
+    equals the modulation depth only for a sinusoidal modulation of depth
+    up to 1 with both sidebands inside the filter band; with one sideband
+    cut it is about half the depth. Above 1 the envelope is impulsive and
+    the ratio is not a depth. The diagnosis states the envelope mean and
+    the share of the signal's r.m.s. that lies in the filter band. When the
+    band holds no signal (a record of zeros, a constant) no peak is listed
+    and the diagnosis says so. A peak is a line of this spectrum, not a
+    finding about the machine.
 
     By default analyzes the LEADING 1.0-second segment (deterministic:
     two identical calls return identical results). Set
@@ -304,22 +418,55 @@ async def analyze_envelope(
         sampling_rate,
         frequency_range=(filter_low, filter_high),
         num_peaks=num_peaks,
+        signal_unit=info.signal_unit,
     )
     top_peaks = [SpectralPeak(**p) for p in result["top_peaks"]]
 
-    # Diagnosis text: peaks + comparison guidance (no invented references)
+    unit = info.signal_unit
+
+    def quantity(value: float) -> str:
+        return f"{value:.3g} {unit}" if unit else f"{value:.3g}"
+
     diagnosis_lines = [
         "Envelope Analysis Results:",
         f"Filter band: {filter_low:g}-{filter_high:g} Hz",
-        "",
-        f"Top {len(top_peaks)} peaks in envelope spectrum:",
+        f"Signal unit: {unit if unit else 'not declared'}",
     ]
+    if not result["band_holds_signal"]:
+        # A record of zeros or a constant: nothing to demodulate.
+        diagnosis_lines.append(
+            f"The filter band holds no signal: the r.m.s. of the band-pass "
+            f"filtered record is {quantity(result['band_rms'])}, of the whole "
+            f"record {quantity(result['signal_rms'])}. No envelope peak is listed."
+        )
+        return EnvelopeResult(
+            signal_id=signal_id,
+            num_samples=result["num_envelope_samples"],
+            sampling_rate=sampling_rate,
+            filter_band=(filter_low, filter_high),
+            top_peaks=top_peaks,
+            diagnosis="\n".join(diagnosis_lines),
+        )
+
+    # Diagnosis text: peaks + comparison guidance (no invented references)
+    diagnosis_lines.extend(
+        [
+            f"Envelope mean: {quantity(result['envelope_mean'])}",
+            f"Share of the signal's r.m.s. in the filter band: "
+            f"{100.0 * result['band_rms_share']:.3g} % "
+            f"({quantity(result['band_rms'])} of {quantity(result['signal_rms'])})",
+            "",
+            f"Top {len(top_peaks)} peaks in envelope spectrum:",
+        ]
+    )
     for i, p in enumerate(top_peaks, 1):
         diagnosis_lines.append(
-            f"  {i}. {p.frequency_hz:7.2f} Hz  (magnitude: {p.magnitude:.2e})"
+            f"  {i}. {p.frequency_hz:7.2f} Hz  (magnitude: {p.magnitude:.2e}): {p.note}"
         )
     diagnosis_lines.extend(
         [
+            "",
+            *_ENVELOPE_READING,
             "",
             "No reference bearing frequencies are assumed for this machine.",
             "Compare the peaks above against BPFO/BPFI/BSF/FTF computed for the",

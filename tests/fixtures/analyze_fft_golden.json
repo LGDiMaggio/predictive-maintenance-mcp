@@ -16,124 +16,124 @@
       "sampling_rate": 10000.0,
       "top_peaks": [
         {
-          "frequency_hz": 2784.0,
-          "magnitude": 0.039721,
-          "magnitude_db": -22.69,
-          "note": ""
+          "frequency_hz": 709.0,
+          "magnitude": 0.001599,
+          "magnitude_db": -50.59,
+          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.197e-05 g in these bins"
+        },
+        {
+          "frequency_hz": 1236.0,
+          "magnitude": 0.001557,
+          "magnitude_db": -50.83,
+          "note": "largest bin 0.002884 g at 1236 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
+        },
+        {
+          "frequency_hz": 1920.0,
+          "magnitude": 0.00155,
+          "magnitude_db": -50.87,
+          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001275 g in these bins"
+        },
+        {
+          "frequency_hz": 1960.0,
+          "magnitude": 0.001482,
+          "magnitude_db": -51.26,
+          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001352 g in these bins"
+        },
+        {
+          "frequency_hz": 2559.0,
+          "magnitude": 0.001566,
+          "magnitude_db": -50.78,
+          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002748 g in these bins"
         },
         {
           "frequency_hz": 2785.0,
           "magnitude": 0.080444,
           "magnitude_db": -16.56,
-          "note": ""
+          "note": "line amplitude 0.1498 g at 2784.92 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 2786.0,
-          "magnitude": 0.029277,
-          "magnitude_db": -25.34,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2891.0,
-          "magnitude": 0.027733,
-          "magnitude_db": -25.81,
-          "note": ""
+          "frequency_hz": 2876.0,
+          "magnitude": 0.001645,
+          "magnitude_db": -50.35,
+          "note": "largest bin 0.003046 g at 2876 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
         },
         {
           "frequency_hz": 2892.0,
           "magnitude": 0.182392,
           "magnitude_db": -9.45,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2893.0,
-          "magnitude": 0.171293,
-          "magnitude_db": -10.0,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2894.0,
-          "magnitude": 0.021376,
-          "magnitude_db": -28.07,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2897.0,
-          "magnitude": 0.002357,
-          "magnitude_db": -47.23,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2899.0,
-          "magnitude": 0.00241,
-          "magnitude_db": -47.03,
-          "note": ""
+          "note": "line amplitude 0.401 g at 2892.46 Hz, interpolated between bins"
         },
         {
           "frequency_hz": 2918.0,
           "magnitude": 0.002006,
           "magnitude_db": -48.63,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2999.0,
-          "magnitude": 0.230757,
-          "magnitude_db": -7.41,
-          "note": ""
+          "note": "largest bin 0.003715 g at 2918 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
         },
         {
           "frequency_hz": 3000.0,
           "magnitude": 0.541573,
           "magnitude_db": 0.0,
-          "note": ""
+          "note": "line amplitude 1.003 g at 3000 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 3001.0,
-          "magnitude": 0.230534,
-          "magnitude_db": -7.42,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3106.0,
-          "magnitude": 0.021275,
-          "magnitude_db": -28.12,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3107.0,
-          "magnitude": 0.170874,
-          "magnitude_db": -10.02,
-          "note": ""
+          "frequency_hz": 3068.0,
+          "magnitude": 0.00181,
+          "magnitude_db": -49.52,
+          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.001386 g in these bins"
         },
         {
           "frequency_hz": 3108.0,
           "magnitude": 0.182185,
           "magnitude_db": -9.46,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3109.0,
-          "magnitude": 0.028095,
-          "magnitude_db": -25.7,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3214.0,
-          "magnitude": 0.029377,
-          "magnitude_db": -25.31,
-          "note": ""
+          "note": "line amplitude 0.4003 g at 3107.54 Hz, interpolated between bins"
         },
         {
           "frequency_hz": 3215.0,
           "magnitude": 0.081114,
           "magnitude_db": -16.49,
-          "note": ""
+          "note": "line amplitude 0.151 g at 3215.08 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 3216.0,
-          "magnitude": 0.040084,
-          "magnitude_db": -22.61,
-          "note": ""
+          "frequency_hz": 3512.0,
+          "magnitude": 0.00152,
+          "magnitude_db": -51.03,
+          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002418 g in these bins"
+        },
+        {
+          "frequency_hz": 3981.0,
+          "magnitude": 0.001496,
+          "magnitude_db": -51.18,
+          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001462 g in these bins"
+        },
+        {
+          "frequency_hz": 4202.0,
+          "magnitude": 0.001558,
+          "magnitude_db": -50.82,
+          "note": "largest bin 0.002885 g at 4202 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
+        },
+        {
+          "frequency_hz": 4312.0,
+          "magnitude": 0.001508,
+          "magnitude_db": -51.11,
+          "note": "line amplitude 0.002912 g at 4312.23 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001246 g in these bins"
+        },
+        {
+          "frequency_hz": 4525.0,
+          "magnitude": 0.001649,
+          "magnitude_db": -50.33,
+          "note": "line amplitude 0.003112 g at 4524.85 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001129 g in these bins"
+        },
+        {
+          "frequency_hz": 4620.0,
+          "magnitude": 0.001527,
+          "magnitude_db": -50.99,
+          "note": "line amplitude 0.003195 g at 4620.39 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001142 g in these bins"
+        },
+        {
+          "frequency_hz": 4915.0,
+          "magnitude": 0.001614,
+          "magnitude_db": -50.51,
+          "note": "line amplitude 0.003203 g at 4915.29 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001077 g in these bins"
         }
       ],
       "total_bins": 4999
@@ -157,124 +157,124 @@
       "sampling_rate": 10000.0,
       "top_peaks": [
         {
-          "frequency_hz": 2784.0,
-          "magnitude": 0.039721,
-          "magnitude_db": -22.69,
-          "note": ""
+          "frequency_hz": 123.0,
+          "magnitude": 0.00145,
+          "magnitude_db": -51.45,
+          "note": "line amplitude 0.003039 g at 123.393 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.053e-05 g in these bins"
+        },
+        {
+          "frequency_hz": 302.0,
+          "magnitude": 0.001459,
+          "magnitude_db": -51.39,
+          "note": "largest bin 0.002702 g at 302 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
+        },
+        {
+          "frequency_hz": 709.0,
+          "magnitude": 0.001599,
+          "magnitude_db": -50.59,
+          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.197e-05 g in these bins"
+        },
+        {
+          "frequency_hz": 1236.0,
+          "magnitude": 0.001557,
+          "magnitude_db": -50.83,
+          "note": "largest bin 0.002884 g at 1236 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
+        },
+        {
+          "frequency_hz": 1920.0,
+          "magnitude": 0.00155,
+          "magnitude_db": -50.87,
+          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001275 g in these bins"
+        },
+        {
+          "frequency_hz": 1960.0,
+          "magnitude": 0.001482,
+          "magnitude_db": -51.26,
+          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001352 g in these bins"
+        },
+        {
+          "frequency_hz": 2102.0,
+          "magnitude": 0.001409,
+          "magnitude_db": -51.7,
+          "note": "line amplitude 0.002773 g at 2102.28 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001495 g in these bins"
+        },
+        {
+          "frequency_hz": 2215.0,
+          "magnitude": 0.001406,
+          "magnitude_db": -51.72,
+          "note": "line amplitude 0.002873 g at 2214.65 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001668 g in these bins"
+        },
+        {
+          "frequency_hz": 2559.0,
+          "magnitude": 0.001566,
+          "magnitude_db": -50.78,
+          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002748 g in these bins"
         },
         {
           "frequency_hz": 2785.0,
           "magnitude": 0.080444,
           "magnitude_db": -16.56,
-          "note": ""
+          "note": "line amplitude 0.1498 g at 2784.92 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 2786.0,
-          "magnitude": 0.029277,
-          "magnitude_db": -25.34,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2891.0,
-          "magnitude": 0.027733,
-          "magnitude_db": -25.81,
-          "note": ""
+          "frequency_hz": 2876.0,
+          "magnitude": 0.001645,
+          "magnitude_db": -50.35,
+          "note": "largest bin 0.003046 g at 2876 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
         },
         {
           "frequency_hz": 2892.0,
           "magnitude": 0.182392,
           "magnitude_db": -9.45,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2893.0,
-          "magnitude": 0.171293,
-          "magnitude_db": -10.0,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2894.0,
-          "magnitude": 0.021376,
-          "magnitude_db": -28.07,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2897.0,
-          "magnitude": 0.002357,
-          "magnitude_db": -47.23,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2899.0,
-          "magnitude": 0.00241,
-          "magnitude_db": -47.03,
-          "note": ""
+          "note": "line amplitude 0.401 g at 2892.46 Hz, interpolated between bins"
         },
         {
           "frequency_hz": 2918.0,
           "magnitude": 0.002006,
           "magnitude_db": -48.63,
-          "note": ""
-        },
-        {
-          "frequency_hz": 2999.0,
-          "magnitude": 0.230757,
-          "magnitude_db": -7.41,
-          "note": ""
+          "note": "largest bin 0.003715 g at 2918 Hz, not interpolated (the bins around the peak do not have the shape of one stationary line): for a single line a lower bound that can be up to 18 % low"
         },
         {
           "frequency_hz": 3000.0,
           "magnitude": 0.541573,
           "magnitude_db": 0.0,
-          "note": ""
+          "note": "line amplitude 1.003 g at 3000 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 3001.0,
-          "magnitude": 0.230534,
-          "magnitude_db": -7.42,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3106.0,
-          "magnitude": 0.021275,
-          "magnitude_db": -28.12,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3107.0,
-          "magnitude": 0.170874,
-          "magnitude_db": -10.02,
-          "note": ""
+          "frequency_hz": 3068.0,
+          "magnitude": 0.00181,
+          "magnitude_db": -49.52,
+          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.001386 g in these bins"
         },
         {
           "frequency_hz": 3108.0,
           "magnitude": 0.182185,
           "magnitude_db": -9.46,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3109.0,
-          "magnitude": 0.028095,
-          "magnitude_db": -25.7,
-          "note": ""
-        },
-        {
-          "frequency_hz": 3214.0,
-          "magnitude": 0.029377,
-          "magnitude_db": -25.31,
-          "note": ""
+          "note": "line amplitude 0.4003 g at 3107.54 Hz, interpolated between bins"
         },
         {
           "frequency_hz": 3215.0,
           "magnitude": 0.081114,
           "magnitude_db": -16.49,
-          "note": ""
+          "note": "line amplitude 0.151 g at 3215.08 Hz, interpolated between bins"
         },
         {
-          "frequency_hz": 3216.0,
-          "magnitude": 0.040084,
-          "magnitude_db": -22.61,
-          "note": ""
+          "frequency_hz": 3512.0,
+          "magnitude": 0.00152,
+          "magnitude_db": -51.03,
+          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002418 g in these bins"
+        },
+        {
+          "frequency_hz": 3546.0,
+          "magnitude": 0.001405,
+          "magnitude_db": -51.72,
+          "note": "line amplitude 0.002982 g at 3546.41 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002343 g in these bins"
+        },
+        {
+          "frequency_hz": 3981.0,
+          "magnitude": 0.001496,
+          "magnitude_db": -51.18,
+          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001462 g in these bins"
         }
       ],
       "total_bins": 4000
@@ -297,124 +297,10 @@
       "sampling_rate": 10000.0,
       "top_peaks": [
         {
-          "frequency_hz": 41.0,
-          "magnitude": 0.0,
-          "magnitude_db": -119.54,
-          "note": ""
-        },
-        {
-          "frequency_hz": 42.0,
-          "magnitude": 0.0,
-          "magnitude_db": -117.44,
-          "note": ""
-        },
-        {
-          "frequency_hz": 43.0,
-          "magnitude": 0.0,
-          "magnitude_db": -115.06,
-          "note": ""
-        },
-        {
-          "frequency_hz": 44.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -112.31,
-          "note": ""
-        },
-        {
-          "frequency_hz": 45.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -109.02,
-          "note": ""
-        },
-        {
-          "frequency_hz": 46.0,
-          "magnitude": 2e-06,
-          "magnitude_db": -104.93,
-          "note": ""
-        },
-        {
-          "frequency_hz": 47.0,
-          "magnitude": 3e-06,
-          "magnitude_db": -99.46,
-          "note": ""
-        },
-        {
-          "frequency_hz": 48.0,
-          "magnitude": 8e-06,
-          "magnitude_db": -90.93,
-          "note": ""
-        },
-        {
-          "frequency_hz": 49.0,
-          "magnitude": 0.115006,
-          "magnitude_db": -7.41,
-          "note": ""
-        },
-        {
           "frequency_hz": 50.0,
           "magnitude": 0.269977,
           "magnitude_db": 0.0,
-          "note": ""
-        },
-        {
-          "frequency_hz": 51.0,
-          "magnitude": 0.115006,
-          "magnitude_db": -7.41,
-          "note": ""
-        },
-        {
-          "frequency_hz": 52.0,
-          "magnitude": 8e-06,
-          "magnitude_db": -90.93,
-          "note": ""
-        },
-        {
-          "frequency_hz": 53.0,
-          "magnitude": 3e-06,
-          "magnitude_db": -99.46,
-          "note": ""
-        },
-        {
-          "frequency_hz": 54.0,
-          "magnitude": 2e-06,
-          "magnitude_db": -104.92,
-          "note": ""
-        },
-        {
-          "frequency_hz": 55.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -109.01,
-          "note": ""
-        },
-        {
-          "frequency_hz": 56.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -112.3,
-          "note": ""
-        },
-        {
-          "frequency_hz": 57.0,
-          "magnitude": 0.0,
-          "magnitude_db": -115.05,
-          "note": ""
-        },
-        {
-          "frequency_hz": 58.0,
-          "magnitude": 0.0,
-          "magnitude_db": -117.42,
-          "note": ""
-        },
-        {
-          "frequency_hz": 59.0,
-          "magnitude": 0.0,
-          "magnitude_db": -119.51,
-          "note": ""
-        },
-        {
-          "frequency_hz": 60.0,
-          "magnitude": 0.0,
-          "magnitude_db": -121.37,
-          "note": ""
+          "note": "line amplitude 0.5 g at 50 Hz, interpolated between bins"
         }
       ],
       "total_bins": 4999
@@ -438,124 +324,10 @@
       "sampling_rate": 10000.0,
       "top_peaks": [
         {
-          "frequency_hz": 45.5,
-          "magnitude": 0.0,
-          "magnitude_db": -125.49,
-          "note": ""
-        },
-        {
-          "frequency_hz": 46.0,
-          "magnitude": 0.0,
-          "magnitude_db": -123.41,
-          "note": ""
-        },
-        {
-          "frequency_hz": 46.5,
-          "magnitude": 0.0,
-          "magnitude_db": -121.05,
-          "note": ""
-        },
-        {
-          "frequency_hz": 47.0,
-          "magnitude": 0.0,
-          "magnitude_db": -118.3,
-          "note": ""
-        },
-        {
-          "frequency_hz": 47.5,
-          "magnitude": 0.0,
-          "magnitude_db": -115.02,
-          "note": ""
-        },
-        {
-          "frequency_hz": 48.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -110.94,
-          "note": ""
-        },
-        {
-          "frequency_hz": 48.5,
-          "magnitude": 1e-06,
-          "magnitude_db": -105.48,
-          "note": ""
-        },
-        {
-          "frequency_hz": 49.0,
-          "magnitude": 4e-06,
-          "magnitude_db": -96.95,
-          "note": ""
-        },
-        {
-          "frequency_hz": 49.5,
-          "magnitude": 0.115003,
-          "magnitude_db": -7.41,
-          "note": ""
-        },
-        {
           "frequency_hz": 50.0,
           "magnitude": 0.269988,
           "magnitude_db": 0.0,
-          "note": ""
-        },
-        {
-          "frequency_hz": 50.5,
-          "magnitude": 0.115003,
-          "magnitude_db": -7.41,
-          "note": ""
-        },
-        {
-          "frequency_hz": 51.0,
-          "magnitude": 4e-06,
-          "magnitude_db": -96.95,
-          "note": ""
-        },
-        {
-          "frequency_hz": 51.5,
-          "magnitude": 1e-06,
-          "magnitude_db": -105.48,
-          "note": ""
-        },
-        {
-          "frequency_hz": 52.0,
-          "magnitude": 1e-06,
-          "magnitude_db": -110.94,
-          "note": ""
-        },
-        {
-          "frequency_hz": 52.5,
-          "magnitude": 0.0,
-          "magnitude_db": -115.02,
-          "note": ""
-        },
-        {
-          "frequency_hz": 53.0,
-          "magnitude": 0.0,
-          "magnitude_db": -118.3,
-          "note": ""
-        },
-        {
-          "frequency_hz": 53.5,
-          "magnitude": 0.0,
-          "magnitude_db": -121.05,
-          "note": ""
-        },
-        {
-          "frequency_hz": 54.0,
-          "magnitude": 0.0,
-          "magnitude_db": -123.41,
-          "note": ""
-        },
-        {
-          "frequency_hz": 54.5,
-          "magnitude": 0.0,
-          "magnitude_db": -125.49,
-          "note": ""
-        },
-        {
-          "frequency_hz": 55.0,
-          "magnitude": 0.0,
-          "magnitude_db": -127.34,
-          "note": ""
+          "note": "line amplitude 0.5 g at 50 Hz, interpolated between bins"
         }
       ],
       "total_bins": 9999
