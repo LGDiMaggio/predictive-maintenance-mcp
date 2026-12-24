@@ -205,6 +205,10 @@ class TestAnalyzeFFTCharacterization:
       the strongest listed line. Every other field, and the ``magnitude`` of
       every bin that is still listed, is unchanged
       (``test_only_the_peak_list_differs_from_the_previous_snapshot``).
+    - 2026-12-24: 22 notes of the two ``golden_bearing`` cases regenerated.
+      The sentence on the sidelobes of a stronger line states what that one
+      line can put in the bins, in place of a sum over every stronger peak.
+      Only the figure of that sentence differs; no other value changed.
 
     Regenerate ON PURPOSE only when ``analyze_fft``'s numbers are meant to
     change (never to make a red test green), adding a line to the history

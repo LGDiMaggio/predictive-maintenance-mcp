@@ -19,7 +19,7 @@
           "frequency_hz": 709.0,
           "magnitude": 0.001599,
           "magnitude_db": -50.59,
-          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.197e-05 g in these bins"
+          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 3.872e-05 g in these bins"
         },
         {
           "frequency_hz": 1236.0,
@@ -31,19 +31,19 @@
           "frequency_hz": 1920.0,
           "magnitude": 0.00155,
           "magnitude_db": -50.87,
-          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001275 g in these bins"
+          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.952e-05 g in these bins"
         },
         {
           "frequency_hz": 1960.0,
           "magnitude": 0.001482,
           "magnitude_db": -51.26,
-          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001352 g in these bins"
+          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 6.116e-05 g in these bins"
         },
         {
           "frequency_hz": 2559.0,
           "magnitude": 0.001566,
           "magnitude_db": -50.78,
-          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002748 g in these bins"
+          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001227 g in these bins"
         },
         {
           "frequency_hz": 2785.0,
@@ -79,7 +79,7 @@
           "frequency_hz": 3068.0,
           "magnitude": 0.00181,
           "magnitude_db": -49.52,
-          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.001386 g in these bins"
+          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0007105 g in these bins"
         },
         {
           "frequency_hz": 3108.0,
@@ -97,13 +97,13 @@
           "frequency_hz": 3512.0,
           "magnitude": 0.00152,
           "magnitude_db": -51.03,
-          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002418 g in these bins"
+          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001095 g in these bins"
         },
         {
           "frequency_hz": 3981.0,
           "magnitude": 0.001496,
           "magnitude_db": -51.18,
-          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001462 g in these bins"
+          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 6.728e-05 g in these bins"
         },
         {
           "frequency_hz": 4202.0,
@@ -115,25 +115,25 @@
           "frequency_hz": 4312.0,
           "magnitude": 0.001508,
           "magnitude_db": -51.11,
-          "note": "line amplitude 0.002912 g at 4312.23 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001246 g in these bins"
+          "note": "line amplitude 0.002912 g at 4312.23 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.697e-05 g in these bins"
         },
         {
           "frequency_hz": 4525.0,
           "magnitude": 0.001649,
           "magnitude_db": -50.33,
-          "note": "line amplitude 0.003112 g at 4524.85 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001129 g in these bins"
+          "note": "line amplitude 0.003112 g at 4524.85 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.342e-05 g in these bins"
         },
         {
           "frequency_hz": 4620.0,
           "magnitude": 0.001527,
           "magnitude_db": -50.99,
-          "note": "line amplitude 0.003195 g at 4620.39 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001142 g in these bins"
+          "note": "line amplitude 0.003195 g at 4620.39 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.235e-05 g in these bins"
         },
         {
           "frequency_hz": 4915.0,
           "magnitude": 0.001614,
           "magnitude_db": -50.51,
-          "note": "line amplitude 0.003203 g at 4915.29 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001077 g in these bins"
+          "note": "line amplitude 0.003203 g at 4915.29 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.065e-05 g in these bins"
         }
       ],
       "total_bins": 4999
@@ -160,7 +160,7 @@
           "frequency_hz": 123.0,
           "magnitude": 0.00145,
           "magnitude_db": -51.45,
-          "note": "line amplitude 0.003039 g at 123.393 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.053e-05 g in these bins"
+          "note": "line amplitude 0.003039 g at 123.393 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 3.679e-05 g in these bins"
         },
         {
           "frequency_hz": 302.0,
@@ -172,7 +172,7 @@
           "frequency_hz": 709.0,
           "magnitude": 0.001599,
           "magnitude_db": -50.59,
-          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 8.197e-05 g in these bins"
+          "note": "line amplitude 0.003009 g at 709.141 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 3.872e-05 g in these bins"
         },
         {
           "frequency_hz": 1236.0,
@@ -184,31 +184,31 @@
           "frequency_hz": 1920.0,
           "magnitude": 0.00155,
           "magnitude_db": -50.87,
-          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001275 g in these bins"
+          "note": "line amplitude 0.003003 g at 1920.24 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 5.952e-05 g in these bins"
         },
         {
           "frequency_hz": 1960.0,
           "magnitude": 0.001482,
           "magnitude_db": -51.26,
-          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001352 g in these bins"
+          "note": "line amplitude 0.003007 g at 1959.66 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 6.116e-05 g in these bins"
         },
         {
           "frequency_hz": 2102.0,
           "magnitude": 0.001409,
           "magnitude_db": -51.7,
-          "note": "line amplitude 0.002773 g at 2102.28 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001495 g in these bins"
+          "note": "line amplitude 0.002773 g at 2102.28 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 6.825e-05 g in these bins"
         },
         {
           "frequency_hz": 2215.0,
           "magnitude": 0.001406,
           "magnitude_db": -51.72,
-          "note": "line amplitude 0.002873 g at 2214.65 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001668 g in these bins"
+          "note": "line amplitude 0.002873 g at 2214.65 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 7.577e-05 g in these bins"
         },
         {
           "frequency_hz": 2559.0,
           "magnitude": 0.001566,
           "magnitude_db": -50.78,
-          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002748 g in these bins"
+          "note": "line amplitude 0.002902 g at 2559.03 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001227 g in these bins"
         },
         {
           "frequency_hz": 2785.0,
@@ -244,7 +244,7 @@
           "frequency_hz": 3068.0,
           "magnitude": 0.00181,
           "magnitude_db": -49.52,
-          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.001386 g in these bins"
+          "note": "line amplitude 0.003635 g at 3067.68 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0007105 g in these bins"
         },
         {
           "frequency_hz": 3108.0,
@@ -262,19 +262,19 @@
           "frequency_hz": 3512.0,
           "magnitude": 0.00152,
           "magnitude_db": -51.03,
-          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002418 g in these bins"
+          "note": "line amplitude 0.003205 g at 3511.6 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001095 g in these bins"
         },
         {
           "frequency_hz": 3546.0,
           "magnitude": 0.001405,
           "magnitude_db": -51.72,
-          "note": "line amplitude 0.002982 g at 3546.41 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0002343 g in these bins"
+          "note": "line amplitude 0.002982 g at 3546.41 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001039 g in these bins"
         },
         {
           "frequency_hz": 3981.0,
           "magnitude": 0.001496,
           "magnitude_db": -51.18,
-          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 0.0001462 g in these bins"
+          "note": "line amplitude 0.002969 g at 3980.7 Hz, interpolated between bins; the sidelobes of the stronger line at 3000 Hz can put up to 6.728e-05 g in these bins"
         }
       ],
       "total_bins": 4000

@@ -151,6 +151,8 @@ async def analyze_fft(
     read as one. Where the estimate is known not to hold, the note gives
     the largest bin corrected for the window gain, for a single line a
     lower bound that can be up to 18 % low, and says why.
+    A note names the one stronger line that can add most to a peak; several
+    stronger lines together can add more, without a note.
 
     Args:
         ctx: MCP context. Unused — see this module's docstring on logging.
@@ -341,6 +343,8 @@ async def analyze_envelope(
     Two lines closer than about two bins are read as one. Where the
     estimate is known not to hold, the note gives the largest bin, for a
     single line a lower bound that can be up to 15 % low, and says why.
+    A note names the one stronger line that can add most to a peak; several
+    stronger lines together can add more, without a note.
 
     The note also gives the ratio of the line to the envelope mean. It
     equals the modulation depth only for a sinusoidal modulation of depth
@@ -439,44 +443,37 @@ async def analyze_envelope(
             f"filtered record is {quantity(result['band_rms'])}, of the whole "
             f"record {quantity(result['signal_rms'])}. No envelope peak is listed."
         )
-        return EnvelopeResult(
-            signal_id=signal_id,
-            num_samples=result["num_envelope_samples"],
-            sampling_rate=sampling_rate,
-            filter_band=(filter_low, filter_high),
-            top_peaks=top_peaks,
-            diagnosis="\n".join(diagnosis_lines),
+    else:
+        # Diagnosis text: peaks + comparison guidance (no invented references)
+        diagnosis_lines.extend(
+            [
+                f"Envelope mean: {quantity(result['envelope_mean'])}",
+                f"Share of the signal's r.m.s. in the filter band: "
+                f"{100.0 * result['band_rms_share']:.3g} % "
+                f"({quantity(result['band_rms'])} of {quantity(result['signal_rms'])})",
+                "",
+                f"Top {len(top_peaks)} peaks in envelope spectrum:",
+            ]
         )
-
-    # Diagnosis text: peaks + comparison guidance (no invented references)
-    diagnosis_lines.extend(
-        [
-            f"Envelope mean: {quantity(result['envelope_mean'])}",
-            f"Share of the signal's r.m.s. in the filter band: "
-            f"{100.0 * result['band_rms_share']:.3g} % "
-            f"({quantity(result['band_rms'])} of {quantity(result['signal_rms'])})",
-            "",
-            f"Top {len(top_peaks)} peaks in envelope spectrum:",
-        ]
-    )
-    for i, p in enumerate(top_peaks, 1):
-        diagnosis_lines.append(
-            f"  {i}. {p.frequency_hz:7.2f} Hz  (magnitude: {p.magnitude:.2e}): {p.note}"
+        for i, p in enumerate(top_peaks, 1):
+            diagnosis_lines.append(
+                f"  {i}. {p.frequency_hz:7.2f} Hz  (magnitude: {p.magnitude:.2e}): "
+                f"{p.note}"
+            )
+        diagnosis_lines.extend(
+            [
+                "",
+                *_ENVELOPE_READING,
+                "",
+                "No reference bearing frequencies are assumed for this machine.",
+                "Compare the peaks above against BPFO/BPFI/BSF/FTF computed for the",
+                "actual bearing and shaft speed: use check_bearing_faults(...) with a",
+                "catalog bearing_id, explicit frequencies, or the bearing geometry",
+                "from the machine manual.",
+                "Use generate_envelope_report(...) for visual analysis and harmonic "
+                "identification.",
+            ]
         )
-    diagnosis_lines.extend(
-        [
-            "",
-            *_ENVELOPE_READING,
-            "",
-            "No reference bearing frequencies are assumed for this machine.",
-            "Compare the peaks above against BPFO/BPFI/BSF/FTF computed for the",
-            "actual bearing and shaft speed: use check_bearing_faults(...) with a",
-            "catalog bearing_id, explicit frequencies, or the bearing geometry",
-            "from the machine manual.",
-            "Use generate_envelope_report(...) for visual analysis and harmonic "
-            "identification.",
-        ]
-    )
 
     return EnvelopeResult(
         signal_id=signal_id,
