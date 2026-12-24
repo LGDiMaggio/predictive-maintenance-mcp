@@ -39,11 +39,11 @@ from ..signal_processing.spectral import (
     compute_psd as _compute_psd,
     compute_stft_spectrogram as _compute_stft,
     compute_envelope_spectrum as _compute_envelope,
+    constant_offset_and_first_bin_skirt,
     describe_line,
     find_spectral_lines,
     hamming_coherent_gain,
     select_leading_segment,
-    window_transform,
 )
 from ..signal_processing.features import extract_time_domain_features
 from ..signal_validation import validate_overlap_ratio
@@ -132,9 +132,13 @@ async def analyze_fft(
     max_frequency are not listed. A local maximum that the window sidelobes
     of a stronger line account for (it reads below twice their bound) is
     not listed either. The list can hold fewer than 20 peaks, or none.
+    A listed peak can be a maximum of broadband noise: it is read like a
+    line, and only its low level relative to the others tells it apart.
     magnitude_db is relative to the strongest listed peak.
-    peak_frequency and peak_magnitude describe the largest bin, which can
-    be such a skirt.
+    peak_frequency and peak_magnitude describe the largest bin. The two
+    differ when the largest bin is not a listed peak: a bin at an end of
+    the range, or a local maximum attributed to the sidelobes of a stronger
+    line.
 
     Amplitudes: magnitude, peak_magnitude and rms_spectral are on the
     server's FFT scale (Hamming window, 2|X|/N, no window gain correction),
@@ -249,16 +253,9 @@ async def analyze_fft(
     reference = max((float(magnitudes[line.bin_index]) for line in lines), default=0.0)
     reference_note = ""
     if lines and peak_idx == 0 and peak_magnitude > reference:
-        # The largest bin is the first one. A constant offset c puts
-        # 2 |c| |W(1)| in it on this scale, W being the window transform one
-        # bin from 0 Hz times the coherent gain. The offset is the mean of
-        # the record under the same window, which is what the bin at 0 Hz
-        # reads: the plain mean would include the last partial cycle of
-        # every line.
-        offset = float(np.dot(signal_data, np.hamming(N))) / (coherent_gain * N)
-        skirt = (
-            2.0 * abs(offset) * coherent_gain * window_transform(1.0, N, HAMMING_WINDOW)
-        )
+        # The largest bin is the first one: the skirt of the constant offset
+        # of the record when that skirt makes at least half of it.
+        offset, skirt = constant_offset_and_first_bin_skirt(signal_data)
         if skirt >= 0.5 * peak_magnitude:
             unit = info.signal_unit
             offset_text = f"{offset:.4g} {unit}" if unit else f"{offset:.4g}"
@@ -345,6 +342,8 @@ async def analyze_envelope(
     single line a lower bound that can be up to 15 % low, and says why.
     A note names the one stronger line that can add most to a peak; several
     stronger lines together can add more, without a note.
+    A listed peak can be a maximum of broadband noise: it is read like a
+    line, and only its low level relative to the others tells it apart.
 
     The note also gives the ratio of the line to the envelope mean. It
     equals the modulation depth only for a sinusoidal modulation of depth

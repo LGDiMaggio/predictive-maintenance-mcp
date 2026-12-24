@@ -274,12 +274,105 @@ class TestAnalyzeFFTCharacterization:
         ),
     }
 
+    #: ``top_peaks`` of the two ``golden_bearing`` cases as the snapshot held
+    #: it before the 2026-12-24 regeneration, the 20 largest bins: frequency
+    #: (Hz) -> ``magnitude``.
+    _BEARING_PEAKS_BEFORE = {
+        2784.0: 0.039721,
+        2785.0: 0.080444,
+        2786.0: 0.029277,
+        2891.0: 0.027733,
+        2892.0: 0.182392,
+        2893.0: 0.171293,
+        2894.0: 0.021376,
+        2897.0: 0.002357,
+        2899.0: 0.00241,
+        2918.0: 0.002006,
+        2999.0: 0.230757,
+        3000.0: 0.541573,
+        3001.0: 0.230534,
+        3106.0: 0.021275,
+        3107.0: 0.170874,
+        3108.0: 0.182185,
+        3109.0: 0.028095,
+        3214.0: 0.029377,
+        3215.0: 0.081114,
+        3216.0: 0.040084,
+    }
+
+    #: The same for every case: the peak list of the previous snapshot.
+    PEAKS_BEFORE_THE_PEAK_LIST_CHANGED = {
+        "golden_bearing_default": _BEARING_PEAKS_BEFORE,
+        "golden_bearing_max_4000": _BEARING_PEAKS_BEFORE,
+        "golden_iso_default": {
+            41.0: 0.0,
+            42.0: 0.0,
+            43.0: 0.0,
+            44.0: 1e-06,
+            45.0: 1e-06,
+            46.0: 2e-06,
+            47.0: 3e-06,
+            48.0: 8e-06,
+            49.0: 0.115006,
+            50.0: 0.269977,
+            51.0: 0.115006,
+            52.0: 8e-06,
+            53.0: 3e-06,
+            54.0: 2e-06,
+            55.0: 1e-06,
+            56.0: 1e-06,
+            57.0: 0.0,
+            58.0: 0.0,
+            59.0: 0.0,
+            60.0: 0.0,
+        },
+        "golden_iso_full_signal": {
+            45.5: 0.0,
+            46.0: 0.0,
+            46.5: 0.0,
+            47.0: 0.0,
+            47.5: 0.0,
+            48.0: 1e-06,
+            48.5: 1e-06,
+            49.0: 4e-06,
+            49.5: 0.115003,
+            50.0: 0.269988,
+            50.5: 0.115003,
+            51.0: 4e-06,
+            51.5: 1e-06,
+            52.0: 1e-06,
+            52.5: 0.0,
+            53.0: 0.0,
+            53.5: 0.0,
+            54.0: 0.0,
+            54.5: 0.0,
+            55.0: 0.0,
+        },
+    }
+
+    #: Bins listed in both snapshots: for ``golden_bearing`` the carrier, two
+    #: peaks on each side of it and one more local maximum; for
+    #: ``golden_iso`` its one line.
+    BINS_STILL_LISTED = {
+        "golden_bearing_default": 6,
+        "golden_bearing_max_4000": 6,
+        "golden_iso_default": 1,
+        "golden_iso_full_signal": 1,
+    }
+
     @pytest.mark.parametrize("case", sorted(ANALYZE_FFT_GOLDEN_CASES))
     def test_only_the_peak_list_differs_from_the_previous_snapshot(self, case, golden):
         """The regenerated snapshot holds the same values outside
-        ``top_peaks``, and its strongest peak is still the largest bin, on
+        ``top_peaks`` and the same ``magnitude`` for every bin listed in
+        both snapshots, and its strongest peak is still the largest bin, on
         the FFT scale and at 0 dB."""
         result = golden[case]["result"]
+        before = self.PEAKS_BEFORE_THE_PEAK_LIST_CHANGED[case]
+        assert len(before) == 20
+        still_listed = [p for p in result["top_peaks"] if p["frequency_hz"] in before]
+        assert len(still_listed) == self.BINS_STILL_LISTED[case]
+        for peak in still_listed:
+            assert peak["magnitude"] == before[peak["frequency_hz"]], peak
         assert (
             result["peak_frequency"],
             result["peak_magnitude"],
@@ -636,6 +729,34 @@ class TestAnalyzeFFTLines:
         assert all("offset" not in p.note for p in result.top_peaks)
 
     @pytest.mark.asyncio
+    async def test_a_large_first_bin_that_is_not_an_offset_is_not_called_one(
+        self, store, mock_ctx
+    ):
+        """A component of amplitude 3 at 1.2 Hz, antisymmetric about the
+        middle of a 1 s record, under a sine of amplitude 1 at 100.3 Hz. The
+        slow component fills the first bin, the largest of the spectrum, and
+        its mean under the window is zero: the record has no constant
+        offset. The first bin stays in ``peak_frequency``, the sine is
+        listed, and no note speaks of an offset."""
+        fs = 10000
+        t = np.arange(10000) / fs
+        slow = 3 * np.sin(2 * np.pi * 1.2 * (t - t.mean()))
+        samples = slow + np.sin(2 * np.pi * 100.3 * t)
+        assert abs(np.dot(slow, np.hamming(10000))) < 1e-9
+        result = await analyze_fft(ctx=mock_ctx, signal_id=store("slow", samples))
+
+        assert result.peak_frequency == 1.0
+        assert result.peak_magnitude > 1.0
+        assert result.top_peaks
+        assert all("offset" not in p.note for p in result.top_peaks)
+        sine = min(result.top_peaks, key=lambda p: abs(p.frequency_hz - 100.0))
+        assert sine.frequency_hz == 100.0
+        assert _stated_line(sine) == (
+            pytest.approx(1.0, rel=0.02),
+            pytest.approx(100.3, abs=0.05),
+        )
+
+    @pytest.mark.asyncio
     async def test_a_line_above_max_frequency_is_not_a_peak(self, store, mock_ctx):
         """A sine at 1000.4 Hz and a range cut at 990 Hz: the last bin, on
         the skirt of the line, is the largest and stays in
@@ -648,6 +769,38 @@ class TestAnalyzeFFTLines:
         )
         assert result.peak_frequency == 990.0
         assert result.top_peaks == []
+
+    @pytest.mark.asyncio
+    async def test_the_largest_bin_can_be_a_sidelobe_maximum_and_not_the_reference(
+        self, store, mock_ctx
+    ):
+        """A sine of amplitude 1 at 1000.6 Hz, a range cut at 998 Hz, and a
+        sine of 0.002 at 500.3 Hz inside it. Below their main lobe the
+        Hamming sidelobes dip, 2.6 bins from the line, and rise again: the
+        bin at 996 Hz is a local maximum of them, inside the range and its
+        largest bin (0.7 % of the line, 0.0038 on the FFT scale). It is
+        attributed to the line above the range and not listed. The list
+        holds the small sine, which is the 0 dB reference and reads below
+        the largest bin."""
+        t = np.arange(10000) / 10000.0
+        samples = np.sin(2 * np.pi * 1000.6 * t) + 0.002 * np.sin(2 * np.pi * 500.3 * t)
+        result = await analyze_fft(
+            ctx=mock_ctx, signal_id=store("lobe", samples), max_frequency=998.0
+        )
+        assert result.freq_range_hz == [1.0, 998.0]
+        assert result.peak_frequency == 996.0
+        assert result.peak_magnitude == pytest.approx(0.0038, rel=0.02)
+        (peak,) = result.top_peaks
+        assert peak.frequency_hz == 500.0
+        assert peak.magnitude_db == 0.0
+        assert peak.magnitude == pytest.approx(0.00105, rel=0.02)
+        assert peak.magnitude < 0.3 * result.peak_magnitude
+        # The sidelobes of the line above the range reach 5 % of the small
+        # sine in its bins, and its reading is off by as much.
+        assert _stated_line(peak) == (
+            pytest.approx(0.002, rel=0.05),
+            pytest.approx(500.3, abs=0.1),
+        )
 
     @pytest.mark.asyncio
     async def test_a_peak_two_bins_from_0_hz_is_given_as_a_lower_bound(
@@ -705,6 +858,18 @@ class TestAnalyzeFFTLines:
             "over several bins and reads lower as the record grows."
         ) in text
         assert "listed once" not in text
+        assert (
+            "A listed peak can be a maximum of broadband noise: it is read like a "
+            "line, and only its low level relative to the others tells it apart."
+        ) in text
+        assert (
+            "peak_frequency and peak_magnitude describe the largest bin. The two "
+            "differ when the largest bin is not a listed peak: a bin at an end of "
+            "the range, or a local maximum attributed to the sidelobes of a "
+            "stronger line."
+        ) in text
+        assert "only when the largest bin" not in text
+        assert len(analyze_fft.__doc__) < 4000
 
 
 class TestAnalyzeEnvelopeLines:
@@ -954,6 +1119,11 @@ class TestAnalyzeEnvelopeLines:
         assert "whatever the record length" not in text
         assert "ratio of the line to the envelope mean" in text
         assert "modulation depth only for a sinusoidal modulation" in text
+        assert (
+            "A listed peak can be a maximum of broadband noise: it is read like a "
+            "line, and only its low level relative to the others tells it apart."
+        ) in text
+        assert len(tools["analyze_envelope"].__doc__) < 4000
 
 
 # ---------------------------------------------------------------------------

@@ -1,11 +1,18 @@
 """Tests for spectral analysis functions (amplitude spectrum, PSD, STFT, envelope)."""
 
+import ast
+from pathlib import Path
+
 import numpy as np
 import pytest
 from scipy.fft import fft, fftfreq
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from predictive_maintenance_mcp.signal_processing import spectral
+from predictive_maintenance_mcp.signal_processing import (
+    line_estimation,
+    line_search,
+    spectral,
+)
 from predictive_maintenance_mcp.signal_processing.spectral import (
     amplitude_near_frequency,
     amplitude_spectrum,
@@ -508,21 +515,47 @@ def _read_every_line_above(patch) -> None:
     def unbounded(peaks, *args):
         return np.full(peaks.size, np.inf)
 
-    patch.setattr(spectral, "_bound_into_the_range", unbounded)
-    patch.setattr(spectral, "_bound_at_a_bin", unbounded)
+    patch.setattr(line_search, "_bound_into_the_range", unbounded)
+    patch.setattr(line_search, "_bound_at_a_bin", unbounded)
 
 
 def _count_reads(patch) -> list[int]:
     """The index of every peak read from now on, in the order read."""
     reads: list[int] = []
-    read_line = spectral._read_line
+    read_line = line_search._read_line
 
     def counted(values, index, *args):
         reads.append(int(index))
         return read_line(values, index, *args)
 
-    patch.setattr(spectral, "_read_line", counted)
+    patch.setattr(line_search, "_read_line", counted)
     return reads
+
+
+def _count_bounds(patch) -> list[tuple[int, int]]:
+    """For every call of the sidelobe bound of lines in bins from now on:
+    the number of bins handed over and the number of bounds computed (bins
+    times lines)."""
+    calls: list[tuple[int, int]] = []
+    leakage = line_search._leakage
+
+    def counted(bin_numbers, positions, *args):
+        calls.append(
+            (
+                int(np.size(bin_numbers)),
+                int(np.broadcast(bin_numbers, positions).size),
+            )
+        )
+        return leakage(bin_numbers, positions, *args)
+
+    patch.setattr(line_search, "_leakage", counted)
+    return calls
+
+
+def _interior_maxima(values: np.ndarray) -> int:
+    """Number of bins above both their neighbours."""
+    interior = values[1:-1]
+    return int(np.sum((interior > values[:-2]) & (interior > values[2:])))
 
 
 #: Record length of the spectra built from isolated bins, and their size.
@@ -741,7 +774,9 @@ class TestWindowTransform:
             ]
         )
         together = spectral.sidelobe_bound(offsets, n, window)
-        alone = [spectral._sidelobe_bound_at(float(x), n, window) for x in offsets]
+        alone = [
+            line_estimation._sidelobe_bound_at(float(x), n, window) for x in offsets
+        ]
         assert np.count_nonzero(together) > 350
         assert alone == pytest.approx(together, rel=1e-9, abs=1e-18)
         assert [a == 0.0 for a in alone] == [t == 0.0 for t in together]
@@ -909,6 +944,105 @@ class TestLineConditions:
         assert beside.status == spectral.LINE_UNRESOLVED
         assert beside.stronger_line_hz == pytest.approx(strong.frequency_hz)
         assert beside.amplitude == beside.bin_amplitude
+
+    def test_two_bins_from_a_stronger_line_reads_the_same_below_and_above(self):
+        """10 000 samples at 25 600 Hz: bins 2.56 Hz apart, a spacing that is
+        not exact in binary (148.48 Hz over 2.56 Hz is not 58). A sine of
+        amplitude 1 on bin 58 and one of 0.6, a quarter turn apart, on bin 56
+        or on bin 60: exactly two bins away, where the main lobe of the
+        stronger line ends. Two bins away the Hamming sidelobe bound is
+        ``|a0 - 4 c| / (6 pi a0)``, 2.2 % of the line, and the weaker sine
+        stands far above twice that: it is a peak of its own. Neither peak
+        has the shape of one line (the other is inside its main lobe), so
+        each is read as its bin. The weaker one reads the same on both
+        sides: in a given list of peaks, in the search over the whole
+        spectrum, and with the stronger line above the analyzed range."""
+        n, fs = 10_000, 25_600.0
+        bin_hz = fs / n
+        assert bin_hz == 2.56 and (58 * bin_hz) / bin_hz != 58
+        bound = abs(0.54 - 4 * 0.08) / (6 * np.pi * 0.54)
+        assert spectral.SIDELOBE_MARGIN * bound == pytest.approx(0.043, abs=0.001)
+        scale = 1.0 / spectral.hamming_coherent_gain(n)
+        window = spectral.HAMMING_WINDOW
+
+        read = {}
+        for weak_bin in (56, 60):
+            samples = _tone(1.0, 58.0, n, phase=0.0) + _tone(
+                0.6, float(weak_bin), n, phase=np.pi / 2
+            )
+            _, values = amplitude_spectrum(samples, fs)
+            # Bin number b is index b - 1.
+            strong, weak = spectral.estimate_lines(
+                values, [57, weak_bin - 1], n, bin_hz, window, scale
+            )
+            assert strong.status == spectral.LINE_LOWER_BOUND
+            assert strong.position_bins == 58.0
+            assert strong.frequency_hz == 58 * bin_hz
+            assert weak.bin_amplitude == pytest.approx(0.6, rel=0.01)
+            read[weak_bin] = weak
+            searched = spectral.find_spectral_lines(
+                values, 20, n, bin_hz, window, scale
+            )
+            assert {57: strong, weak_bin - 1: weak}.items() <= {
+                line.bin_index: line for line in searched
+            }.items(), weak_bin
+        assert read[56].status == read[60].status == spectral.LINE_LOWER_BOUND
+        assert read[56].position_bins == 56.0 and read[60].position_bins == 60.0
+
+        # Bins 1 to 57 analyzed: the stronger line is above the range.
+        samples = _tone(1.0, 58.0, n, phase=0.0) + _tone(0.6, 56.0, n, phase=np.pi / 2)
+        _, values = amplitude_spectrum(samples, fs)
+        below = spectral.find_spectral_lines(
+            values, 20, n, bin_hz, window, scale, analyzed_bins=57
+        )
+        assert [line.status for line in below if line.bin_index == 55] == [
+            spectral.LINE_LOWER_BOUND
+        ]
+
+    def test_two_bins_from_a_stronger_bin_is_a_sidelobe_below_and_above(self):
+        """The same bins, 2.56 Hz apart, as isolated values: 1 on bin 58 and
+        0.02 on bin 56 or on bin 60, below twice the sidelobe bound two bins
+        from the stronger one (0.043). It is attributed to the sidelobes on
+        both sides. The search lists the stronger bin alone, and nothing
+        when the stronger bin is above the analyzed range.
+
+        The record has 123 samples, 61 bins. The sidelobe bound folds a
+        distance into one period of the spectrum by adding half the number
+        of samples; on a longer record that sum rounds a distance one
+        rounding step short of two bins back to two, and only the test for
+        the main lobe in the reading of a peak tells the two apart."""
+        n, bin_hz = 123, 2.56
+        short_of_two = abs(56 - (58 * bin_hz) / bin_hz)
+        assert short_of_two < 2 and short_of_two + n / 2 < 2 + n / 2
+        window = spectral.HAMMING_WINDOW
+        read = {}
+        for weak_bin in (56, 60):
+            values = np.zeros(61)
+            values[[57, weak_bin - 1]] = [1.0, 0.02]
+            strong, weak = spectral.estimate_lines(
+                values, [57, weak_bin - 1], n, bin_hz, window, 1.0
+            )
+            assert strong.position_bins == 58.0
+            read[weak_bin] = weak
+            assert spectral.find_spectral_lines(values, 20, n, bin_hz, window, 1.0) == [
+                strong
+            ]
+        assert read[56].status == read[60].status == spectral.LINE_SIDELOBE
+        assert read[56].stronger_line_hz == read[60].stronger_line_hz == 58 * bin_hz
+        # 0.0216 for the line two bins away, plus its mirror image, which on
+        # this short record is 9 and 5 bins away.
+        assert 0.0216 < read[56].leakage_bound < 0.035
+        assert 0.0216 < read[60].leakage_bound < 0.035
+
+        # Bins 1 to 57 analyzed: the stronger bin is above the range.
+        values = np.zeros(61)
+        values[[57, 55]] = [1.0, 0.02]
+        assert (
+            spectral.find_spectral_lines(
+                values, 20, n, bin_hz, window, 1.0, analyzed_bins=57
+            )
+            == []
+        )
 
     def test_a_sidelobe_maximum_is_attributed_to_its_line(self):
         samples = _tone(1.0, 400.4, 4000)
@@ -1159,7 +1293,7 @@ class TestFindSpectralLines:
             for num_lines in (1, 3, 20):
                 results = []
                 for per_line in (1, 16, 10**9):
-                    monkeypatch.setattr(spectral, "_HEAD_PER_LINE", per_line)
+                    monkeypatch.setattr(line_search, "_HEAD_PER_LINE", per_line)
                     results.append(_lines(samples, "hamming", num_lines))
                 assert results[0] == results[1] == results[2], num_lines
                 assert 1 <= len(results[0]) <= num_lines
@@ -1240,6 +1374,79 @@ class TestFindSpectralLines:
         assert [whole[line.bin_index] for line in lines] == lines
 
 
+class TestTheCostOfTestingCandidates:
+    """How many sidelobe bounds the line search computes over the whole
+    spectrum: counted, never timed."""
+
+    @pytest.mark.parametrize("sines", [10, 19])
+    @pytest.mark.parametrize("between_bins", [0.0, 0.37])
+    def test_a_clean_record_costs_its_candidates_not_candidates_times_lines(
+        self, monkeypatch, sines, between_bins
+    ):
+        """200 000 samples: *sines* sines evenly spread over the spectrum,
+        on bins or 0.37 bins above them, of amplitude 1.0 down to 0.46, and
+        noise of r.m.s. 1e-6 (seeded). The noise puts a local maximum in
+        about every third bin, some 29 000 in all (10 000 to 19 000 with the
+        sines between bins, whose skirts are smooth and stand above the
+        noise), each below twice the sidelobe bound of a line: every one is
+        drawn and attributed to a line, and the list holds the sines alone.
+
+        A candidate one line accounts for is not tested against another, and
+        the nearest lines are tried first, so the bounds computed stay within
+        twice the candidates plus the lines. Testing every candidate against
+        every line computes their product, several times that. So does
+        trying the lines in the order they were read when the sines lie
+        between bins: their sidelobes are then at their bound in every bin,
+        a candidate reads up to their sum, and the first line tried seldom
+        accounts for it."""
+        n = 200_000
+        rng = np.random.default_rng(606)
+        on_bins = [round((j + 0.5) * (n // 2) / sines) for j in range(sines)]
+        samples = 1e-6 * rng.standard_normal(n) + sum(
+            _tone(1.0 - 0.03 * j, position + between_bins, n, phase=j)
+            for j, position in enumerate(on_bins)
+        )
+        values, scale = _windowed_spectrum(samples, "hamming")
+        maxima = _interior_maxima(values)
+        assert maxima > 10_000
+
+        bounds = _count_bounds(monkeypatch)
+        lines = spectral.find_spectral_lines(
+            values, 20, n, AM_FS / n, spectral.HAMMING_WINDOW, scale
+        )
+        assert [line.bin_index for line in lines] == [p - 1 for p in on_bins]
+        computed = sum(count for _, count in bounds)
+        # Every candidate was drawn and tested, none of them against every
+        # line.
+        assert maxima - sines <= computed <= 2 * (maxima + sines)
+        assert maxima * sines > 4 * computed
+
+    def test_a_long_noise_record_tests_a_head_per_line_not_every_candidate(
+        self, monkeypatch
+    ):
+        """Noise alone, 200 000 samples, 20 lines asked for over the whole
+        spectrum, which holds some 29 000 local maxima. The search draws the
+        strongest 16 per line asked for and tests only those against each
+        line it reads: the candidates handed to the sidelobe bound number at
+        most that head for each line listed. Testing every candidate against
+        every line hands over all 29 000 for each line."""
+        n, num_lines = 200_000, 20
+        rng = np.random.default_rng(707)
+        values, scale = _windowed_spectrum(rng.standard_normal(n), "hamming")
+        maxima = _interior_maxima(values)
+        assert maxima > 25_000
+
+        bounds = _count_bounds(monkeypatch)
+        lines = spectral.find_spectral_lines(
+            values, num_lines, n, AM_FS / n, spectral.HAMMING_WINDOW, scale
+        )
+        assert len(lines) == num_lines
+        head = line_search._HEAD_PER_LINE * num_lines
+        assert 50 * head < maxima
+        tested = sum(bins for bins, _ in bounds)
+        assert len(lines) <= tested <= head * len(lines)
+
+
 class TestLinesAboveTheAnalyzedRange:
     """Which peaks above the analyzed range the line search reads, and that
     leaving the others unread changes no listed line."""
@@ -1271,7 +1478,7 @@ class TestLinesAboveTheAnalyzedRange:
         """From the turn outwards the bound never rises (to rounding), and
         the bound that costs one division is above it."""
         window, _ = WINDOWS[window_name]
-        turn = spectral._envelope_turn(window)
+        turn = line_search._sidelobe_turn(window)
         offsets = np.unique(
             np.concatenate(
                 [
@@ -1282,14 +1489,14 @@ class TestLinesAboveTheAnalyzedRange:
         )
         bound = spectral.sidelobe_bound(offsets, n, window)
         assert np.all(np.diff(bound) <= 1e-18)
-        assert np.all(spectral._crude_sidelobe_bound(offsets, n, window) >= bound)
+        assert np.all(line_search._crude_sidelobe_bound(offsets, n, window) >= bound)
 
     def test_the_hamming_bound_rises_before_its_turn(self):
         """The Hamming bound falls to nearly zero 2.6 bins from the line and
         is larger again 4.35 bins away; the Hann bound falls throughout."""
         hamming, hann = spectral.HAMMING_WINDOW, spectral.HANN_WINDOW
-        assert spectral._envelope_turn(hamming) == pytest.approx(5.35, abs=0.01)
-        assert spectral._envelope_turn(hann) == spectral.MAIN_LOBE_BINS
+        assert line_search._sidelobe_turn(hamming) == pytest.approx(5.35, abs=0.01)
+        assert line_search._sidelobe_turn(hann) == spectral.MAIN_LOBE_BINS
         near_zero, larger = spectral.sidelobe_bound([2.6, 4.35], 100_000, hamming)
         assert near_zero < 0.01 * larger
 
@@ -1303,10 +1510,10 @@ class TestLinesAboveTheAnalyzedRange:
         peaks, peak_values = np.array([500, 1500]), np.array([1e-6, 1e-6])
         window = spectral.HAMMING_WINDOW
         for num_bins, bounded in ((1999, True), (2500, False)):
-            into_the_range = spectral._bound_into_the_range(
+            into_the_range = line_search._bound_into_the_range(
                 peaks, peak_values, 199, 0.0, num_bins, 4000, window, 1.0, 1
             )
-            at_a_bin = spectral._bound_at_a_bin(
+            at_a_bin = line_search._bound_at_a_bin(
                 peaks, peak_values, 100, 0.0, num_bins, 4000, window, 1.0, 1
             )
             assert bool(np.all(np.isfinite(into_the_range))) is bounded
@@ -1344,12 +1551,14 @@ class TestLinesAboveTheAnalyzedRange:
         ]
         floor = share * scale * min(values[i] for i in inside)
         read = [
-            spectral._read_line(values, int(i), n, AM_FS / n, window, scale, 1, [])
+            line_estimation._read_line(
+                values, int(i), n, AM_FS / n, window, scale, 1, []
+            )
             for i in peaks
         ]
         positions = np.array([line.frequency_hz for line in read]) / (AM_FS / n)
         amplitudes = np.array([line.amplitude for line in read])
-        exact = spectral._leakage(
+        exact = line_estimation._leakage(
             np.arange(1.0, analyzed + 1.0),
             positions[:, np.newaxis],
             amplitudes[:, np.newaxis],
@@ -1358,16 +1567,16 @@ class TestLinesAboveTheAnalyzedRange:
         )
         assert exact.shape == (peaks.size, analyzed)
         geometry = (values.size, n, window, scale, 1)
-        into_the_range = spectral._bound_into_the_range(
+        into_the_range = line_search._bound_into_the_range(
             peaks, values[peaks], analyzed - 1, floor, *geometry
         )
         assert np.all(into_the_range >= exact.max(axis=1))
         # Infinite within the turn of the last analyzed bin, finite beyond.
-        near = (peaks - (analyzed - 1)) - 0.5 < spectral._envelope_turn(window)
+        near = (peaks - (analyzed - 1)) - 0.5 < line_search._sidelobe_turn(window)
         assert not near.all()
         assert np.array_equal(np.isinf(into_the_range), near)
         for index in (1, 150, analyzed - 2):
-            at_the_bin = spectral._bound_at_a_bin(
+            at_the_bin = line_search._bound_at_a_bin(
                 peaks, values[peaks], index, floor, *geometry
             )
             # Bin number index + 1 is column index of the amounts.
@@ -1632,7 +1841,7 @@ class TestLinesAboveTheAnalyzedRange:
         ]
         assert 5 <= len(inside) < 20
         calls = []
-        bound_into_the_range = spectral._bound_into_the_range
+        bound_into_the_range = line_search._bound_into_the_range
 
         def recorded(peaks, *args):
             bound = bound_into_the_range(peaks, *args)
@@ -1651,7 +1860,7 @@ class TestLinesAboveTheAnalyzedRange:
             )
 
         with monkeypatch.context() as patch:
-            patch.setattr(spectral, "_bound_into_the_range", recorded)
+            patch.setattr(line_search, "_bound_into_the_range", recorded)
             reads = _count_reads(patch)
             lines = search()
         assert [line.bin_index for line in lines] == inside
@@ -1745,8 +1954,8 @@ class TestLinesAboveTheAnalyzedRange:
         values, scale = self._louder_above(n, 0.005, 1000.0, 0, seed=23)
         analyzed_bins = int(0.005 * values.size)
         processed, turns = [], []
-        for_peak = spectral._LinesAboveTheRange.for_peak
-        bound_at_a_bin = spectral._bound_at_a_bin
+        for_peak = line_search._LinesAboveTheRange.for_peak
+        bound_at_a_bin = line_search._bound_at_a_bin
 
         def counted_peak(self, index, value):
             processed.append(index)
@@ -1757,8 +1966,8 @@ class TestLinesAboveTheAnalyzedRange:
             turns[-1] += 1
             return bound_at_a_bin(*args)
 
-        monkeypatch.setattr(spectral._LinesAboveTheRange, "for_peak", counted_peak)
-        monkeypatch.setattr(spectral, "_bound_at_a_bin", counted_turn)
+        monkeypatch.setattr(line_search._LinesAboveTheRange, "for_peak", counted_peak)
+        monkeypatch.setattr(line_search, "_bound_at_a_bin", counted_turn)
         reads = _count_reads(monkeypatch)
         lines = spectral.find_spectral_lines(
             values,
@@ -1773,7 +1982,7 @@ class TestLinesAboveTheAnalyzedRange:
         assert 20 <= len(processed) <= 60
         assert max(turns) == 1
         above = [index for index in reads if index >= analyzed_bins - 1]
-        assert spectral._WALK_READS <= len(above) <= 3 * len(processed)
+        assert line_search._WALK_READS <= len(above) <= 3 * len(processed)
 
 
 class TestWeakLineBesideStrongHarmonics:
@@ -1903,6 +2112,7 @@ def _line(**changes) -> spectral.SpectralLine:
         status=spectral.LINE_INTERPOLATED,
         frequency_hz=107.54,
         amplitude=0.8,
+        position_bins=107.54,
         reason="",
         worst_case_low=0.151,
         leakage_bound=0.0,
@@ -2262,3 +2472,149 @@ class TestEnvelopeOfARecordWithoutSignal:
             {"frequency_hz": 21.0, "magnitude": 2.0, "magnitude_db": 0.0, "note": ""},
             {"frequency_hz": 61.0, "magnitude": 1.0, "magnitude_db": -6.02, "note": ""},
         ]
+
+
+class TestConstantOffsetAndFirstBinSkirt:
+    """The offset of a record under the Hamming window and what it puts in
+    the first bin of ``amplitude_spectrum``."""
+
+    @pytest.mark.parametrize("n", [1000, 10_000, 10_001])
+    @pytest.mark.parametrize("level", [2.5, -0.3])
+    def test_the_skirt_of_a_constant_is_its_first_bin(self, n, level):
+        """A constant record has nothing but its offset: the offset is the
+        constant, with its sign, and the skirt is the first bin of its
+        spectrum, ``2 |c|`` times ``a1 / 2 = 0.23`` for a long record."""
+        samples = np.full(n, level)
+        offset, skirt = spectral.constant_offset_and_first_bin_skirt(samples)
+        _, mags = amplitude_spectrum(samples, 10_000.0)
+        assert offset == pytest.approx(level, rel=1e-12)
+        assert skirt == pytest.approx(float(mags[0]), rel=1e-9)
+        assert skirt == pytest.approx(0.46 * abs(level), rel=0.005)
+
+    def test_the_offset_is_the_mean_under_the_window(self):
+        """An offset of 2.5 under a sine of amplitude 1 at 120.3 bins, which
+        ends on a partial cycle: the plain mean is off by the mean of that
+        cycle, the mean under the window by several times less."""
+        n = 10_000
+        samples = 2.5 + _tone(1.0, 120.3, n)
+        offset, skirt = spectral.constant_offset_and_first_bin_skirt(samples)
+        assert offset == pytest.approx(2.5, abs=1e-4)
+        assert abs(float(np.mean(samples)) - 2.5) > 5 * abs(offset - 2.5)
+        assert skirt == pytest.approx(0.46 * 2.5, rel=0.005)
+
+    def test_a_slow_component_without_a_mean_is_not_an_offset(self):
+        """Amplitude 3 at 1.2 bins, antisymmetric about the middle of the
+        record: it fills the first bin and its mean under the window is
+        zero, so the skirt of the offset is nothing beside that bin."""
+        n = 10_000
+        k = np.arange(n) - (n - 1) / 2.0
+        samples = 3.0 * np.sin(2 * np.pi * 1.2 * k / n)
+        offset, skirt = spectral.constant_offset_and_first_bin_skirt(samples)
+        _, mags = amplitude_spectrum(samples, 10_000.0)
+        assert int(np.argmax(mags)) == 0 and mags[0] > 1.0
+        assert abs(offset) < 1e-12
+        assert skirt < 1e-12
+
+    def test_a_record_too_short_is_refused(self):
+        with pytest.raises(ValueError, match="at least 3 samples"):
+            spectral.constant_offset_and_first_bin_skirt(np.ones(2))
+
+
+#: Every public name of ``signal_processing.spectral``: those it defines and
+#: those of the line reading and of the line search, which it imports.
+SPECTRAL_PUBLIC_NAMES = (
+    "AMPLITUDE_TOLERANCE",
+    "CosineWindow",
+    "HAMMING_WINDOW",
+    "HANN_WINDOW",
+    "LINE_INTERPOLATED",
+    "LINE_LOWER_BOUND",
+    "LINE_SIDELOBE",
+    "LINE_UNRESOLVED",
+    "MAIN_LOBE_BINS",
+    "PEAK_FLOOR_RATIO",
+    "SIDELOBE_MARGIN",
+    "SpectralLine",
+    "amplitude_near_frequency",
+    "amplitude_spectrum",
+    "compute_envelope_spectrum",
+    "compute_psd",
+    "compute_stft_spectrogram",
+    "constant_offset_and_first_bin_skirt",
+    "describe_line",
+    "envelope_amplitude_scale",
+    "envelope_analysis_arrays",
+    "envelope_spectrum_arrays",
+    "envelope_top_peaks",
+    "estimate_lines",
+    "find_spectral_lines",
+    "hamming_coherent_gain",
+    "resolve_envelope_band",
+    "select_leading_segment",
+    "sidelobe_bound",
+    "validate_bandpass_band",
+    "window_transform",
+)
+
+
+def _own_public_names(module) -> set[str]:
+    """Public functions and classes a module defines, and its public
+    constants."""
+    names = set()
+    for name, value in vars(module).items():
+        if name.startswith("_"):
+            continue
+        if getattr(value, "__module__", None) == module.__name__ or name.isupper():
+            names.add(name)
+    return names
+
+
+class TestPublicNamesOfSpectral:
+    """The line reading and the line search live in two modules of their
+    own; every public name is still imported from ``spectral``."""
+
+    @pytest.mark.parametrize("name", SPECTRAL_PUBLIC_NAMES)
+    def test_the_name_is_imported_from_spectral(self, name):
+        namespace: dict = {}
+        exec(
+            "from predictive_maintenance_mcp.signal_processing.spectral "
+            f"import {name}",
+            namespace,
+        )
+        assert namespace[name] is getattr(spectral, name)
+
+    def test_the_list_is_the_list_spectral_declares(self):
+        assert sorted(spectral.__all__) == sorted(SPECTRAL_PUBLIC_NAMES)
+        assert len(set(SPECTRAL_PUBLIC_NAMES)) == len(SPECTRAL_PUBLIC_NAMES) == 31
+
+    def test_no_public_name_of_the_three_modules_is_left_out(self):
+        own = (
+            _own_public_names(spectral)
+            | _own_public_names(line_estimation)
+            | _own_public_names(line_search)
+        )
+        assert own - {"logger"} == set(SPECTRAL_PUBLIC_NAMES)
+
+    def test_the_moved_names_are_the_same_objects(self):
+        for module in (line_estimation, line_search):
+            moved = _own_public_names(module)
+            assert moved
+            for name in moved:
+                assert getattr(spectral, name) is getattr(module, name), name
+        assert spectral.find_spectral_lines.__module__ == line_search.__name__
+        assert spectral.estimate_lines.__module__ == line_estimation.__name__
+
+    def test_the_two_modules_do_not_import_spectral(self):
+        """``spectral`` imports both; neither may import it back. The line
+        reading imports nothing of the package, the search only the line
+        reading."""
+        imported = {}
+        for module in (line_estimation, line_search):
+            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+            imported[module] = {
+                node.module
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.level > 0
+            }
+        assert imported[line_estimation] == set()
+        assert imported[line_search] == {"line_estimation"}

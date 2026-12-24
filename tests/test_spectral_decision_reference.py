@@ -28,9 +28,10 @@ signal-to-noise ratios; the fault-free families; and the shared-line
 scenario. What a record contains is known from its construction; what the
 reference pins is only that the engine answers as it did.
 
-The generator calls only functions the module had before the line reading
-was added, so the same generator regenerates the file from that source
-unchanged, byte for byte.
+The reference was generated from the main branch at commit c115af31, the
+last one before the line reading was added. The generator calls only
+functions the module had then, so the same generator regenerates the file
+from that source unchanged, byte for byte.
 
 Regenerate the reference ON PURPOSE only when one of the pinned results is
 meant to change (never to make a red test green). From the repo root, with

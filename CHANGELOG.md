@@ -430,8 +430,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0 Hz and the skirt of a line above `max_frequency` are not peaks, and a local
   maximum that the window sidelobes of a stronger line account for is not
   listed. The list can hold fewer than 20 entries, or none. `magnitude_db` is
-  relative to the strongest listed peak; it was relative to the largest bin,
-  and the two differ only when the largest bin is at an end of the range.
+  relative to the strongest listed peak; it was relative to the largest bin.
+  The two differ when the largest bin is not a listed peak: a bin at an end of
+  the range, or a local maximum attributed to the sidelobes of a stronger line.
   `peak_frequency`, `peak_magnitude`, `rms_spectral` and the `magnitude` of
   every bin that is still listed are unchanged. The `note` of each peak of
   `analyze_fft` and `analyze_envelope`, empty before, and the `diagnosis` text
