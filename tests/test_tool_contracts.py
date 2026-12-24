@@ -313,6 +313,13 @@ Fixture history:
   model was named, and the iso_severity description says that a named anomaly
   model also needs the declared unit.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Speed reference of an import (2026-12-23): regenerated intentionally:
+  ADDITIVE, two properties and one definition added, none removed and no type
+  changed. On get_signal_imports, ImportRecordView and ImportAttestationView
+  each gain speed_reference (an ImportSpeedReferenceView or null, not
+  required): rpm, source and accuracy_pct as the configuration states them.
+  The ImportRecordView description names the new property.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

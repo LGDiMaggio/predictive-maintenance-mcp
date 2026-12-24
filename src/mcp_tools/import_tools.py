@@ -22,10 +22,14 @@ from typing import Any, Literal, Optional, Union
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..file_text import LABEL_CHARS, FileText
-from ..signal_import.attestation import BASES
+from ..signal_import.attestation import (
+    BASES,
+    SPEED_ACCURACY_BOOLEAN_PROBLEM,
+    SPEED_SOURCES,
+)
 from ..signal_acquisition.repository import get_repository
 from ..signal_import import configure_import, inspect_signal_file as _inspect
 from ..signal_import.contracts import (
@@ -42,6 +46,7 @@ from ..signal_import.service import (
     check_result,
     record_locations,
     recorded_channels,
+    speed_reference_of,
 )
 from ..signal_import.validation import validate_import
 from ._call_origin import (  # noqa: F401 (re-exported for server.main)
@@ -253,19 +258,50 @@ class ExclusionInput(_Input):
     reason: Optional[str] = None
 
 
+class SpeedReferenceInput(_Input):
+    """What the user states about the shaft speed in defaults.rpm: where it
+    comes from and, optionally, how accurate it is. source is 'measured'
+    (measured during this recording), 'nominal' (the machine's nominal speed)
+    or 'estimated'. accuracy_pct is the stated uncertainty of that speed: plus
+    or minus that many percent of its value, so "0.5" means the speed is
+    stated to be within 0.5 percent of defaults.rpm. It is a decimal string
+    above 0 and at most 100, and it has no default. Allowed only when
+    defaults.rpm is set. A speed accepted from the measurement point's
+    declaration, directly or through an earlier import that took it from
+    there, can only be 'nominal'. The server records this statement as given
+    and does not verify it; it shows it with the stored signal and the import
+    record. It never guesses either value and never changes the speed, and no
+    diagnosis reads them yet. Never send a source or an accuracy the user did
+    not give."""
+
+    source: Optional[Literal[SPEED_SOURCES]] = None  # type: ignore[valid-type]
+    accuracy_pct: Optional[_Number] = None
+
+    @field_validator("accuracy_pct", mode="before")
+    @classmethod
+    def _refuse_a_boolean(cls, value: Any) -> Any:
+        """Refuse a boolean in its own words. Left to the number types, true
+        would be read as the integer 1 and refused as a JSON number."""
+        if isinstance(value, bool):
+            raise ValueError(f"accuracy_pct {SPEED_ACCURACY_BOOLEAN_PROBLEM}")
+        return value
+
+
 class AttestationInput(_Input):
     """Who confirmed what: one basis per field path (``time_base``,
     ``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,
     ``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,
     ``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),
     the overrides of file declarations with their reasons, keyed by the same
-    paths, the exclusions the user acknowledged, and an optional declared_by."""
+    paths, the exclusions the user acknowledged, the speed reference the user
+    states for defaults.rpm, and an optional declared_by."""
 
     schema_: Optional[str] = Field(None, alias="schema")
     bases: Optional[dict[str, BasisInput]] = None
     overrides: Optional[dict[str, str]] = None
     declared_by: Optional[str] = None
     exclusions: Optional[list[ExclusionInput]] = None
+    speed_reference: Optional[SpeedReferenceInput] = None
 
 
 class ImportConfiguration(_Input):
@@ -344,6 +380,27 @@ class ImportExclusionView(BaseModel):
     reason: str
 
 
+class ImportSpeedReferenceView(BaseModel):
+    """What a configuration states about the shaft speed of an import. The
+    server records this statement as given and does not verify it.
+
+    Attributes:
+        rpm: The shaft speed the statement describes (defaults.rpm of the
+            interpretation), unchanged.
+        source: Where the speed comes from, as stated: 'measured' (during
+            this recording), 'nominal' or 'estimated'.
+        accuracy_pct: The stated uncertainty of the speed: plus or minus that
+            many percent of its value ("0.5" means within 0.5 percent); null
+            when none was stated.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rpm: Optional[str] = None
+    source: str
+    accuracy_pct: Optional[str] = None
+
+
 class ImportAttestationView(_Output):
     """One confirmation recorded for an import."""
 
@@ -354,6 +411,7 @@ class ImportAttestationView(_Output):
     bases: dict[str, str] = Field(default_factory=dict)
     overrides: list[str] = Field(default_factory=list)
     exclusions: list[ImportExclusionView] = Field(default_factory=list)
+    speed_reference: Optional[ImportSpeedReferenceView] = None
 
 
 class ExcludedRowsView(BaseModel):
@@ -395,6 +453,11 @@ class ImportRecordView(_Output):
             the data range, from its latest outcome; null when that outcome was
             recorded before the check existed, which says nothing about rows
             left out.
+        speed_reference: The source and accuracy stated for the shaft speed
+            (defaults.rpm of the interpretation), from its latest outcome;
+            null when none is stated, or when its channels do not carry the
+            same statement. It is what the user states: the server records
+            it as given and does not verify it, and no diagnosis reads it yet.
         unreadable_lines: Later lines that could not be read.
     """
 
@@ -406,6 +469,7 @@ class ImportRecordView(_Output):
     attestations: list[ImportAttestationView] = Field(default_factory=list)
     channels: list[ImportedChannelEntry] = Field(default_factory=list)
     acquisition_completeness: Optional[ImportAcquisitionView] = None
+    speed_reference: Optional[ImportSpeedReferenceView] = None
     unreadable_lines: list[int] = Field(default_factory=list)
 
 
@@ -487,6 +551,7 @@ def _record_view(record: ImportRecord) -> ImportRecordView:
                     for entry in attestation.get("exclusions") or []
                     if isinstance(entry, dict)
                 ],
+                speed_reference=_attested_speed_reference(record, attestation),
             )
         )
     return ImportRecordView(
@@ -498,8 +563,51 @@ def _record_view(record: ImportRecord) -> ImportRecordView:
         attestations=attestations,
         channels=channels,
         acquisition_completeness=_acquisition_view(record),
+        speed_reference=_recorded_speed_reference(record),
         unreadable_lines=list(record.unreadable_lines),
     )
+
+
+def _speed_reference_view(
+    stated: Optional[dict[str, Any]],
+) -> Optional[ImportSpeedReferenceView]:
+    if stated is None:
+        return None
+    rpm, accuracy = stated["rpm"], stated["accuracy_pct"]
+    return ImportSpeedReferenceView(
+        rpm=None if rpm is None else str(rpm),
+        source=stated["source"],
+        accuracy_pct=None if accuracy is None else str(accuracy),
+    )
+
+
+def _attested_speed_reference(
+    record: ImportRecord, attestation: dict[str, Any]
+) -> Optional[ImportSpeedReferenceView]:
+    """The speed reference one confirmation states, beside the speed of the
+    record's interpretation; None when it states none."""
+    stated = attestation.get("speed_reference")
+    if not isinstance(stated, dict):
+        return None
+    rpm = (record.interpretation.get("defaults") or {}).get("rpm")
+    return _speed_reference_view(
+        speed_reference_of({"speed_reference": {**stated, "rpm": rpm}})
+    )
+
+
+def _recorded_speed_reference(
+    record: ImportRecord,
+) -> Optional[ImportSpeedReferenceView]:
+    """The speed reference of the record's latest outcome that stored
+    channels; None when it states none, or its channels disagree."""
+    stated = [
+        speed_reference_of(item.get("provenance"))
+        for item in recorded_channels(record).values()
+    ]
+    first = stated[0] if stated else None
+    if first is None or any(other != first for other in stated):
+        return None
+    return _speed_reference_view(first)
 
 
 def _acquisition_view(record: ImportRecord) -> Optional[ImportAcquisitionView]:
