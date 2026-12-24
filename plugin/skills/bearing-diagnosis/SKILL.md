@@ -177,6 +177,19 @@ Report the result in the server's words:
 - Each check's `evidence_strength` (`none`, `low`, `moderate`, `high`) grades
   lines of one envelope spectrum: it is not a probability. Statistics and
   harmonics you read elsewhere never raise the claim.
+- Quote the `statement` of `speed_check`, also in the `bearing_faults` block of
+  `diagnose_vibration`. A speed it gives is an estimate, never a measured
+  speed, and the result stays computed for the declared speed: do not run the
+  check again with the estimate.
+- Pass `baseline_signal_id="<baseline id>"` only when the user names an earlier
+  recording of the same machine and the connected server's schema for this
+  tool lists the parameter. From `baseline_comparison`, quote the `statement`
+  of each of its `lines` and its `limitation`, or its `reasons` when its
+  `status` is `not_comparable`; a ratio is not evidence of the bearing's
+  condition.
+- An older server returns neither block: use the rest of its result as before,
+  and when the user named an earlier recording, say that this server cannot
+  compare the two.
 - If a `check_bearing_faults` result, or a non-null `bearing_faults` block of
   a `diagnose_vibration` result, has no `claim` field, the server predates
   the bearing claim: infer or relay no bearing fault type or bearing

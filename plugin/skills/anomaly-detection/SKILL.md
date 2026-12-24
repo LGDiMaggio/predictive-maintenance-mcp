@@ -136,9 +136,9 @@ on disk.
 
 | Anomaly ratio | Classification | Action |
 |---|---|---|
-| Near 0 | Normal | No action needed |
-| Moderate | Borderline | Monitor more frequently |
-| High | Anomalous | Investigate with bearing-diagnosis or quick-screening |
+| Near 0 | Normal | Continue regular vibration monitoring. This does not show that the machine is free of faults |
+| Moderate | Borderline | Check whether speed, load or sensor mounting changed since training; if not, measure more often |
+| High | Anomalous | Check whether speed, load or sensor mounting changed since training; if not, investigate the cause with bearing-diagnosis or quick-screening |
 
 An anomaly score is a statistical distance from the healthy baseline — it
 says "different", not "why". Always follow up with physics-based analysis
