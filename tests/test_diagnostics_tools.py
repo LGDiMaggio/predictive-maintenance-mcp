@@ -23,6 +23,7 @@ from predictive_maintenance_mcp.config import get_ledger_dir
 from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
     diagnose_vibration as run_diagnosis_pipeline,
 )
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.mcp_tools.diagnostics_tools import register
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
 
@@ -1518,13 +1519,18 @@ class TestDiagnoseVibrationExtended:
         before = "in case the bearing is there under another one. Otherwise check "
         assert before not in check.remedy
         # The text says so before it counts the evidence, and the remedy
-        # replaces the routine-monitoring default.
+        # stands right after the entry of the ISO zone.
         text = result.overall_diagnosis
         assert f"Bearing analysis: not computed. {check.reason}" in text
         assert text.index("Bearing analysis") < text.index(
             "Combined evidence across the analyses that ran"
         )
-        assert result.recommendations == [check.remedy]
+        assert result.iso_severity.zone == "B"
+        assert result.recommendations == [
+            "Continue regular vibration monitoring.",
+            check.remedy,
+            STATEMENTS["report_anomaly_absent_remedy"],
+        ]
         assert result.model_dump()["bearing_check"]["status"] == "not_computed"
 
     @pytest.mark.asyncio
@@ -2076,8 +2082,8 @@ class TestDiagnoseVibrationPointContext:
         expected_bpfo_hz = round(3.585 * 1500 / 60.0, 2)
         assert f"'BPFO': {expected_bpfo_hz}" in remedies[0]
         # The structured block says the same: a check that did not run,
-        # stated before the evidence count, its remedy replacing the
-        # routine-monitoring default as for the other not-computed reasons.
+        # stated before the evidence count, with its remedy among the
+        # recommendations as for the other not-computed reasons.
         assert result.bearing_check.status == "not_computed"
         assert result.bearing_check.reason_code == "fault_orders_not_supported"
         assert reason in result.bearing_check.reason
@@ -2086,10 +2092,6 @@ class TestDiagnoseVibrationPointContext:
         assert f"Bearing analysis: not computed. {result.bearing_check.reason}" in text
         assert text.index("Bearing analysis") < text.index(
             "Combined evidence across the analyses that ran"
-        )
-        assert (
-            "Continue routine monitoring per maintenance schedule."
-            not in result.recommendations
         )
 
     @pytest.mark.asyncio

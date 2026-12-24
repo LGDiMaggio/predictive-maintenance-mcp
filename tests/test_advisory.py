@@ -43,6 +43,7 @@ from test_bearing_specificity import (
     FIRST_MEASUREMENT,
     HARMONICS_RULE_OUT_NOISE,
 )
+from test_recommendations import APPROVED_ZONES
 from predictive_maintenance_mcp.decision_support import advisory as advisory_module
 from predictive_maintenance_mcp.decision_support.advisory import (
     ABSENT,
@@ -1025,13 +1026,13 @@ class TestRecommendations:
         actions = [r["action"] for r in advisory["recommendations"]]
 
         assert actions == [
-            "Immediate shutdown recommended",
+            APPROVED_ZONES["D"][0],
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "
             "comparable earlier measurement or an independently established reference "
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT,
             (
-                "To add this check, re-run generate_diagnostic_report with "
+                "To add an anomaly-model check, run the same tool again with "
                 "anomaly_model_name set to a model trained on healthy signals from "
                 "this machine; train_anomaly_model trains one."
             ),
@@ -1068,13 +1069,13 @@ class TestRecommendations:
         """No inferred bearing type is passed to the recommendation table, in
         any zone, so no report action asks for replacement."""
         calls = []
-        table = advisory_module.generate_recommendations
+        table = advisory_module.recommendation_entries
 
         def recording(severity_zone, fault_types=None):
             calls.append(fault_types)
             return table(severity_zone, fault_types)
 
-        monkeypatch.setattr(advisory_module, "generate_recommendations", recording)
+        monkeypatch.setattr(advisory_module, "recommendation_entries", recording)
         advisory = build_advisory(
             _diagnosis(iso=_iso_assessed(zone=zone), bearing_faults=faults)
         )
@@ -1567,7 +1568,7 @@ class TestScenarioStatements:
         advisory = build_advisory(_with_zone(golden_scenario["diagnosis"], "D"))
         actions = [r["action"] for r in advisory["recommendations"]]
 
-        assert actions[0] == "Immediate shutdown recommended"
+        assert actions[0] == APPROVED_ZONES["D"][0]
         assert any(
             a.startswith("Bearing 6205: repeat the measurement") for a in actions
         )

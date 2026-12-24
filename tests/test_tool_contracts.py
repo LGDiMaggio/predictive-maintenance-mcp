@@ -363,6 +363,11 @@ Fixture history:
   estimated_rpm and deviation_pct a number or null),
   BearingBaselineComparison, BearingBaselineLine and BearingBaselineReason.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly label (2026-12-24): regenerated intentionally: one description only,
+  no property, enum value or type changed. On predict_anomalies the
+  overall_health description says that the value labels the anomaly ratio at
+  fixed, uncalibrated cut-offs and does not identify a fault.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

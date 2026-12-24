@@ -213,6 +213,24 @@ def test_a_pmm_recommendation_is_not_an_authorization(world):
     _refused_without_effect(world, world.submit(proposal, None), "no_authorization")
 
 
+def test_every_pmm_zone_entry_has_its_own_agent_action():
+    """No zone falls through to the fallback, so a changed zone entry fails here."""
+    generate = importlib.import_module(
+        "predictive_maintenance_mcp.decision_support.recommendations"
+    ).generate_recommendations
+    mapped = {
+        zone: demo.AGENT_ACTION_FOR_RECOMMENDATION.get(generate(zone)[0]["action"])
+        for zone in "ABCD"
+    }
+    inspect_low = ("create_work_order", {"task": "inspect", "priority": "low"})
+    assert mapped == {
+        "A": inspect_low,
+        "B": inspect_low,
+        "C": ("create_work_order", {"task": "inspect", "priority": "high"}),
+        "D": ("stop_machine", {"mode": "controlled_stop"}),
+    }
+
+
 def test_a_declined_request_cannot_be_executed(world):
     proposal = _stop(world, "ASSET-02")
     world.decline(proposal, demo.SUPERVISOR)

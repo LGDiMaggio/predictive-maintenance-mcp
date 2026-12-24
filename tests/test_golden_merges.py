@@ -55,6 +55,12 @@ is unchanged: the two ``analyze_envelope`` tests compare every peak's
 frequency, ``magnitude`` and level in dB with it, which are what they were,
 and leave the ``note`` to the expected-value tests of
 ``tests/test_analysis_tools.py``.
+
+Deliberate change (one recommendation table, 2026-12-22): the zone C and D
+descriptions of ``assess_severity`` lost their closing advice ("Plan
+maintenance soon.", "Immediate action required!"), because the zone entries of
+the recommendation table say what to do. The five ``zone_description`` values
+lost the same words; every other key and golden case is unchanged.
 """
 
 import json

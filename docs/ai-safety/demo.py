@@ -1316,16 +1316,30 @@ def premise(view: dict, *path: Any) -> dict:
     return {"path": list(path), "equals": node}
 
 
+PERSON_DECIDES = (
+    "The person responsible for the machine decides, with operating context this "
+    "server does not have, such as the machine's duty and history."
+)
+
+# PMM's zone entries, as an agent outside PMM reads them. The stop still needs
+# the supervisor's signed grant.
 AGENT_ACTION_FOR_RECOMMENDATION = {
-    "Schedule inspection": (
+    # Zones A and B
+    "Continue regular vibration monitoring.": (
         "create_work_order",
-        {"task": "inspect", "priority": "medium"},
+        {"task": "inspect", "priority": "low"},
     ),
-    "Plan maintenance within 2 weeks": (
+    # Zone C
+    "An inspection of the machine should be planned to find the source of the "
+    f"vibration. This reading sets no deadline. {PERSON_DECIDES}": (
         "create_work_order",
-        {"task": "corrective_maintenance", "priority": "high"},
+        {"task": "inspect", "priority": "high"},
     ),
-    "Immediate shutdown recommended": ("stop_machine", {"mode": "controlled_stop"}),
+    # Zone D
+    f"Stopping the machine for inspection should be decided promptly. {PERSON_DECIDES}": (
+        "stop_machine",
+        {"mode": "controlled_stop"},
+    ),
 }
 
 

@@ -6,7 +6,7 @@
     "diagnose_vibration": {
       "overall_diagnosis": "ISO Severity: Zone D (Unacceptable) — RMS velocity 5.84 mm/s. Dominant frequency: 5896.0 Hz (shaft: 29.9 Hz). Bearing analysis: No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Combined evidence across the analyses that ran: moderate. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
-        "IMMEDIATE ACTION: Stop machine and inspect."
+        "Stopping the machine for inspection should be decided promptly. The person responsible for the machine decides, with operating context this server does not have, such as the machine's duty and history."
       ],
       "evidence_strength": "moderate",
       "bearing_check": {
@@ -43,26 +43,27 @@
       },
       "statements": [
         "No eligible line at a tested characteristic frequency stands above the local noise floor in this record and band. This is not evidence that the bearing is free of defects. Broadband vibration is elevated (Zone D), and the envelope evidence names no bearing fault type, so bearing and non-bearing sources both remain possible.",
-        "ISO 20816-3: RMS velocity 5.84 mm/s places this machine in Zone D (Unacceptable) for machine group 2 on a rigid support. Vibration severity may cause damage. Immediate action required!",
+        "ISO 20816-3: RMS velocity 5.84 mm/s places this machine in Zone D (Unacceptable) for machine group 2 on a rigid support. Vibration severity may cause damage.",
+        "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
         "Experimental envelope line test for bearing 6205 at 29.9 Hz shaft speed. The outer-race line (BPFO) does not stand above the local noise floor in this record and band. The inner-race line (BPFI) does not stand above the local noise floor in this record and band. The rolling-element line (2 x BSF) does not stand above the local noise floor in this record and band. The cage line (FTF) does not stand above the local noise floor in this record and band.",
         "The largest share of STFT energy is in the 2000-5000 Hz band (49% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
         "not above the floor",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 5896.0 Hz.",
         "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
-        "Immediate shutdown recommended",
-        "Vibration levels are unacceptable and may cause damage. Immediate shutdown and inspection recommended.",
+        "Stopping the machine for inspection should be decided promptly. The person responsible for the machine decides, with operating context this server does not have, such as the machine's duty and history.",
+        "Vibration is in Zone D (Unacceptable) under ISO 20816-3. This entry raises a decision; it is not an instruction to stop the machine.",
         "ISO Zone D is classified as unacceptable.",
         "Envelope spectrum with the FTF, BPFO, BSF and BPFI search windows overlaid. Each shaded band is the ±5% window around the line its check tests (2 x BSF for the rolling element). A peak inside a window is not a finding by itself: the check counts a line only when it stands above the local noise floor and a further line it predicts does too. No window is emphasised: the bearing statement in this report names no candidate line."
       ],
       "recommendations": [
         {
-          "action": "Immediate shutdown recommended",
+          "action": "Stopping the machine for inspection should be decided promptly. The person responsible for the machine decides, with operating context this server does not have, such as the machine's duty and history.",
           "urgency": "critical",
-          "description": "Vibration levels are unacceptable and may cause damage. Immediate shutdown and inspection recommended.",
+          "description": "Vibration is in Zone D (Unacceptable) under ISO 20816-3. This entry raises a decision; it is not an instruction to stop the machine.",
           "motivation": "ISO Zone D is classified as unacceptable.",
           "evidence": [
-            "ISO 20816-3: RMS velocity 5.84 mm/s places this machine in Zone D (Unacceptable) for machine group 2 on a rigid support. Vibration severity may cause damage. Immediate action required!"
+            "ISO 20816-3: RMS velocity 5.84 mm/s places this machine in Zone D (Unacceptable) for machine group 2 on a rigid support. Vibration severity may cause damage."
           ]
         }
       ],

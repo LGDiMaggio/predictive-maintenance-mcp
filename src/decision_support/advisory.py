@@ -34,10 +34,15 @@ from those states (``detected``, ``evidence_strength``,
 ``detected_frequency_hz``, ``magnitude``, ``deviation_pct``,
 ``harmonics_detected``) drive nothing here, and no inferred bearing fault type
 is passed to the recommendation table.
+
+The recommendations of one acquisition are written here once, by
+:func:`advisory_entries`: ``diagnose_vibration`` shows their actions and the
+report the whole entries.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from ..diagnostics.bearing_claims import (
@@ -54,7 +59,7 @@ from ..diagnostics.bearing_claims import (
     named_candidate,
     state_badge,
 )
-from .recommendations import generate_recommendations
+from .recommendations import Recommendation, recommendation_entries
 from .statements import STATEMENTS
 
 #: Block status vocabulary. ``ASSESSED`` means the block reached a verdict;
@@ -90,9 +95,9 @@ _BEARING_ACTION_URGENCY = "medium"
 #: computed, which is the failure mode this module exists to prevent.
 _REQUIRED_KEYS = ("signal_id", "iso_severity", "fft_summary", "stft_summary")
 
-#: ISO zones that are no evidence of a problem: no evidence points and no zone
-#: action in the diagnosis, no elevated-zone verdict, and the only zones an
-#: indicator disagreement is named against.
+#: ISO zones that are no evidence of a problem: no evidence points, no
+#: elevated-zone verdict, and the only zones an indicator disagreement is
+#: named against.
 ACCEPTABLE_ZONES = ("A", "B")
 
 #: Which baseline delta leads the comparison sentence, most specific first.
@@ -104,6 +109,27 @@ _HEADLINE_ORDER = ("rms_velocity", "anomaly_ratio")
 
 #: Anomaly-model verdicts that flag a departure from the learned pattern.
 _ANOMALY_FLAGS = ("Faulty", "Suspicious")
+
+#: The action after each of those verdicts.
+_ANOMALY_LABEL_ACTIONS = {
+    "Faulty": STATEMENTS["diagnosis_action_anomaly_faulty"],
+    "Suspicious": STATEMENTS["diagnosis_action_anomaly_suspicious"],
+}
+
+#: The open intervals of peak over shaft frequency in which the strongest
+#: line is stated as a shaft-order line, with the words of each order.
+_ORDER_LINES = (
+    (
+        (0.9, 1.1),
+        STATEMENTS["diagnosis_shaft_order_window_1x"],
+        STATEMENTS["diagnosis_shaft_order_readings_1x"],
+    ),
+    (
+        (1.9, 2.1),
+        STATEMENTS["diagnosis_shaft_order_window_2x"],
+        STATEMENTS["diagnosis_shaft_order_readings_2x"],
+    ),
+)
 
 #: Points each finding of one acquisition adds to its evidence strength.
 #: Elevated broadband vibration is direct physical evidence of a problem but is
@@ -473,6 +499,40 @@ def _build_verdict(
     return {"statement": headline, "fault_canonical": None, "fault_acronym": ""}
 
 
+def shaft_order_statement(
+    peak_hz: Optional[float], rpm: Optional[float]
+) -> Optional[str]:
+    """The measured-line sentence for a strongest line near 1x or 2x shaft speed.
+
+    It reports a measurement and names no fault: a shaft-rate line is expected
+    on a rotating machine, and the order alone does not separate normal running
+    from the faults and non-fault sources that share it. The readings list
+    normal running first; every listed reading can put the strongest line at
+    that order. It adds no evidence point and no recommendation.
+
+    Args:
+        peak_hz: Frequency of the strongest line of the raw spectrum.
+        rpm: Declared shaft speed.
+
+    Returns:
+        The sentence, or None when the line lies outside both windows (their
+        edges included) or either value is missing.
+    """
+    if peak_hz is None or not rpm:
+        return None
+    ratio = peak_hz / (rpm / 60.0)
+    for (low, high), window, readings in _ORDER_LINES:
+        if low < ratio < high:
+            return STATEMENTS["diagnosis_shaft_order_line"].format(
+                ratio=ratio,
+                window=window,
+                readings=readings,
+                discrimination=STATEMENTS["diagnosis_shaft_order_discrimination"],
+                repeat=STATEMENTS["diagnosis_shaft_order_repeat"],
+            )
+    return None
+
+
 def _build_evidence(
     diagnosis: dict,
     bearing_block: dict,
@@ -502,6 +562,9 @@ def _build_evidence(
     peak = diagnosis.get("fft_summary", {}).get("peak_frequency_hz")
     if peak is not None:
         statements.append(STATEMENTS["report_dominant_frequency"].format(peak_hz=peak))
+    order_line = shaft_order_statement(peak, diagnosis.get("rpm"))
+    if order_line:
+        statements.append(order_line)
 
     return {
         "strength": diagnosis.get("evidence_strength", "none"),
@@ -572,37 +635,88 @@ def _build_disagreements(
 # ---------------------------------------------------------------------------
 
 
-def _refusal_recommendation(block: dict, description: str) -> dict:
+@dataclass(frozen=True, kw_only=True)
+class AdvisoryEntry(Recommendation):
+    """A recommendation for one acquisition, with what it rests on.
+
+    Attributes:
+        motivation: Why it is given, as an authored sentence.
+        evidence: The authored statements behind it.
+    """
+
+    motivation: str
+    evidence: tuple[str, ...]
+
+    def shown(self) -> dict[str, Any]:
+        """What a caller sees: the class and the urgency's basis stay internal."""
+        return {
+            "action": self.action,
+            "urgency": self.urgency,
+            "description": self.description,
+            "motivation": self.motivation,
+            "evidence": list(self.evidence),
+        }
+
+
+def _refusal_entry(block: dict, description: str) -> AdvisoryEntry:
     """The action that lifts a refused block: its remedy, motivated by its reason."""
-    return {
-        "action": block["remedy"],
-        "urgency": "medium",
-        "description": description,
-        "motivation": block["reason"],
-        "evidence": [block["statement"]],
-    }
+    return AdvisoryEntry(
+        action=block["remedy"],
+        urgency="medium",
+        description=description,
+        action_class="evidence_acquisition",
+        urgency_basis=block["reason"],
+        motivation=block["reason"],
+        evidence=(block["statement"],),
+    )
 
 
-def _build_recommendations(
+def _anomaly_entry(block: dict) -> Optional[AdvisoryEntry]:
+    """The entry after the anomaly check: its remedy, or what a flag calls for.
+
+    A label adds no evidence, so its entry has a fixed low urgency with no
+    basis. A signal inside the learned pattern gets no entry.
+    """
+    if block["status"] == ABSENT:
+        action, basis = block["remedy"], None
+        description = STATEMENTS["report_description_anomaly_absent"]
+    elif block["status"] == REFUSED:
+        action, basis = block["remedy"], block["reason"]
+        description = STATEMENTS["report_description_anomaly_not_computed"]
+    elif _anomaly_flagged(block):
+        action, basis = _ANOMALY_LABEL_ACTIONS[block["overall_health"]], None
+        description = STATEMENTS["report_description_anomaly_label"]
+    else:
+        return None
+    return AdvisoryEntry(
+        action=action,
+        urgency="low",
+        description=description,
+        action_class="evidence_acquisition",
+        urgency_basis=basis,
+        motivation=block["statement"],
+        evidence=(block["statement"],),
+    )
+
+
+def _build_entries(
     iso_block: dict,
     bearing_faults: Optional[dict],
     bearing_block: dict,
     anomaly_block: dict,
-) -> list[dict]:
-    """Attach a motivation and its supporting evidence to each action.
+) -> list[AdvisoryEntry]:
+    """Attach a motivation and its supporting evidence to each recommendation.
 
-    The zone actions come from the recommendation table, by the ISO zone
+    The zone entry comes first, from the recommendation table, by the ISO zone
     alone. The bearing actions are the claim's (confirmation, a comparison that
     treats every candidate alike, a reference, a repeat or acquisition step); no
     inferred bearing fault type is ever passed to the table.
     """
-    recommendations: list[dict] = []
+    entries: list[AdvisoryEntry] = []
 
     if iso_block["status"] == REFUSED:
-        recommendations.append(
-            _refusal_recommendation(
-                iso_block, STATEMENTS["report_description_iso_refused"]
-            )
+        entries.append(
+            _refusal_entry(iso_block, STATEMENTS["report_description_iso_refused"])
         )
     else:
         zone = iso_block["zone"]
@@ -614,52 +728,70 @@ def _build_recommendations(
             if severity
             else STATEMENTS["report_motivation_zone"].format(zone=zone)
         )
-        for entry in generate_recommendations(severity_zone=zone):
-            recommendations.append(
-                {
-                    **entry,
-                    "motivation": motivation,
-                    "evidence": [iso_block["statement"]],
-                }
+        for entry in recommendation_entries(severity_zone=zone):
+            entries.append(
+                AdvisoryEntry(
+                    **vars(entry),
+                    motivation=motivation,
+                    evidence=(iso_block["statement"],),
+                )
             )
 
     if bearing_block["status"] == ASSESSED and bearing_faults:
         description = _ACTION_DESCRIPTION[bearing_faults["claim"]["level"]]
         for action in claim_actions(bearing_faults):
-            recommendations.append(
-                {
-                    "action": action,
-                    "urgency": _BEARING_ACTION_URGENCY,
-                    "description": description,
-                    "motivation": bearing_faults["overall_assessment"],
-                    "evidence": [bearing_block["statement"]],
-                }
+            entries.append(
+                AdvisoryEntry(
+                    action=action,
+                    urgency=_BEARING_ACTION_URGENCY,
+                    description=description,
+                    action_class="evidence_acquisition",
+                    motivation=bearing_faults["overall_assessment"],
+                    evidence=(bearing_block["statement"],),
+                )
             )
 
     if bearing_block["status"] == REFUSED:
-        recommendations.append(
-            _refusal_recommendation(
+        entries.append(
+            _refusal_entry(
                 bearing_block, STATEMENTS["report_description_bearing_refused"]
             )
         )
 
-    if anomaly_block["status"] in (ABSENT, REFUSED):
-        description_key = (
-            "report_description_anomaly_absent"
-            if anomaly_block["status"] == ABSENT
-            else "report_description_anomaly_not_computed"
-        )
-        recommendations.append(
-            {
-                "action": anomaly_block["remedy"],
-                "urgency": "low",
-                "description": STATEMENTS[description_key],
-                "motivation": anomaly_block["statement"],
-                "evidence": [anomaly_block["statement"]],
-            }
-        )
+    anomaly_entry = _anomaly_entry(anomaly_block)
+    if anomaly_entry is not None:
+        entries.append(anomaly_entry)
 
-    return recommendations
+    return entries
+
+
+def advisory_entries(
+    iso_severity: dict,
+    bearing_faults: Optional[dict],
+    bearing_check: Optional[dict],
+    anomaly: Optional[dict],
+) -> list[AdvisoryEntry]:
+    """The recommendations of one acquisition, the severity's entry first.
+
+    The one author of the actions ``diagnose_vibration`` returns and of the
+    entries of the report, so the two cannot differ for the same input.
+
+    Args:
+        iso_severity: The pipeline's ISO block, assessed or refused.
+        bearing_faults: The bearing check result with its claim, or None.
+        bearing_check: Whether that check ran, with the reason and the remedy
+            when it could not.
+        anomaly: The anomaly section, or None when no model was named.
+
+    Returns:
+        The entries, in the order every surface shows them.
+    """
+    return _build_entries(
+        _build_iso_block(iso_severity),
+        bearing_faults,
+        _build_bearing_block(bearing_faults, bearing_check, bearing_id=None),
+        _build_anomaly_block(anomaly),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -945,9 +1077,7 @@ def build_advisory(
         iso_block, bearing_faults, bearing_block, anomaly_block
     )
     baseline_block = build_baseline_comparison(diagnosis, baseline_diagnosis)
-    recommendations = _build_recommendations(
-        iso_block, bearing_faults, bearing_block, anomaly_block
-    )
+    entries = _build_entries(iso_block, bearing_faults, bearing_block, anomaly_block)
 
     return {
         "signal_id": diagnosis["signal_id"],
@@ -959,7 +1089,7 @@ def build_advisory(
         "spectral_energy": energy_block,
         "disagreements": disagreements,
         "baseline_comparison": baseline_block,
-        "recommendations": recommendations,
+        "recommendations": [entry.shown() for entry in entries],
         "provenance": _build_provenance(diagnosis),
     }
 
@@ -992,6 +1122,7 @@ def collect_statements(
     add(advisory["verdict"]["statement"])
     for block_key in ("iso", "bearing_match", "anomaly", "spectral_energy"):
         add(advisory[block_key].get("statement"))
+        add(advisory[block_key].get("standard_note"))
         add(advisory[block_key].get("remedy"))
     for row in advisory["bearing_match"].get("rows", []):
         add(row["badge"])

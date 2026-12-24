@@ -9605,7 +9605,7 @@
         "type": "integer"
       },
       "overall_health": {
-        "description": "Overall health status: 'Healthy', 'Suspicious', 'Faulty' (thresholded on anomaly_ratio: <0.1, <0.3, >=0.3)",
+        "description": "A label of anomaly_ratio, the share of segments outside the pattern the model learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' from 0.3. The cut-offs are fixed, not calibrated to this model. The label does not identify a fault: a sound machine can get 'Suspicious' or 'Faulty' too, for example after a change of speed, load or sensor mounting, or with a model trained on another machine. 'Healthy' does not show that the machine is free of faults.",
         "title": "Overall Health",
         "type": "string"
       },

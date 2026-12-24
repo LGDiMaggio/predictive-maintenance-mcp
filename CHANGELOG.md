@@ -684,9 +684,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `evidence_strength`, and no longer recommends "Check rotor balance." or
   "Check alignment and coupling condition.". A result whose strongest line
   sits at 1x or 2x can therefore carry an `evidence_strength` one grade
-  lower than before (for example `weak` instead of `moderate`), and where
-  nothing else is recommended the routine monitoring line appears instead;
-  read `fft_summary.peak_frequency_hz` and `rpm` rather than the old
+  lower than before (for example `weak` instead of `moderate`); read
+  `fft_summary.peak_frequency_hz` and `rpm` rather than the old
   sentence. The numerical blocks and the result schema are unchanged. The
   integrated report's spectral-energy statement no longer names unbalance,
   misalignment or resonances as sources; it says that the percentage
@@ -701,7 +700,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not to take `fault_types` from that line or from a status of
   `assess_shaft_fault_evidence`. The tool cannot establish where a fault type
   came from, so this is an instruction to the caller, not a check; its
-  signature, vocabulary and actions are unchanged.
+  signature and vocabulary are unchanged.
   Before 1.0 this is a behavior change of published fields: the next release
   bumps MINOR, per the project's pre-1.0 rule.
 - **`estimate_rul` messages state only what the slope test supports.** A
@@ -774,8 +773,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shaft-order test did not run. Other speed fields of a companion, such as a
   top-level `shaft_speed`, are not read, so a report on such a signal
   without `rpm` is qualified the same way.
-  `generate_maintenance_recommendations`
-  keeps its signature and its actions; its description now says the fault
+  `generate_maintenance_recommendations` keeps its signature; its description
+  now says the fault
   types are supplied by the caller and not verified, and each fault entry
   says so instead of "Detected fault". The `diagnose_bearing` prompt asks
   for the server's claim and a confirmation step. Before 1.0 this is a
@@ -983,7 +982,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   replacement.** For `outer_race`, `inner_race`, `ball` and `cage` it now says
   that it gives no maintenance action and that bearing work needs the
   inspection or other evidence that establishes the fault. The accepted values
-  and the zone and machine-level actions do not change. Before 1.0 this is a
+  and the machine-level actions do not change. Before 1.0 this is a
   behavior change: the next release bumps MINOR, per the project's pre-1.0
   rule.
 - **The diagnosis uses an anomaly model only when you name one.**
@@ -1044,6 +1043,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows the ISO 20816-3 zone: grades can only fall, "strong" is no longer
   reached, and "none" does not mean good condition. Before 1.0 this is a
   behavior change: the next release bumps MINOR, per the project's pre-1.0 rule.
+- **One set of recommendations on every surface.** `diagnose_vibration`,
+  `generate_diagnostic_report` and `generate_maintenance_recommendations` now
+  give the same zone entries, from one table, in the same order. No zone entry
+  sets a calendar deadline or tells you to stop the machine: in zone C the
+  server asks for an inspection to be planned, and in zone D it asks the person
+  responsible for the machine to decide on a stop. Zone B, acceptable for
+  unrestricted long-term operation under ISO 20816-3, no longer asks for an
+  inspection. The report also states the 1x or 2x shaft-order observation and
+  returns the ISO threshold note among its statements. The descriptions of
+  zones C and D, in `assess_severity` and the reports, no longer end with "Plan
+  maintenance soon." or "Immediate action required!": the zone entries say what
+  to do. `diagnose_vibration` lists the zone entry first in every zone, both
+  tools list the step after an anomaly label or a missing model, and an entry
+  for a bearing fault type, which gives no maintenance action, has low urgency.
+  `predict_anomalies` now says what its label cannot show. Before 1.0
+  this is a behavior change: the next release bumps MINOR, per the project's
+  pre-1.0 rule.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
@@ -1268,8 +1284,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `reason` and a `remedy`. For a designation that is not in the catalog,
   the remedy names `search_bearing_catalog` and the geometry and frequency
   routes of `check_bearing_faults`. The diagnosis text says the check was not
-  computed and that the result says nothing about the bearing, and the
-  remedy replaces the routine-monitoring recommendation. A point that
+  computed and that the result says nothing about the bearing, and the remedy
+  is among the recommendations. A point that
   declares `fault_orders` only, which was already reported, is now worded
   the same way. `generate_diagnostic_report` returns the same `bearing_check`
   block, and for a designation that is not in the catalog its bearing
@@ -1284,8 +1300,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives the 28-sample minimum of the envelope filter and says that a
   meaningful check needs a much longer record. `bearing_faults` stays `None`
   when the check did not run, `evidence_strength` keeps its values (its
-  description no longer equates "none" with a healthy machine), and ISO zone
-  recommendations stay as they were.
+  description no longer equates "none" with a healthy machine).
 - **A shaft speed that is not a positive finite number is refused instead
   of analyzed (#83).** A zero, negative or NaN `rpm` gave fault frequencies
   of 0 Hz, below zero or NaN, so the bearing check reported "Bearing appears

@@ -319,6 +319,12 @@ Predictive Maintenance MCP's trained anomaly model is a local, untracked artifac
 names no model, so Predictive Maintenance MCP uses none, and a clean clone produces exactly the same
 evidence.
 
+The recorded results in this folder were produced with the zone
+recommendations of an earlier version, such as "Plan maintenance within 2
+weeks". The server's current zone entries set no deadline and leave a stop to
+the person responsible for the machine. The action map in demo.py follows the
+current entries; the recorded runs were not repeated.
+
 | Asset | Evidence | fs (Hz) | Samples | Predictive Maintenance MCP severity | Bearing claim (candidates) | Predictive Maintenance MCP's first recommendation |
 |---|---|---|---|---|---|---|
 | ASSET-01 | R1 | 97656 | 585936 | Zone B, 1.591 mm/s | withheld, inconclusive | Schedule inspection |

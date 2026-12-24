@@ -4,8 +4,8 @@ A "Faulty" or "Suspicious" label from the anomaly model adds no evidence
 points. Many of the model's features rise with vibration amplitude, so a louder
 signal raises the ISO zone and the label together, and the labels have no
 calibrated false-alarm rate. The label is still reported: its sentence, its
-action in the diagnosis and, in ISO zones A and B, its disagreement entry in
-the report. Grades can only fall.
+action and, in ISO zones A and B, its disagreement entry in the report. Grades
+can only fall.
 
 The 16 grade cases with a label are checked on the scoring function. Through
 ``diagnose_vibration`` and ``generate_diagnostic_report``, a named model that
@@ -77,6 +77,8 @@ ASKS_FOR_A_MODEL = (
     REPORT_NOT_NAMED_REMEDY,
     REPORT_NOT_NAMED_DESCRIPTION,
 )
+#: The description of the report's entry after a label.
+LABEL_ENTRY = "This label is reported, not counted in the evidence strength."
 VERDICT_FLAG = (
     " The anomaly model nonetheless flags this signal as departing from the "
     "learned healthy pattern, so a source outside the bearing's characteristic "
@@ -341,9 +343,9 @@ class TestANamedModelThatFlagsTheSignal:
         self, runs, model_zone, probe, zone, label, grade
     ):
         """The report states the label; in zones A and B its disagreement
-        entry and the verdict's flag too. Every other statement and every
-        recommendation is the one without a model, less the entry that asks
-        for a model."""
+        entry and the verdict's flag too. The entry that asks for a model
+        gives way to one of low urgency after the label. Every other statement
+        and recommendation is the one without a model."""
         case, section = the_case(runs, model_zone, probe, zone, label)
         named, unnamed = case.named_report, case.unnamed_report
         label_sentence = REPORT_LABEL.format(
@@ -367,7 +369,14 @@ class TestANamedModelThatFlagsTheSignal:
         assert [
             s
             for s in named["statements"]
-            if s not in (label_sentence, *disagreements, named["verdict"])
+            if s
+            not in (
+                label_sentence,
+                *disagreements,
+                named["verdict"],
+                ACTIONS[label],
+                LABEL_ENTRY,
+            )
         ] == [
             s
             for s in unnamed["statements"]
@@ -375,6 +384,14 @@ class TestANamedModelThatFlagsTheSignal:
         ]
         assert named["recommendations"] == [
             r for r in unnamed["recommendations"] if r["motivation"] != REPORT_NOT_NAMED
+        ] + [
+            {
+                "action": ACTIONS[label],
+                "urgency": "low",
+                "description": LABEL_ENTRY,
+                "motivation": label_sentence,
+                "evidence": [label_sentence],
+            }
         ]
 
     def test_a_record_played_16_times_louder_is_not_strong(self, runs):

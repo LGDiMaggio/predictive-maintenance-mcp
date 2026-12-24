@@ -563,8 +563,12 @@ REQUIRED_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("the false-alarm budget applies to one check", (CHECK,)),
     ("which does not rank them", (CHECK,)),
     (
-        "Withheld claim + Zone A/B → The next_step of check_bearing_faults only as "
-        "STEP 5 A allows",
+        "a zone A or B entry is not evidence that the bearing is free of defects",
+        PROMPTS,
+    ),
+    (
+        "Write no zone action of your own, and never a deadline or an instruction to "
+        "stop the machine.",
         PROMPTS,
     ),
     (
@@ -1286,12 +1290,31 @@ MUTATIONS = (
         _swap("are not the bearing evidence", "are the bearing evidence"),
     ),
     Mutation(
-        "remove-clause: Step 6 row 4 loses 'only as STEP 5 A allows'",
+        "remove-clause: Step 6 row 2 loses 'only as STEP 5 A allows'",
         PROMPT_MIN,
         required_phrase_violations,
         _swap(
-            "next_step of check_bearing_faults only as STEP 5 A allows, else",
-            "next_step of check_bearing_faults, else",
+            "next_step of check_bearing_faults only as STEP 5 A allows; if",
+            "next_step of check_bearing_faults; if",
+        ),
+    ),
+    Mutation(
+        "negation: Step 6 reads a zone A or B entry as a sound bearing",
+        PROMPT_MIN,
+        required_phrase_violations,
+        _swap(
+            "zone A or B entry is not evidence that",
+            "zone A or B entry is evidence that",
+        ),
+    ),
+    Mutation(
+        "remove-clause: Step 6 allows a deadline or a stop of its own",
+        PROMPT_MIN,
+        required_phrase_violations,
+        _swap(
+            "Write no zone action of your own, and never a deadline or an instruction "
+            "to stop the machine.",
+            "",
         ),
     ),
     Mutation(

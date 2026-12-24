@@ -1298,14 +1298,21 @@ async def predict_anomalies(
     up to 10 worst segments — never per-segment arrays, regardless of
     signal length.
 
+    overall_health labels the share of segments outside the learned
+    pattern at fixed cut-offs that are not calibrated to the model.
+    Report it with that limit: it does not identify a fault, a sound
+    machine can get 'Faulty' too, and 'Healthy' does not show that the
+    machine is free of faults.
+
     Args:
         signal_id: ID of the stored signal to analyze (from load_signal)
         model_name: Name of trained model (default: 'anomaly_model')
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
-        AnomalyPredictionResult with aggregate statistics and health
-        assessment.
+        AnomalyPredictionResult with aggregate statistics and
+        overall_health, a label of the anomaly ratio that does not
+        identify a fault.
 
     Raises:
         FileNotFoundError: If the model does not exist (the message
@@ -2817,7 +2824,10 @@ async def diagnose_vibration(
             **{**iso_block, "axis": axis, "axis_source": axis_source}
         )
 
-    logger.info(f"Diagnosis complete: {result['evidence_strength']} fault evidence")
+    logger.info(
+        f"Diagnosis complete: evidence strength {result['evidence_strength']}, "
+        "which follows the ISO zone"
+    )
     if iso_block.get("status") == "refused":
         logger.info(f"ISO severity: refused — {iso_block['reason']}")
     else:

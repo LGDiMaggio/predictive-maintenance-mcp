@@ -267,16 +267,10 @@ def diagnose_bearing(
     Based on diagnosis + ISO zone (ONLY use these recommendations - DO NOT invent others):
     • Single-spectrum indication (any zone) → Confirm it by comparison with a comparable earlier measurement or an independently established reference, or with other independent evidence that can tell the possible sources apart, such as the machine's known periodic sources at that frequency, a comparable measurement on a similar machine or another measurement technique; without such a measurement or reference, record the current one, with its indicators, operating conditions and uncertainty, as an initial reference that may already contain the observed line and cannot corroborate itself; a repeated measurement can show repeatability, measurement quality or change over time, but it does not by itself establish a fault; never request bearing replacement or an inspection of a bearing element from envelope evidence
     • Qualified or withheld claim (any zone) → No action on a single element. Relay the next_step of check_bearing_faults only as STEP 5 A allows; if diagnose_vibration ran on this signal, quote the "Bearing" entries of its recommendations verbatim (the claim's actions: a comparison with a comparable earlier measurement or an independently established reference that treats every candidate alike, with an initial reference recorded when neither exists, or a repeated or longer measurement where a line could not be tested or the evidence is inconclusive; none when it renders none)
-    • Zone C/D → Also the zone action, whatever the bearing claim
-    • Withheld claim + Zone C/D → The zone action; bearing and non-bearing sources (such as alignment, balance, looseness or foundation) both remain possible
-    • Withheld claim + Zone A/B → The next_step of check_bearing_faults only as STEP 5 A allows, else continue routine monitoring; this is not evidence that the bearing is free of defects
+    • Zone action → Call: generate_maintenance_recommendations(severity_zone="<the zone of STEP 1>") and relay its entries verbatim, with their urgency and description: they are the server's zone entries, the same as in diagnose_vibration and the report. Write no zone action of your own, and never a deadline or an instruction to stop the machine. If STEP 1 refused the severity verdict, relay its remedy and give no zone action
+    • Withheld claim (any zone) → bearing and non-bearing sources (such as alignment, balance, looseness or foundation) both remain possible; a zone A or B entry is not evidence that the bearing is free of defects
 
-    Optionally formalize the zone action:
-    Call: generate_maintenance_recommendations(severity_zone="A")
-    (Use the actual zone letter. Do NOT pass fault_types taken from an
-    envelope indication of check_bearing_faults or diagnose_vibration: the
-    tool does not verify fault types, and its fault-type actions are
-    maintenance actions for an established fault.)
+    Do NOT pass fault_types to generate_maintenance_recommendations: the tool does not verify them. A current server returns no maintenance action for outer_race, inner_race, ball or cage, and an older one returns a replacement that the evidence does not support.
 
     CRITICAL: Do NOT suggest specific parameter values (e.g., filter frequencies, acquisition settings)
     unless they appear in tool outputs. Do NOT invent troubleshooting steps beyond those listed above.

@@ -53,11 +53,15 @@ from ..diagnostics.bearing_analyzer import (
 from ..diagnostics.bearing_catalog import lookup_bearing
 from ..diagnostics.bearing_claims import (
     UNKNOWN,
-    claim_actions,
     pipeline_statement,
 )
 from ..diagnostics.iso20816 import assess_severity_with_axis
-from .advisory import ACCEPTABLE_ZONES, NOT_COMPUTED, score_evidence_strength
+from .advisory import (
+    NOT_COMPUTED,
+    advisory_entries,
+    score_evidence_strength,
+    shaft_order_statement,
+)
 from .anomaly_labels import health_label
 from .statements import STATEMENTS, rates_text, shown_rate
 
@@ -930,35 +934,6 @@ def diagnose_vibration(
     }
 
 
-#: The window and readings statements of each shaft order.
-_ORDER_LINE_KEYS = {
-    1: ("diagnosis_shaft_order_window_1x", "diagnosis_shaft_order_readings_1x"),
-    2: ("diagnosis_shaft_order_window_2x", "diagnosis_shaft_order_readings_2x"),
-}
-
-
-def _order_line_statement(order: int, ratio: float) -> str:
-    """The measured-line sentence for a strongest line near *order* x shaft speed.
-
-    The window it names matches the test in :func:`_synthesize_diagnosis`: the
-    ratio lies strictly between 0.9 and 1.1, or 1.9 and 2.1. The readings list
-    normal running first; every listed reading can put the strongest line at
-    that order, and no source validates the order alone as a fault indicator.
-
-    Args:
-        order: 1 or 2.
-        ratio: Frequency of the strongest line over the shaft frequency.
-    """
-    window_key, readings_key = _ORDER_LINE_KEYS[order]
-    return STATEMENTS["diagnosis_shaft_order_line"].format(
-        ratio=ratio,
-        window=STATEMENTS[window_key],
-        readings=STATEMENTS[readings_key],
-        discrimination=STATEMENTS["diagnosis_shaft_order_discrimination"],
-        repeat=STATEMENTS["diagnosis_shaft_order_repeat"],
-    )
-
-
 def _synthesize_diagnosis(
     fft_summary: dict,
     psd_summary: dict,
@@ -971,39 +946,30 @@ def _synthesize_diagnosis(
 ) -> tuple[str, str, list[str]]:
     """Combine analysis results into diagnosis, evidence strength, and recommendations.
 
-    Every sentence and action comes, by key, from :mod:`.statements` or from
-    the bearing claim (:mod:`..diagnostics.bearing_claims`), and the evidence
-    strength from :func:`.advisory.score_evidence_strength`, which owns the
-    points and the grades. This function only decides which statements apply
-    and in what order:
+    Every sentence comes, by key, from :mod:`.statements` or from the bearing
+    claim (:mod:`..diagnostics.bearing_claims`). The recommendations are the
+    actions of :func:`.advisory.advisory_entries`, as the report gives them,
+    and the evidence strength comes from
+    :func:`.advisory.score_evidence_strength`, which owns the points and the
+    grades. This function only decides which statements the text carries and
+    in what order:
 
-    - ISO severity: the zone line; zone C and zone D add their action (a zone
-      outside A to C takes the zone D action), zones A and B none. A refused
-      ISO block states why and recommends its remedy.
+    - ISO severity: the zone line, or why the severity was refused.
     - Shaft-order line: a strongest spectral line at 1x or 2x shaft speed is
-      stated as a measurement with the readings it cannot distinguish, with
-      no action.
-    - Bearing claim: the claim's sentence and actions (confirmation, a
-      comparison that treats every candidate alike, a reference, a repeat or
-      acquisition step; never a replacement). A bearing check that was not
-      computed (``bearing_check``) states why and recommends its remedy, as a
-      refused ISO block does.
-    - Anomaly model: its verdict line, and an action for "Faulty" or
-      "Suspicious". A section that is not computed states why and recommends
-      its remedy, as a refused ISO block does, with no verdict and no action.
+      stated as a measurement with the readings it cannot distinguish.
+    - Bearing claim: the claim's sentence, or why the check was not computed
+      (``bearing_check``).
+    - Anomaly model: its verdict line, or why it was not computed.
     - The sentence that reports the grade says what it counts, that it is not
-      a probability and that it identifies no fault type; the routine
-      monitoring action applies when no other action does.
+      a probability and that it identifies no fault type.
     """
     lines = []
-    recommendations = []
 
     # ISO severity assessment (may be a schema-level refusal)
     if iso_severity.get("status") == "refused":
         lines.append(
             STATEMENTS["diagnosis_iso_refused"].format(reason=iso_severity["reason"])
         )
-        recommendations.append(iso_severity["remedy"])
     else:
         zone = iso_severity["zone"]
         rms_vel = iso_severity["rms_velocity_mm_s"]
@@ -1022,13 +988,6 @@ def _synthesize_diagnosis(
             )
         lines.append(iso_line)
 
-        if zone in ACCEPTABLE_ZONES:
-            pass  # Good/Acceptable: no fault evidence, no recommendation.
-        elif zone == "C":
-            recommendations.append(STATEMENTS["diagnosis_action_zone_c"])
-        else:  # Zone D, unacceptable (also the ladder's catch-all).
-            recommendations.append(STATEMENTS["diagnosis_action_zone_d"])
-
     # FFT dominant frequency
     peak_f = fft_summary["peak_frequency_hz"]
     shaft_freq = rpm / 60.0
@@ -1038,28 +997,18 @@ def _synthesize_diagnosis(
         )
     )
 
-    # A strongest line at a shaft order is reported as a measurement, with the
-    # windows the earlier fault sentences used. It adds no evidence point and
-    # no recommendation: a shaft-rate line is expected on a rotating machine,
-    # and the order alone does not separate normal running from the faults
-    # and non-fault sources that share it.
-    if shaft_freq > 0:
-        ratio = peak_f / shaft_freq
-        if 0.9 < ratio < 1.1:
-            lines.append(_order_line_statement(1, ratio))
-        elif 1.9 < ratio < 2.1:
-            lines.append(_order_line_statement(2, ratio))
+    order_line = shaft_order_statement(peak_f, rpm)
+    if order_line:
+        lines.append(order_line)
 
     if bearing_faults:
         lines.append(pipeline_statement(bearing_faults))
-        recommendations.extend(claim_actions(bearing_faults))
     elif bearing_check["status"] == "not_computed":
         lines.append(
             STATEMENTS["diagnosis_bearing_not_computed"].format(
                 reason=bearing_check["reason"]
             )
         )
-        recommendations.append(bearing_check["remedy"])
 
     # Anomaly detection
     if anomaly and anomaly.get("status") == NOT_COMPUTED:
@@ -1068,27 +1017,24 @@ def _synthesize_diagnosis(
                 reason=anomaly["reason"]
             )
         )
-        recommendations.append(anomaly["remedy"])
     elif anomaly:
         health = anomaly["overall_health"]
         ratio = anomaly["anomaly_ratio"]
         lines.append(
             STATEMENTS["diagnosis_anomaly"].format(health=health, ratio_pct=ratio * 100)
         )
-        if health == "Faulty":
-            recommendations.append(STATEMENTS["diagnosis_action_anomaly_faulty"])
-        elif health == "Suspicious":
-            recommendations.append(STATEMENTS["diagnosis_action_anomaly_suspicious"])
 
     evidence_strength = score_evidence_strength(iso_severity, bearing_faults, anomaly)
     lines.append(
         STATEMENTS["diagnosis_evidence_strength"].format(strength=evidence_strength)
     )
 
-    # Default recommendation if none generated
-    if not recommendations:
-        recommendations.append(STATEMENTS["diagnosis_action_default"])
-
+    recommendations = [
+        entry.action
+        for entry in advisory_entries(
+            iso_severity, bearing_faults, bearing_check, anomaly
+        )
+    ]
     diagnosis_text = " ".join(lines)
 
     return diagnosis_text, evidence_strength, recommendations
