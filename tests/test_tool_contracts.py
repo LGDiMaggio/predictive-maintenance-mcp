@@ -313,6 +313,21 @@ Fixture history:
   model was named, and the iso_severity description says that a named anomaly
   model also needs the declared unit.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Speed reference of an import (2026-12-23): regenerated intentionally:
+  ADDITIVE, two properties and one definition added, none removed and no type
+  changed. On get_signal_imports, ImportRecordView and ImportAttestationView
+  each gain speed_reference (an ImportSpeedReferenceView or null, not
+  required): rpm, source and accuracy_pct as the configuration states them.
+  The ImportRecordView description names the new property.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly label not counted (2026-12-11, 2026-12-13): regenerated
+  intentionally: two descriptions only, no property, enum value or type
+  changed. On diagnose_vibration the evidence_strength description says that
+  it counts ISO severity zone C or D and the bearing claim, and that an
+  anomaly-model verdict is reported, not counted; the anomaly_detection
+  description says that a verdict is reported, not counted in
+  evidence_strength.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations
@@ -325,6 +340,7 @@ from typing import Any, NamedTuple
 
 import anyio
 import pytest
+from _schema_titles import without_generated_titles
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
@@ -508,6 +524,21 @@ def output_schemas(tools: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {tool["name"]: tool.get("outputSchema") for tool in tools}
 
 
+def comparable_schemas(schemas: Mapping[str, Any]) -> dict[str, Any]:
+    """The schemas without generated titles, which mcp 2.4.0 leaves out."""
+    return {
+        tool: without_generated_titles(schema, tool) for tool, schema in schemas.items()
+    }
+
+
+def frozen_schemas(fixture: Path) -> dict[str, Any]:
+    """Tool name -> frozen schema, from either fixture."""
+    stored = json.loads(fixture.read_text(encoding="utf-8"))
+    if fixture == INVENTORY:
+        return {name: tool["parameters"] for name, tool in stored["tools"].items()}
+    return stored
+
+
 def canonical_json(value: Any) -> str:
     """Sorted keys, indent 2, ASCII, trailing newline."""
     return json.dumps(value, indent=2, sort_keys=True) + "\n"
@@ -570,8 +601,8 @@ class TestRealSurface:
         assert violations == [], "invalid tool schemas:\n" + _report(violations)
 
     def test_output_schemas_match_the_fixture(self, listing, frozen):
-        listed = output_schemas(listing)
-        drifts = diff_output_schemas(listed, frozen)
+        listed = comparable_schemas(output_schemas(listing))
+        drifts = diff_output_schemas(listed, comparable_schemas(frozen))
         assert drifts == [], (
             "output schemas drifted from tests/fixtures/tool_output_schemas.json "
             "(regenerate on purpose, see the module docstring):\n"
@@ -649,6 +680,103 @@ class TestOutputSchemaDiff:
         drifts = diff_output_schemas(listed, frozen)
 
         assert [(d.tool, d.path) for d in drifts] == [(tool, "")]
+
+
+class TestGeneratedTitles:
+    """Comparing without generated titles hides no other difference."""
+
+    def test_titles_derived_from_field_names_are_left_out_at_every_depth(self):
+        schema = {
+            "$defs": {
+                "Peak": {
+                    "properties": {"freq_hz": {"title": "Freq Hz", "type": "number"}},
+                    "title": "Peak",
+                    "type": "object",
+                }
+            },
+            "properties": {
+                "peaks": {
+                    "items": {"$ref": "#/$defs/Peak"},
+                    "title": "Peaks",
+                    "type": "array",
+                },
+            },
+            "title": "SpectrumResult",
+            "type": "object",
+        }
+
+        assert without_generated_titles(schema, "analyze_fft") == {
+            "$defs": {
+                "Peak": {
+                    "properties": {"freq_hz": {"type": "number"}},
+                    "title": "Peak",
+                    "type": "object",
+                }
+            },
+            "properties": {
+                "peaks": {"items": {"$ref": "#/$defs/Peak"}, "type": "array"},
+            },
+            "title": "SpectrumResult",
+            "type": "object",
+        }
+
+    @pytest.mark.parametrize("suffix", ["Arguments", "Output", "DictOutput"])
+    def test_the_title_of_a_model_the_sdk_builds_is_left_out(self, suffix):
+        schema = {"title": f"analyze_fft{suffix}", "type": "object"}
+
+        assert without_generated_titles(schema, "analyze_fft") == {"type": "object"}
+        assert without_generated_titles(schema, "analyze_envelope") == schema
+
+    def test_a_written_title_and_a_property_named_title_are_kept(self):
+        schema = {
+            "properties": {
+                "rpm": {"title": "Shaft speed", "type": "number"},
+                "title": {"type": "string"},
+            },
+            "type": "object",
+        }
+
+        assert without_generated_titles(schema, "plot_signal") == schema
+
+    def test_a_tool_without_an_output_schema_stays_without_one(self):
+        assert without_generated_titles(None, "plot_signal") is None
+
+    @pytest.mark.parametrize("keyword", ["description", "type", "title", "default"])
+    @pytest.mark.parametrize("fixture", [FIXTURE, INVENTORY], ids=["output", "input"])
+    def test_a_change_to_any_frozen_property_is_still_reported(self, fixture, keyword):
+        checked = 0
+        for tool, schema in frozen_schemas(fixture).items():
+            for name in schema.get("properties", {}):
+                mutated = copy.deepcopy(schema)
+                mutated["properties"][name][keyword] = "a value nobody wrote"
+
+                drifts = diff_output_schemas(
+                    comparable_schemas({tool: mutated}),
+                    comparable_schemas({tool: schema}),
+                )
+
+                assert [d.path for d in drifts] == [
+                    f"/properties/{_pointer_token(name)}/{keyword}"
+                ]
+                checked += 1
+        assert checked >= MIN_TOOLS
+
+    @pytest.mark.parametrize("fixture", [FIXTURE, INVENTORY], ids=["output", "input"])
+    def test_a_field_no_longer_required_is_still_reported(self, fixture):
+        checked = 0
+        for tool, schema in frozen_schemas(fixture).items():
+            if not schema.get("required"):
+                continue
+            mutated = copy.deepcopy(schema)
+            mutated["required"].pop()
+
+            drifts = diff_output_schemas(
+                comparable_schemas({tool: mutated}), comparable_schemas({tool: schema})
+            )
+
+            assert [d.path for d in drifts] == [f"/required/{len(mutated['required'])}"]
+            checked += 1
+        assert checked >= MIN_TOOLS
 
 
 class TestNameParity:

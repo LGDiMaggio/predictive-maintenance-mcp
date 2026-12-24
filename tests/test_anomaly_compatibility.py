@@ -13,9 +13,8 @@ Where the diagnosis cannot use the model it is given, its anomaly section is
 marked as not computed, with a reason and a remedy: a model saved by an
 earlier version, one that cannot be loaded, one whose files do not match its
 manifest, one built with another feature version, and a record shorter than
-one segment, in that order. Such a section adds no evidence and no
-anomaly-driven action, and the report carries its remedy in one
-recommendation entry.
+one segment, in that order. Such a section adds no anomaly-driven action,
+and the report carries its remedy in one recommendation entry.
 
 The expected texts are the approved wordings, held here independently of the
 server. Everything runs in a sandbox on seeded synthetic signals (tones plus

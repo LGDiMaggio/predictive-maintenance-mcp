@@ -25,7 +25,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 3
+INTERPRETATION_POLICY_VERSION = 4
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -86,7 +86,8 @@ STATEMENTS: dict[str, str] = {
         "this diagnosis says nothing about the condition of the bearing."
     ),
     "diagnosis_anomaly": (
-        "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments)."
+        "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments). This label "
+        "is reported, not counted in the evidence strength."
     ),
     "diagnosis_anomaly_not_computed": (
         "Anomaly detection was not computed: {reason}. Without a verdict, this check "
@@ -220,8 +221,9 @@ STATEMENTS: dict[str, str] = {
         "verdict, this section says nothing about the machine's condition."
     ),
     "report_anomaly": (
-        "Anomaly model verdict: {health} — {counted} ({ratio_pct:.1f}%) fall "
-        "outside the learned healthy pattern."
+        "Anomaly model verdict: {health}. {counted} ({ratio_pct:.1f}%) fall outside "
+        "the learned healthy pattern. This verdict is reported, not counted in the "
+        "evidence strength."
     ),
     "report_anomaly_segments_counted": "{count} of {segments} segments",
     "report_anomaly_segments_share": "{ratio_pct:.1f}% of segments",

@@ -858,13 +858,14 @@ def _bearing_actions(result: dict) -> list[str]:
 
 
 class TestEvidenceStrengthUpperBranches:
-    """Exercise the weak, moderate (>=2.0) and strong (>=3.0) evidence
-    branches of _synthesize_diagnosis, which the other tests only touch at
-    the low end.
+    """Exercise the weak and moderate (>=2.0) evidence branches of
+    _synthesize_diagnosis, which the other tests only touch at the low end;
+    the strong branch (>=3.0) is covered by TestBearingClaimInTheDiagnosis
+    (zone D and a bearing finding).
 
     The diagnoses use an undeclared unit so the ISO block is REFUSED
-    (contributes NO points): the upper branches are reached by findings of
-    separate analyses, not by severity. A bearing finding counts once (+1.0),
+    (contributes NO points), except the last, which adds a zone C verdict. An
+    anomaly label is reported, not counted. A bearing finding counts once (+1.0),
     whatever the legacy grade of its checks: the "high" grade no longer adds
     2.0 (a deliberate change of T1 PR C). A strongest line at 1x or 2x of the
     shaft speed counts nothing: it used to add 1.0, and the case that relied
@@ -941,9 +942,10 @@ class TestEvidenceStrengthUpperBranches:
         assert result["bearing_faults"]["claim"]["level"] == "qualified"
         assert result["evidence_strength"] == "weak"
 
-    def test_two_findings_are_moderate(self):
+    def test_a_faulty_label_beside_a_bearing_finding_stays_weak(self):
         """A bearing finding (+1.0) and an anomaly model that flags the
-        signal as faulty (+1.0), the ISO block still refused."""
+        signal as faulty, the ISO block still refused: the label is reported,
+        not counted, so the grade stays weak."""
         blocks = self._bearing_blocks()
 
         assert blocks["iso_severity"]["status"] == "refused"
@@ -953,11 +955,12 @@ class TestEvidenceStrengthUpperBranches:
             {"overall_health": "Faulty", "anomaly_ratio": 0.5},
         )
 
-        assert strength == "moderate"
+        assert strength == "weak"
 
-    def test_three_findings_are_strong(self):
-        """The two findings above and an ISO zone C verdict (+1.0) reach
-        'strong' (>=3.0): three separate analyses."""
+    def test_zone_c_beside_a_bearing_finding_and_a_faulty_label_is_moderate(self):
+        """The bearing finding (+1.0) and an ISO zone C verdict (+1.0) reach
+        'moderate' (>=2.0); the faulty label is not counted, so the grade does
+        not reach 'strong'."""
         blocks = self._bearing_blocks()
         zone_c = {
             "status": "assessed",
@@ -970,7 +973,7 @@ class TestEvidenceStrengthUpperBranches:
             blocks, zone_c, {"overall_health": "Faulty", "anomaly_ratio": 0.5}
         )
 
-        assert strength == "strong"
+        assert strength == "moderate"
 
 
 class TestBearingClaimInTheDiagnosis:

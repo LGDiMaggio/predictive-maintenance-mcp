@@ -471,8 +471,6 @@ class TestEvidencePointsAndDisagreement:
             "iso_zone_c": 1.0,
             "iso_zone_d": 2.0,
             "bearing_finding": 1.0,
-            "anomaly_faulty": 1.0,
-            "anomaly_suspicious": 0.5,
         }
         assert EVIDENCE_GRADE_BOUNDS == (("weak", 2.0), ("moderate", 3.0))
 

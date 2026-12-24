@@ -383,24 +383,24 @@ HEALTHY = {"overall_health": "Healthy"}
         ("A", SEVERAL, None, "weak"),
         ("A", HELD_BACK, None, "none"),
         ("A", WITHHELD, None, "none"),
-        ("A", None, FAULTY, "weak"),
-        ("A", None, SUSPICIOUS, "weak"),
+        ("A", None, FAULTY, "none"),
+        ("A", None, SUSPICIOUS, "none"),
         ("A", None, HEALTHY, "none"),
         ("C", None, SUSPICIOUS, "weak"),
         ("C", SINGLE, None, "moderate"),
         ("C", SINGLE, SUSPICIOUS, "moderate"),
-        ("C", SINGLE, FAULTY, "strong"),
+        ("C", SINGLE, FAULTY, "moderate"),
         ("D", SINGLE, None, "strong"),
         ("D", None, SUSPICIOUS, "moderate"),
         ("D", SINGLE, FAULTY, "strong"),
-        (None, SINGLE, FAULTY, "moderate"),
+        (None, SINGLE, FAULTY, "weak"),
     ],
 )
 def test_the_evidence_grade_of_each_branch(zone, bearing, anomaly, grade):
     """Points: zone C 1, zone D (and any zone outside A to C) 2, refused 0; a
-    bearing finding 1; anomaly Faulty 1, Suspicious 0.5. Grades: 0 none, below
-    2 weak, below 3 moderate, otherwise strong; the rows include the sums 1.5,
-    2, 2.5 and 3 on either side of each bound."""
+    bearing finding 1; an anomaly label 0. Grades: 0 none, below 2 weak, below
+    3 moderate, otherwise strong; the rows include the sums 1, 2 and 3 on
+    either side of each bound."""
     assert score_evidence_strength(_iso(zone), bearing, anomaly) == grade
 
 

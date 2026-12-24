@@ -74,7 +74,7 @@ dependencies = [
     "pandas>=2.3.3",
     "plotly>=5.24.0",
     "pydantic>=2.12.0",
-    "pypdf>=4.0",
+    "pypdf>=7.3.1",
     "scikit-learn>=1.7.2",
     "scipy>=1.16.2",
 ]
@@ -118,7 +118,7 @@ predictive_maintenance_mcp = "src"
 
 [project.optional-dependencies]
 docs = [
-    "pypdf>=4.0",
+    "pypdf>=7.3.1",
     "sphinx>=7.0",
     "sphinx-rtd-theme>=2.0",
     "sphinx-autodoc-typehints>=2.0",

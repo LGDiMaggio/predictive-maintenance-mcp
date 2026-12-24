@@ -5127,7 +5127,7 @@
           }
         ],
         "default": null,
-        "description": "Anomaly detection results (health, ratio, score) when the model named in anomaly_model_name gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was named. Neither None nor 'not_computed' adds evidence or says anything about the machine's condition.",
+        "description": "Anomaly detection results (health, ratio, score) when the model named in anomaly_model_name gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was named. A verdict is reported, not counted in evidence_strength; neither None nor 'not_computed' says anything about the machine's condition.",
         "title": "Anomaly Detection"
       },
       "bearing_check": {
@@ -5160,7 +5160,7 @@
         "title": "Bearing Id"
       },
       "evidence_strength": {
-        "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings (ISO severity zone C or D, the bearing claim, the anomaly model). Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. A bearing finding counts once: at claim level single_spectrum_evidence, or qualified from an indicated or several_types outcome; a withheld claim and one held back as inconclusive count nothing. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
+        "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings (ISO severity zone C or D, the bearing claim). An anomaly-model verdict is reported, not counted. Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. A bearing finding counts once: at claim level single_spectrum_evidence, or qualified from an indicated or several_types outcome; a withheld claim and one held back as inconclusive count nothing. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
         "title": "Evidence Strength",
         "type": "string"
       },
@@ -6752,6 +6752,17 @@
             "title": "Recorded At",
             "type": "string"
           },
+          "speed_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ImportSpeedReferenceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "transport": {
             "anyOf": [
               {
@@ -6883,7 +6894,7 @@
       },
       "ImportRecordView": {
         "additionalProperties": false,
-        "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    unreadable_lines: Later lines that could not be read.",
+        "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    speed_reference: The source and accuracy stated for the shaft speed\n        (defaults.rpm of the interpretation), from its latest outcome;\n        null when none is stated, or when its channels do not carry the\n        same statement. It is what the user states: the server records\n        it as given and does not verify it, and no diagnosis reads it yet.\n    unreadable_lines: Later lines that could not be read.",
         "properties": {
           "acquisition_completeness": {
             "anyOf": [
@@ -6934,6 +6945,17 @@
             "title": "Source Sha256",
             "type": "string"
           },
+          "speed_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ImportSpeedReferenceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "unreadable_lines": {
             "items": {
               "type": "integer"
@@ -6949,6 +6971,45 @@
           "interpretation"
         ],
         "title": "ImportRecordView",
+        "type": "object"
+      },
+      "ImportSpeedReferenceView": {
+        "additionalProperties": false,
+        "description": "What a configuration states about the shaft speed of an import. The\nserver records this statement as given and does not verify it.\n\nAttributes:\n    rpm: The shaft speed the statement describes (defaults.rpm of the\n        interpretation), unchanged.\n    source: Where the speed comes from, as stated: 'measured' (during\n        this recording), 'nominal' or 'estimated'.\n    accuracy_pct: The stated uncertainty of the speed: plus or minus that\n        many percent of its value (\"0.5\" means within 0.5 percent); null\n        when none was stated.",
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accuracy Pct"
+          },
+          "rpm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rpm"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ImportSpeedReferenceView",
         "type": "object"
       },
       "ImportedChannelEntry": {

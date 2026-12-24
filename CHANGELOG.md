@@ -413,10 +413,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_bearing_faults` and `diagnose_vibration` gain
   `evidence_policy.corroboration_rule` and a per-check
   `aggregate_corroboration`, both null under the default rule.
+- A signal import can state where its shaft speed comes from: the optional
+  `attestation.speed_reference` names a `source` (`measured`, `nominal` or
+  `estimated`) for `defaults.rpm` and, optionally, an `accuracy_pct`, the
+  stated uncertainty of the speed as plus or minus a percentage of its value.
+  `get_signal_info`, `list_signals` and `get_signal_imports` show the
+  statement with the speed it describes. The server records it as given and
+  does not verify it, and no analysis result depends on it.
 
 ### Changed
 - The server reports its version when a client connects. An installation from
   the main branch reports the development version 0.14.0.dev0.
+- **The server supports mcp 2.4.0.** With that SDK release, the text copy of a
+  tool result is compact JSON instead of indented JSON, and tool schemas no
+  longer carry the titles generated from field names; fields, types and
+  descriptions stay the same. The output-size limit of
+  `forecast_asset_indicator` now measures the text the installed SDK writes,
+  so with mcp 2.4.0 a longer horizon can fit within the same limit. With mcp
+  2.4.0, the text `"null"` sent for an optional text argument is no longer read
+  as no value: leave the argument out, or send a JSON `null`. `load_signal`,
+  `declare_measurement_point` and `declare_healthy_baseline` still read it as
+  no value, because they store what they receive. The supported range is
+  unchanged: `mcp>=2.0.0,<3.0.0`.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -945,6 +963,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tool descriptions and the engineer's guide now say that a shaft speed
   off by a percent or two can make other lines look like bearing lines, and to
   use the measured speed. Text only: no result changes.
+- **An anomaly-model verdict no longer raises the evidence strength.** A
+  "Faulty" or "Suspicious" verdict is still reported, with its statement and,
+  in ISO zones A and B, its disagreement entry, but adds nothing to
+  `evidence_strength`, which now counts the ISO 20816-3 zone and the bearing
+  claim only. Many of the model's features rise with vibration amplitude, so
+  its verdict was not independent of the ISO zone, and its labels have no
+  calibrated false-alarm rate. Grades can only fall: for example, with no
+  bearing finding, zone A with a "Faulty" verdict goes from "weak" to "none",
+  and zone D with a "Faulty" verdict from "strong" to "moderate". Before 1.0
+  this is a behavior change of published fields: the next release bumps MINOR,
+  per the project's pre-1.0 rule. To keep acting on an anomaly verdict, read
+  it from the anomaly section: it is still reported, but `evidence_strength`,
+  and any rule you base on it, no longer counts it.
 - The plugin's skills and diagnostic-pipeline agent recognize a server
   registered twice, by the plugin and by hand, which can happen once a plugin
   version starts the server itself, and say how to remove the copy registered
@@ -1270,7 +1301,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   less than one sample between segment starts.** It advances one sample at a
   time, as training and `predict_anomalies` do. It used to drop its anomaly
   block and report that no trained model was found; the model's verdict now
-  appears and counts toward `evidence_strength` like any anomaly verdict.
+  appears.
   Training, `predict_anomalies`, the diagnosis and the PCA report now cut
   windows by one shared rule: for a signal at least one segment long and
   stored at the rate the model was trained at, they count the same windows.
@@ -1282,6 +1313,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Imports no longer stop at 250 records.** A source index lets validation
   skip records of other files. A damaged record proven to belong to another
   file no longer blocks an import.
+- **Manuals are read with a pypdf that limits a crafted PDF's memory use
+  (CVE-2026-150312, GHSA-vxwm-8m4v-3m2w).** Such a file, placed in the manuals
+  or the bearing catalogs folder, could make the server use a large amount of
+  memory. The package now needs pypdf 7.3.1 or later, so upgrading it upgrades
+  pypdf too. An environment that pins an older pypdf has to raise that pin.
+  The project's lock file and the Docker image move from pypdf 6.21.4 to
+  7.4.2. Since pypdf 7.2, the text of a table row stays on one line instead of
+  one line per cell.
 
 ## [0.13.0] - 2026-08-14
 

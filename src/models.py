@@ -1305,21 +1305,21 @@ class DiagnosisResult(BaseModel):
         description=(
             "Anomaly detection results (health, ratio, score) when the model named in "
             "anomaly_model_name gave a verdict; with status 'not_computed', a reason "
-            "and a remedy when it could not; None when no model was named. Neither "
-            "None nor 'not_computed' adds evidence or says anything about the "
-            "machine's condition."
+            "and a remedy when it could not; None when no model was named. A verdict "
+            "is reported, not counted in evidence_strength; neither None nor "
+            "'not_computed' says anything about the machine's condition."
         ),
     )
     overall_diagnosis: str = Field(description="Combined diagnostic text")
     evidence_strength: str = Field(
         description=(
             "Combined evidence across the analyses that ran: 'none', 'weak', "
-            "'moderate', or 'strong'. It counts findings (ISO severity zone C or "
-            "D, the bearing claim, the anomaly model). Severity alone grades it "
-            "'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest "
-            "spectral line at 1x or 2x shaft speed "
-            "is reported in overall_diagnosis as a measurement and is not "
-            "counted. It is not a probability and "
+            "'moderate', or 'strong'. It counts findings (ISO severity zone C or D, "
+            "the bearing claim). An anomaly-model verdict is reported, not "
+            "counted. Severity alone grades it 'weak' (zone C) or 'moderate' "
+            "(zone D), never 'strong'. A strongest spectral line at 1x or 2x "
+            "shaft speed is reported in overall_diagnosis as a measurement and is "
+            "not counted. It is not a probability and "
             "does not identify or confirm a fault type. A bearing finding counts "
             "once: at claim level single_spectrum_evidence, or qualified from an "
             "indicated or several_types outcome; a withheld claim and one held "

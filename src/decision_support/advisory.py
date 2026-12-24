@@ -68,8 +68,8 @@ REFUSED = "refused"
 ABSENT = "absent"
 
 #: Status of the diagnosis's anomaly section when the named model gave no
-#: verdict, with a ``reason`` and a ``remedy``. Such a section adds no
-#: evidence; the report states it as a refused block.
+#: verdict, with a ``reason`` and a ``remedy``. The report states such a
+#: section as a refused block.
 NOT_COMPUTED = "not_computed"
 
 #: Always rendered next to ``evidence_strength``. The categorical value on its
@@ -110,15 +110,13 @@ _ANOMALY_FLAGS = ("Faulty", "Suspicious")
 
 #: Points each finding of one acquisition adds to its evidence strength.
 #: Elevated broadband vibration is direct physical evidence of a problem but is
-#: not corroborated on its own; a bearing claim counts once; the anomaly model
-#: counts its own verdict. Changing a weight changes a statistical decision
-#: rule, not a wording.
+#: not corroborated on its own; a bearing claim counts once. An anomaly-model
+#: label has no entry: it is reported, not counted. Changing a weight changes
+#: a statistical decision rule, not a wording.
 EVIDENCE_POINTS = {
     "iso_zone_c": 1.0,
     "iso_zone_d": 2.0,
     "bearing_finding": 1.0,
-    "anomaly_faulty": 1.0,
-    "anomaly_suspicious": 0.5,
 }
 
 #: The grades above "none", each with the points it stays below; at or above
@@ -352,8 +350,12 @@ def score_evidence_strength(
       qualified from an indicated or several-types outcome); a withheld claim
       and one held back as inconclusive add nothing. A bearing check that was
       not computed adds nothing.
-    - Anomaly model: a "Faulty" or "Suspicious" verdict adds its points. A
-      section that is not computed (no verdict, with its reason) adds nothing.
+    - Anomaly model: adds nothing. A "Faulty" or "Suspicious" label is still
+      reported, but it is not counted: many of the model's features rise
+      with vibration amplitude, so the label is not independent of the ISO
+      zone, and the labels have no calibrated false-alarm rate. A section
+      that is not computed (no verdict, with its reason) adds nothing
+      either.
     - A strongest spectral line at 1x or 2x shaft speed adds nothing: a
       shaft-rate line is expected on a rotating machine and identifies no
       fault.
@@ -370,7 +372,8 @@ def score_evidence_strength(
         bearing_faults: The bearing check result with its ``claim``, or None
             when no check ran.
         anomaly: The anomaly model's result with ``overall_health``, a
-            not-computed section, or None when no model was named.
+            not-computed section, or None when no model was named. Kept in
+            the signature; it does not affect the grade.
 
     Returns:
         The categorical grade.
@@ -384,12 +387,6 @@ def score_evidence_strength(
             points += EVIDENCE_POINTS["iso_zone_d"]
     if bearing_faults and counts_as_finding(bearing_faults["claim"]):
         points += EVIDENCE_POINTS["bearing_finding"]
-    if anomaly and anomaly.get("status") != NOT_COMPUTED:
-        health = anomaly["overall_health"]
-        if health == "Faulty":
-            points += EVIDENCE_POINTS["anomaly_faulty"]
-        elif health == "Suspicious":
-            points += EVIDENCE_POINTS["anomaly_suspicious"]
 
     if points == 0.0:
         return "none"
