@@ -239,6 +239,14 @@ https://api.github.com/repos/LGDiMaggio/predictive-maintenance-mcp/check-runs/<j
 - A truncated line ends with `TRUNCATED` and the number of package entries it leaves out.
 - A report job without this annotation stopped before it reached a verdict. Read the run page; do not count it as green.
 
+A reader that can list a job's steps but not its annotations finds the same verdict as the name of the step that follows "Build the report" in the "Audit report" job.
+
+- The name has at most 255 characters and always ends with `(end)`; a name that ends otherwise was cut short. Package entries that do not fit are left out whole, and the name then says how many, before `(end)`.
+- It starts with `Verdict: green`, `Verdict: red` or `Verdict: incomplete`, as the annotation does.
+- `Verdict: errored` means the report step failed without writing a verdict. `Verdict: unavailable` means no verdict was written for another reason, for example because the report step was stopped or could not write its output.
+- Until that step has run, its name is the expression from the workflow, starting with <code>$&#123;&#123;</code>. That is no verdict either; read the name after the run has completed.
+- A job without that step, or a run whose report job never ran, has no verdict. It is never a green result.
+
 Audit output carries no raw waveforms or full spectra: the result writer refuses any numeric array longer than 64 items, and evidence excerpts are truncated.
 
 ## Triage and duplicate detection

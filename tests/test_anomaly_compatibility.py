@@ -9,13 +9,12 @@ across the healthy, fault and validation lists together, before any feature is
 extracted. Prediction, the diagnosis and the PCA report count the same windows
 for one compatible model and one signal.
 
-Where the diagnosis cannot use the model it loads, its anomaly section is
+Where the diagnosis cannot use the model it is given, its anomaly section is
 marked as not computed, with a reason and a remedy: a model saved by an
 earlier version, one that cannot be loaded, one whose files do not match its
 manifest, one built with another feature version, and a record shorter than
-one segment, in that order. Such a section adds no evidence and no
-anomaly-driven action, and the report carries its remedy in one
-recommendation entry.
+one segment, in that order. Such a section adds no anomaly-driven action,
+and the report carries its remedy in one recommendation entry.
 
 The expected texts are the approved wordings, held here independently of the
 server. Everything runs in a sandbox on seeded synthetic signals (tones plus
@@ -34,6 +33,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pandas as pd
 import pytest
+from mcp.server.mcpserver import MCPServer
 
 from conftest import patch_data_dir
 from predictive_maintenance_mcp import report_generator
@@ -44,6 +44,7 @@ from predictive_maintenance_mcp.decision_support.advisory import (
 )
 from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.mcp_tools import diagnostics_tools, report_tools
+from predictive_maintenance_mcp.models import AnomalyPredictionResult
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
 from predictive_maintenance_mcp.signal_processing import features
 from test_anomaly_manifest import (
@@ -114,7 +115,10 @@ REPORT_NOT_COMPUTED = (
     "No anomaly-model verdict is available for this signal: {reason}. Without a "
     "verdict, this section says nothing about the machine's condition."
 )
-DIAGNOSIS_NOT_COMPUTED = "Anomaly detection was not computed: {reason}."
+DIAGNOSIS_NOT_COMPUTED = (
+    "Anomaly detection was not computed: {reason}. Without a verdict, this check says "
+    "nothing about the machine's condition."
+)
 REASON_SHORT_RECORD = (
     "the signal holds {n} samples, fewer than one {segment_duration}s segment of model "
     "'{model_name}' at {fs:g} Hz"
@@ -239,16 +243,16 @@ def pca_report(model_name: str, signal_id: str, duration=0.1, ratio=0.5):
     )
 
 
-def diagnose(signal_id: str):
+def diagnose(signal_id: str, **named):
     return asyncio.run(
-        diagnostics_tools.diagnose_vibration(AsyncMock(), signal_id, rpm=1800)
+        diagnostics_tools.diagnose_vibration(AsyncMock(), signal_id, rpm=1800, **named)
     )
 
 
-def report(signal_id: str) -> dict:
+def report(signal_id: str, **named) -> dict:
     return asyncio.run(
         report_tools.generate_diagnostic_report(
-            signal_id, rpm=1800, formats=["html"], ctx=AsyncMock()
+            signal_id, rpm=1800, formats=["html"], ctx=AsyncMock(), **named
         )
     )
 
@@ -597,8 +601,8 @@ def section_inputs(sandbox):
 
 
 def prepare(case, sandbox, inputs, models_dir: Path, monkeypatch):
-    """Put the case's model in *models_dir* under the diagnosis's name; return the
-    signal, the reason and the remedy the section gives."""
+    """Put the case's model in *models_dir* under the name the diagnosis is given;
+    return the signal, the reason and the remedy the section gives."""
     keep_manifest = "earlier_version" not in case
     for part in (*ARTEFACTS, "manifest") if keep_manifest else ARTEFACTS:
         model_file(models_dir, DIAGNOSIS_MODEL, part).write_bytes(
@@ -644,7 +648,7 @@ class TestTheNotComputedSection:
             case, sandbox, section_inputs, models_dir, monkeypatch
         )
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
-        result = diagnose(signal_id)
+        result = diagnose(signal_id, anomaly_model_name=DIAGNOSIS_MODEL)
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", empty)
         absent = diagnose(signal_id)
 
@@ -672,7 +676,7 @@ class TestTheNotComputedSection:
             case, sandbox, section_inputs, models_dir, monkeypatch
         )
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
-        result = report(signal_id)
+        result = report(signal_id, anomaly_model_name=DIAGNOSIS_MODEL)
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", empty)
         absent = report(signal_id)
 
@@ -715,3 +719,47 @@ def outcome_of(call):
         return call()
     except Exception as exc:  # noqa: BLE001 - the exception is the finding
         return exc
+
+
+# ---------------------------------------------------------------------------
+# What the label of a prediction says about the machine
+# ---------------------------------------------------------------------------
+
+LABEL_FIELD = (
+    "A label of anomaly_ratio, the share of segments outside the pattern the model "
+    "learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' from 0.3. The "
+    "cut-offs are fixed, not calibrated to this model. The label does not identify a "
+    "fault: a sound machine can get 'Suspicious' or 'Faulty' too, for example after a "
+    "change of speed, load or sensor mounting, or with a model trained on another "
+    "machine. 'Healthy' does not show that the machine is free of faults."
+)
+LABEL_IN_THE_TOOL = (
+    "overall_health labels the share of segments outside the learned pattern at fixed "
+    "cut-offs that are not calibrated to the model. Report it with that limit: it does "
+    "not identify a fault, a sound machine can get 'Faulty' too, and 'Healthy' does "
+    "not show that the machine is free of faults."
+)
+LABEL_IN_RETURNS = (
+    "AnomalyPredictionResult with aggregate statistics and overall_health, a label of "
+    "the anomaly ratio that does not identify a fault."
+)
+
+
+class TestTheLabelStatesItsLimit:
+    def test_in_the_served_field_description(self):
+        field = AnomalyPredictionResult.model_json_schema()["properties"]
+        assert field["overall_health"]["description"] == LABEL_FIELD
+
+    def test_in_the_served_tool_description_after_the_output_bound(self):
+        server = MCPServer("test-anomaly-label")
+        diagnostics_tools.register(server)
+        (tool,) = [
+            t
+            for t in server._tool_manager._tools.values()
+            if t.name == "predict_anomalies"
+        ]
+        text = " ".join(tool.description.split())
+
+        bound = "never per-segment arrays, regardless of signal length."
+        assert f"{bound} {LABEL_IN_THE_TOOL} Args:" in text
+        assert f"Returns: {LABEL_IN_RETURNS} Raises:" in text

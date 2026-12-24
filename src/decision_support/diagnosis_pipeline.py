@@ -6,10 +6,10 @@ and anomaly detection (OneClassSVM) into a single coherent diagnostic
 result with an evidence-strength rating and actionable recommendations.
 
 The ``evidence_strength`` field is categorical (none/weak/moderate/strong)
-and counts the findings of the analyses that ran, a bearing finding once.
-Severity alone grades it "weak" (zone C) or "moderate" (zone D), never
-"strong". It is never presented as a probability and never names or confirms
-a fault type.
+and counts the findings of the analyses that ran, of which only the ISO zone
+counts as one: "weak" in zone C, "moderate" in zone D, never "strong". Bearing
+lines and anomaly labels are reported, not counted. It is never presented as a
+probability and never names or confirms a fault type.
 """
 
 import hashlib
@@ -24,6 +24,7 @@ import scipy
 import sklearn
 
 from ..config import MODELS_DIR
+from ..file_text import LABEL_CHARS, escape_file_text
 from ..path_safety import ModelPaths, resolve_model_paths
 from ..signal_processing import features as _features
 from ..signal_processing.spectral import (
@@ -52,14 +53,17 @@ from ..diagnostics.bearing_analyzer import (
 from ..diagnostics.bearing_catalog import lookup_bearing
 from ..diagnostics.bearing_claims import (
     UNKNOWN,
-    aggregate_statement,
-    claim_actions,
     pipeline_statement,
 )
 from ..diagnostics.iso20816 import assess_severity_with_axis
-from .advisory import ACCEPTABLE_ZONES, NOT_COMPUTED, score_evidence_strength
+from .advisory import (
+    NOT_COMPUTED,
+    advisory_entries,
+    score_evidence_strength,
+    shaft_order_statement,
+)
 from .anomaly_labels import health_label
-from .statements import STATEMENTS
+from .statements import STATEMENTS, rates_text, shown_rate
 
 logger = logging.getLogger(__name__)
 
@@ -465,46 +469,120 @@ def _model_not_computed(
     )
 
 
+def _shown_model_name(model_name: str) -> str:
+    """The caller's name as a sentence may quote it: escaped, with its quotes
+    escaped so it cannot close the quotation, and cut when it is long. A name
+    the models folder can hold, unless it is that long, is unchanged."""
+    text, cut = escape_file_text(model_name, cap=LABEL_CHARS)
+    return text.replace("'", "\\'") + ("..." if cut else "")
+
+
+def _unusable_model(reason_key: str, remedy_key: str, **values: Any) -> dict:
+    """The not-computed section for a named model that cannot be used."""
+    return _anomaly_not_computed(
+        reason=STATEMENTS[reason_key].format(**values),
+        remedy=STATEMENTS[remedy_key].format(**values),
+    )
+
+
+def _incompatible_signal(
+    fs: float, signal_unit: Optional[str], manifest: dict[str, Any], model_name: str
+) -> Optional[dict]:
+    """The not-computed section for a signal whose rate or unit the model was
+    not trained on, or None when both match.
+
+    The rate comes first and is compared exactly with every training rate.
+    """
+    rates = [float(rate) for rate in manifest["sampling_rates"]]
+    training_unit = manifest["signal_unit"]
+    if float(fs) not in rates:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_rate",
+            "diagnosis_anomaly_remedy_rate",
+            signal_rate=shown_rate(fs),
+            model_name=model_name,
+            training_rates=rates_text(rates),
+        )
+    if signal_unit is None:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_no_unit",
+            "diagnosis_anomaly_remedy_no_unit",
+            model_name=model_name,
+            training_unit=training_unit,
+        )
+    if signal_unit != training_unit:
+        return _unusable_model(
+            "diagnosis_anomaly_reason_other_unit",
+            "diagnosis_anomaly_remedy_other_unit",
+            signal_unit=signal_unit,
+            model_name=model_name,
+            training_unit=training_unit,
+        )
+    return None
+
+
 def _run_anomaly_detection(
     signal: np.ndarray,
     fs: float,
-    model_name: str = "bearing_health_model",
+    model_name: Optional[str],
+    signal_unit: Optional[str],
 ) -> Optional[dict]:
-    """Run anomaly detection using a pre-trained OneClassSVM model.
+    """Run anomaly detection with the saved model the caller names.
 
-    The model's files are checked against its manifest before anything is
-    un-pickled (:func:`check_saved_model`). No sampling-rate or unit check
-    is made here.
+    Without a name no model file is read. A named model always gives a
+    section. Before it is un-pickled, its files are checked against its
+    manifest (:func:`check_saved_model`), then the signal's rate and unit
+    against the ones it was trained on.
 
     Args:
         signal: 1D vibration signal.
         fs: Sampling frequency (Hz).
-        model_name: Name prefix for the model's files.
+        model_name: Name prefix for the model's files; None or an empty string
+            names no model.
+        signal_unit: The signal's declared unit, normalized, or None when it
+            declares none.
 
     Returns:
-        Dict with anomaly_ratio, overall_health, anomaly_score, num_segments;
-        a not-computed section (``status``, ``reason``, ``remedy``) when the
-        model was saved by an earlier version, cannot be loaded, does not match
-        its manifest or was built with another feature version, or when the
-        signal is shorter than one of its segments, in that order; or None if
-        the model was not found or the prediction fails for another reason.
+        None when no model is named. Otherwise a dict with anomaly_ratio,
+        overall_health, anomaly_score, num_segments, or a not-computed section
+        (``status``, ``reason``, ``remedy``) for the first of these that
+        applies: no model has that name; it was saved by an earlier version,
+        cannot be loaded, does not match its manifest or was built with
+        another feature version; the signal's rate, then its unit, is not one
+        the model was trained on; the signal is shorter than one of its
+        segments; the check fails for another reason.
     """
+    if not model_name:
+        return None
+    shown_name = _shown_model_name(model_name)
     try:
-        # Defense in depth: model_name is currently a constant, but route it
-        # through the same containment helper so a future user-controlled caller
-        # stays safe. Kept inside the try so an invalid name degrades to None
-        # (this function's contract) instead of aborting the whole diagnosis.
-        _model_paths = resolve_model_paths(MODELS_DIR, model_name)
-        model_path = _model_paths.model
-
-        if not model_path.exists():
-            logger.info(f"Anomaly model not found at {model_path}, skipping.")
-            return None
+        # The name comes from the caller: an invalid one names no model, and
+        # every path built from it stays inside the models folder.
+        try:
+            _model_paths = resolve_model_paths(MODELS_DIR, model_name)
+            model_found = _model_paths.model.exists()
+        except ValueError:
+            model_found = False
+        if not model_found:
+            logger.info(f"Anomaly model '{shown_name}' not found.")
+            return _unusable_model(
+                "diagnosis_anomaly_reason_not_found",
+                "diagnosis_anomaly_remedy_not_found",
+                model_name=shown_name,
+            )
 
         saved = check_saved_model(_model_paths)
         if saved.problem is not None:
             logger.info(f"Anomaly model '{model_name}' not used: {saved.problem}")
             return _model_not_computed(saved.problem, model_name, saved.manifest)
+        incompatible = _incompatible_signal(
+            fs, signal_unit, saved.manifest or {}, model_name
+        )
+        if incompatible is not None:
+            logger.info(
+                f"Anomaly model '{model_name}' not used: {incompatible['reason']}"
+            )
+            return incompatible
         try:
             model, scaler, pca = load_checked_model(saved)
         except ModelNotLoadable as exc:
@@ -561,7 +639,11 @@ def _run_anomaly_detection(
 
     except Exception as e:
         logger.warning(f"Anomaly detection failed: {e}")
-        return None
+        return _unusable_model(
+            "diagnosis_anomaly_reason_failed",
+            "diagnosis_anomaly_remedy_failed",
+            model_name=shown_name,
+        )
 
 
 def diagnose_vibration(
@@ -573,7 +655,7 @@ def diagnose_vibration(
     machine_group: Literal[1, 2] = 2,
     support_type: Literal["rigid", "flexible"] = "rigid",
     signal_unit: Optional[str] = None,
-    anomaly_model_name: str = "bearing_health_model",
+    anomaly_model_name: Optional[str] = None,
     unchecked_bearing: Optional[dict] = None,
     acquisition_eligibility: str = UNKNOWN,
     num_balls: Optional[int] = None,
@@ -591,16 +673,17 @@ def diagnose_vibration(
        says whether it ran)
     5. ISO 20816-3 severity assessment (zone boundaries from
        ISO 10816-3:2009)
-    6. Anomaly detection (OneClassSVM, if model available)
+    6. Anomaly detection (only with the model named in anomaly_model_name)
     7. Synthesis into overall diagnosis
 
     The pipeline DEGRADES instead of failing when the ISO verdict cannot be
     produced honestly: with an undeclared signal unit, or a sampling rate
     that cannot cover the ISO evaluation band (Nyquist < 1 kHz), the
     ``iso_severity`` block becomes a structured refusal
-    (``status: "refused"`` + ``reason`` + ``remedy``) while the spectral,
-    bearing, and anomaly blocks still run. Units are never guessed from
-    signal amplitude. The bearing check degrades the same way when it
+    (``status: "refused"`` + ``reason`` + ``remedy``) while the spectral
+    and bearing blocks still run. A named anomaly model also needs the
+    declared unit. Units are never guessed from signal amplitude. The
+    bearing check degrades the same way when it
     cannot run: a sampling rate that leaves the envelope band empty
     (fs <= 1002 Hz), a ``bearing_id`` the catalog lacks, or a caller's own
     ``unchecked_bearing``, gives ``bearing_faults`` None and a
@@ -629,7 +712,10 @@ def diagnose_vibration(
             (aliases like 'm/s²' are normalized). None means undeclared:
             the ISO severity block is refused with a remedy naming
             ``load_signal(signal_unit=...)``.
-        anomaly_model_name: Name of trained anomaly model (default: 'bearing_health_model').
+        anomaly_model_name: Name of the trained anomaly model to use. None or
+            an empty string names no model: none is read, and
+            ``anomaly_detection`` is None. A named model that cannot be used
+            gives a section with ``status: "not_computed"``.
         unchecked_bearing: A ``not_computed`` ``bearing_check`` block the
             caller determined without a ``bearing_id`` (the MCP tool's point
             that declares fault orders only). Reported, synthesized and
@@ -768,8 +854,8 @@ def diagnose_vibration(
         bearing_check = _bearing_check("assessed")
 
     # 5. ISO severity — assessed only on a DECLARED unit and a sufficient
-    # sampling rate; otherwise a schema-level refusal (the other blocks
-    # above/below still run).
+    # sampling rate; otherwise a schema-level refusal (the spectral and
+    # bearing blocks above still run).
     if declared_unit is None:
         iso_result = _refused_iso_block(
             signal_id=signal_id,
@@ -812,8 +898,10 @@ def diagnose_vibration(
                 ),
             )
 
-    # 6. Anomaly detection
-    anomaly_result = _run_anomaly_detection(signal, fs, model_name=anomaly_model_name)
+    # 6. Anomaly detection, only with a model the caller names
+    anomaly_result = _run_anomaly_detection(
+        signal, fs, model_name=anomaly_model_name, signal_unit=declared_unit
+    )
 
     # 7. Synthesis
     diagnosis_text, evidence_strength, recommendations = _synthesize_diagnosis(
@@ -846,35 +934,6 @@ def diagnose_vibration(
     }
 
 
-#: The window and readings statements of each shaft order.
-_ORDER_LINE_KEYS = {
-    1: ("diagnosis_shaft_order_window_1x", "diagnosis_shaft_order_readings_1x"),
-    2: ("diagnosis_shaft_order_window_2x", "diagnosis_shaft_order_readings_2x"),
-}
-
-
-def _order_line_statement(order: int, ratio: float) -> str:
-    """The measured-line sentence for a strongest line near *order* x shaft speed.
-
-    The window it names matches the test in :func:`_synthesize_diagnosis`: the
-    ratio lies strictly between 0.9 and 1.1, or 1.9 and 2.1. The readings list
-    normal running first; every listed reading can put the strongest line at
-    that order, and no source validates the order alone as a fault indicator.
-
-    Args:
-        order: 1 or 2.
-        ratio: Frequency of the strongest line over the shaft frequency.
-    """
-    window_key, readings_key = _ORDER_LINE_KEYS[order]
-    return STATEMENTS["diagnosis_shaft_order_line"].format(
-        ratio=ratio,
-        window=STATEMENTS[window_key],
-        readings=STATEMENTS[readings_key],
-        discrimination=STATEMENTS["diagnosis_shaft_order_discrimination"],
-        repeat=STATEMENTS["diagnosis_shaft_order_repeat"],
-    )
-
-
 def _synthesize_diagnosis(
     fft_summary: dict,
     psd_summary: dict,
@@ -887,39 +946,30 @@ def _synthesize_diagnosis(
 ) -> tuple[str, str, list[str]]:
     """Combine analysis results into diagnosis, evidence strength, and recommendations.
 
-    Every sentence and action comes, by key, from :mod:`.statements` or from
-    the bearing claim (:mod:`..diagnostics.bearing_claims`), and the evidence
-    strength from :func:`.advisory.score_evidence_strength`, which owns the
-    points and the grades. This function only decides which statements apply
-    and in what order:
+    Every sentence comes, by key, from :mod:`.statements` or from the bearing
+    claim (:mod:`..diagnostics.bearing_claims`). The recommendations are the
+    actions of :func:`.advisory.advisory_entries`, as the report gives them,
+    and the evidence strength comes from
+    :func:`.advisory.score_evidence_strength`, which owns the points and the
+    grades. This function only decides which statements the text carries and
+    in what order:
 
-    - ISO severity: the zone line; zone C and zone D add their action (a zone
-      outside A to C takes the zone D action), zones A and B none. A refused
-      ISO block states why and recommends its remedy.
+    - ISO severity: the zone line, or why the severity was refused.
     - Shaft-order line: a strongest spectral line at 1x or 2x shaft speed is
-      stated as a measurement with the readings it cannot distinguish, with
-      no action.
-    - Bearing claim: the claim's sentence and actions (confirmation, a
-      comparison that treats every candidate alike, a reference, a repeat or
-      acquisition step; never a replacement). A bearing check that was not
-      computed (``bearing_check``) states why and recommends its remedy, as a
-      refused ISO block does.
-    - Anomaly model: its verdict line, and an action for "Faulty" or
-      "Suspicious". A section that is not computed states why and recommends
-      its remedy, as a refused ISO block does, with no verdict and no action.
-    - The aggregate sentence that reports the grade says it counts findings,
-      is not a probability and identifies no fault type; the routine
-      monitoring action applies when no other action does.
+      stated as a measurement with the readings it cannot distinguish.
+    - Bearing claim: the claim's sentence, or why the check was not computed
+      (``bearing_check``).
+    - Anomaly model: its verdict line, or why it was not computed.
+    - The sentence that reports the grade says what it counts, that it is not
+      a probability and that it identifies no fault type.
     """
     lines = []
-    recommendations = []
 
     # ISO severity assessment (may be a schema-level refusal)
     if iso_severity.get("status") == "refused":
         lines.append(
             STATEMENTS["diagnosis_iso_refused"].format(reason=iso_severity["reason"])
         )
-        recommendations.append(iso_severity["remedy"])
     else:
         zone = iso_severity["zone"]
         rms_vel = iso_severity["rms_velocity_mm_s"]
@@ -938,13 +988,6 @@ def _synthesize_diagnosis(
             )
         lines.append(iso_line)
 
-        if zone in ACCEPTABLE_ZONES:
-            pass  # Good/Acceptable: no fault evidence, no recommendation.
-        elif zone == "C":
-            recommendations.append(STATEMENTS["diagnosis_action_zone_c"])
-        else:  # Zone D, unacceptable (also the ladder's catch-all).
-            recommendations.append(STATEMENTS["diagnosis_action_zone_d"])
-
     # FFT dominant frequency
     peak_f = fft_summary["peak_frequency_hz"]
     shaft_freq = rpm / 60.0
@@ -954,28 +997,18 @@ def _synthesize_diagnosis(
         )
     )
 
-    # A strongest line at a shaft order is reported as a measurement, with the
-    # windows the earlier fault sentences used. It adds no evidence point and
-    # no recommendation: a shaft-rate line is expected on a rotating machine,
-    # and the order alone does not separate normal running from the faults
-    # and non-fault sources that share it.
-    if shaft_freq > 0:
-        ratio = peak_f / shaft_freq
-        if 0.9 < ratio < 1.1:
-            lines.append(_order_line_statement(1, ratio))
-        elif 1.9 < ratio < 2.1:
-            lines.append(_order_line_statement(2, ratio))
+    order_line = shaft_order_statement(peak_f, rpm)
+    if order_line:
+        lines.append(order_line)
 
     if bearing_faults:
         lines.append(pipeline_statement(bearing_faults))
-        recommendations.extend(claim_actions(bearing_faults))
     elif bearing_check["status"] == "not_computed":
         lines.append(
             STATEMENTS["diagnosis_bearing_not_computed"].format(
                 reason=bearing_check["reason"]
             )
         )
-        recommendations.append(bearing_check["remedy"])
 
     # Anomaly detection
     if anomaly and anomaly.get("status") == NOT_COMPUTED:
@@ -984,25 +1017,24 @@ def _synthesize_diagnosis(
                 reason=anomaly["reason"]
             )
         )
-        recommendations.append(anomaly["remedy"])
     elif anomaly:
         health = anomaly["overall_health"]
         ratio = anomaly["anomaly_ratio"]
         lines.append(
             STATEMENTS["diagnosis_anomaly"].format(health=health, ratio_pct=ratio * 100)
         )
-        if health == "Faulty":
-            recommendations.append(STATEMENTS["diagnosis_action_anomaly_faulty"])
-        elif health == "Suspicious":
-            recommendations.append(STATEMENTS["diagnosis_action_anomaly_suspicious"])
 
     evidence_strength = score_evidence_strength(iso_severity, bearing_faults, anomaly)
-    lines.append(aggregate_statement(evidence_strength))
+    lines.append(
+        STATEMENTS["diagnosis_evidence_strength"].format(strength=evidence_strength)
+    )
 
-    # Default recommendation if none generated
-    if not recommendations:
-        recommendations.append(STATEMENTS["diagnosis_action_default"])
-
+    recommendations = [
+        entry.action
+        for entry in advisory_entries(
+            iso_severity, bearing_faults, bearing_check, anomaly
+        )
+    ]
     diagnosis_text = " ".join(lines)
 
     return diagnosis_text, evidence_strength, recommendations

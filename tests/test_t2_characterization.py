@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import pytest
 
-from _t2_matrix import (
+from _t2_matrix import (  # noqa: F401  (t2_sandbox is a pytest fixture)
     BASELINE_PRIMARY,
     BASELINES,
     CASES,

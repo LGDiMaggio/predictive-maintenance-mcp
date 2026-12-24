@@ -55,6 +55,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -178,6 +183,10 @@ one document whose every sentence the server writes.
   as the user states them: `generate_diagnostic_report` does not read a
   declared measurement point. When they were not stated, leave them out and
   say that the zone uses the default group 2 / rigid.
+- Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one. Without it, a server that lists the parameter uses no anomaly
+  model
 - Relay its `statements` verbatim and in order, its `verdict` and
   `recommendations` as returned, and the paths in `files`. Add no sentence,
   zone, confidence or fault type of your own to them; when the result does

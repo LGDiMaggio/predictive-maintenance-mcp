@@ -350,6 +350,7 @@ jobs:
             > "$RUNNER_TEMP/known-issues.json"
 
       - name: Build the report
+        id: build
         if: always()
         env:
           # One entry per matrix leg above (pinned by
@@ -374,6 +375,15 @@ jobs:
             --known-issues "$RUNNER_TEMP/known-issues.json" \
             --out audit-report \
             --github-summary "$GITHUB_STEP_SUMMARY"
+
+      # The verdict as this step's name, for readers that list job steps but
+      # not annotations. The report writes it (tools/audit/report.py,
+      # verdict_step_name); the two texts below cover a report step that wrote
+      # none. The value only ever reaches this name, never a run line (pinned
+      # by tests/test_audit_report.py).
+      - name: "${{ steps.build.outputs.verdict || (steps.build.outcome == 'failure' && 'Verdict: errored, the report step failed without writing a verdict. (end)') || 'Verdict: unavailable, no verdict was written. (end)' }}"
+        if: always()
+        run: "true"
 
       - name: Upload the report
         if: always()

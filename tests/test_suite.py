@@ -18,8 +18,8 @@ def test_imports():
         import numpy as np
         import scipy
         import pandas as pd
-        import mcp
-        from pydantic import BaseModel
+        import mcp  # noqa: F401  (availability probe)
+        from pydantic import BaseModel  # noqa: F401  (availability probe)
         from importlib.metadata import version as pkg_version
 
         print("✅ All dependencies imported successfully")
@@ -92,7 +92,7 @@ def test_fft():
         peak_idx = np.argmax(mags)
         peak_freq = freqs[peak_idx]
 
-        print(f"✅ FFT analysis successful")
+        print("✅ FFT analysis successful")
         print(f"   - Peak frequency: {peak_freq:.1f} Hz (expected: 50 Hz)")
         print(f"   - Frequency resolution: {fs/N:.2f} Hz")
 
@@ -117,7 +117,7 @@ def test_statistics():
         kurt = kurtosis(signal, fisher=True)
         skewness = skew(signal)
 
-        print(f"✅ Statistical analysis successful")
+        print("✅ Statistical analysis successful")
         print(f"   - RMS: {rms:.3f}")
         print(f"   - Crest Factor: {cf:.2f}")
         print(f"   - Kurtosis: {kurt:.2f}")

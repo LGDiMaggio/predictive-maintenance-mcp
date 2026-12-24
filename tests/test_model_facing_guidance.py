@@ -41,6 +41,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 from predictive_maintenance_mcp.asset_ledger import assessment
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.diagnostics.bearing_claims import CLAIM_SENTENCES
 from predictive_maintenance_mcp.diagnostics.bearing_evidence import Hypothesis
 from predictive_maintenance_mcp.mcp_tools import register_all
@@ -402,6 +403,7 @@ HEALTHY_FORMS = (
     "does not establish that the machine is healthy",
     # A user's question quoted among the screening skill's trigger phrases.
     '"is this machine healthy"',
+    "trained with train_anomaly_model on healthy signals from this machine",
 )
 _HEALTHY_RE = re.compile(r"\bhealthy\b", re.I)
 
@@ -561,8 +563,12 @@ REQUIRED_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("the false-alarm budget applies to one check", (CHECK,)),
     ("which does not rank them", (CHECK,)),
     (
-        "Withheld claim + Zone A/B → The next_step of check_bearing_faults only as "
-        "STEP 5 A allows",
+        "a zone A or B entry is not evidence that the bearing is free of defects",
+        PROMPTS,
+    ),
+    (
+        "Write no zone action of your own, and never a deadline or an instruction to "
+        "stop the machine.",
         PROMPTS,
     ),
     (
@@ -629,8 +635,11 @@ def required_phrase_violations(surface: str, text: str) -> list[str]:
 SERVER_ECHOES: tuple[tuple[str, Callable[[], str]], ...] = (
     (NOT_FREE_OF_DEFECTS, lambda: CLAIM_SENTENCES["no_indication"]),
     (NOT_CONFIRMED, lambda: CLAIM_SENTENCES["assumption"]),
-    (COUNTS_FINDINGS, lambda: CLAIM_SENTENCES["aggregate"]),
-    (NOT_IDENTIFY_OR_CONFIRM, lambda: CLAIM_SENTENCES["evidence_strength_explanation"]),
+    (COUNTS_FINDINGS, lambda: STATEMENTS["diagnosis_evidence_strength"]),
+    (
+        NOT_IDENTIFY_OR_CONFIRM,
+        lambda: STATEMENTS["report_evidence_strength_explanation"],
+    ),
     (
         ONE_SPECTRUM,
         lambda: BearingFaultCheckResult.model_fields["evidence_strength"].description,
@@ -1281,12 +1290,31 @@ MUTATIONS = (
         _swap("are not the bearing evidence", "are the bearing evidence"),
     ),
     Mutation(
-        "remove-clause: Step 6 row 4 loses 'only as STEP 5 A allows'",
+        "remove-clause: Step 6 row 2 loses 'only as STEP 5 A allows'",
         PROMPT_MIN,
         required_phrase_violations,
         _swap(
-            "next_step of check_bearing_faults only as STEP 5 A allows, else",
-            "next_step of check_bearing_faults, else",
+            "next_step of check_bearing_faults only as STEP 5 A allows; if",
+            "next_step of check_bearing_faults; if",
+        ),
+    ),
+    Mutation(
+        "negation: Step 6 reads a zone A or B entry as a sound bearing",
+        PROMPT_MIN,
+        required_phrase_violations,
+        _swap(
+            "zone A or B entry is not evidence that",
+            "zone A or B entry is evidence that",
+        ),
+    ),
+    Mutation(
+        "remove-clause: Step 6 allows a deadline or a stop of its own",
+        PROMPT_MIN,
+        required_phrase_violations,
+        _swap(
+            "Write no zone action of your own, and never a deadline or an instruction "
+            "to stop the machine.",
+            "",
         ),
     ),
     Mutation(

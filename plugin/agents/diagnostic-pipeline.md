@@ -129,6 +129,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -197,8 +202,12 @@ low kurtosis does not rule it out):
   not `outcome`, decides whether a fault type is named; single out no fault
   type from one record, whatever the level, and relay the result as envelope
   evidence of one spectrum that asks for confirmation, never as a confirmed
-  fault. `no_indication` is not
-  evidence that the bearing is free of defects. If a `check_bearing_faults`
+  fault. A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  with any supported type. When the result says that the bearing's condition
+  was not assessed, say that too.
+  `no_indication` is not evidence that the bearing is free of defects.
+  If a `check_bearing_faults`
   result, or a non-null `bearing_faults` block of a `diagnose_vibration`
   result, has no `claim` field, the server predates the bearing claim: infer
   or relay no bearing fault type or bearing assessment from it (its
@@ -314,6 +323,9 @@ states, and say that an omitted group or support type uses the default group
   and support type as the user states them: `generate_diagnostic_report` does
   not read a declared measurement point either. When they were not stated,
   leave them out and say that the zone uses the default group 2 / rigid.
+  Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one.
   Relay its `statements` verbatim and in order, with the paths in `files`,
   and add no sentence of your own to them. A report result without a
   `bearing_check` field comes from a server that predates the bearing claim:
@@ -326,12 +338,11 @@ states, and say that an omitted group or support type uses the default group
   check_bearing_faults or diagnose_vibration, or unbalance, misalignment or
   looseness taken from a strongest spectral line at 1x or 2x in
   diagnose_vibration or from a status of assess_shaft_fault_evidence: the
-  tool does not verify fault
-  types, and its fault-type actions are maintenance actions for an established
-  fault. Pass fault_types only when the user states an independently
-  established fault (for example by inspection), in the canonical vocabulary
-  (outer_race, inner_race, ball, cage, misalignment, unbalance, looseness),
-  never BPFO/BPFI acronyms
+  tool does not verify fault types. Never pass outer_race, inner_race, ball or
+  cage: a current server returns no maintenance action for them, and an older
+  one returns a replacement that its evidence does not support. Pass
+  misalignment, unbalance or looseness only when the user states an
+  independently established fault (for example by inspection)
 
 ### Phase 7: Summary
 Present a concise summary to the user:

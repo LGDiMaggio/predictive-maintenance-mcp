@@ -15,13 +15,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
@@ -108,13 +108,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
@@ -169,7 +169,7 @@
         "type": "number"
       },
       "top_peaks": {
-        "description": "Top spectral peaks sorted by magnitude",
+        "description": "Up to 20 spectral lines of the analyzed range (local maxima), sorted by frequency",
         "items": {
           "$ref": "#/$defs/SpectralPeak"
         },
@@ -2381,6 +2381,332 @@
         "title": "BearingAggregateCorroboration",
         "type": "object"
       },
+      "BearingBaselineComparison": {
+        "properties": {
+          "amplitude_conversion_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Factor from the unit of the current record to the unit of the baseline, applied to the current amplitude inside each ratio; null when both records declare the same unit or the records are not comparable.",
+            "title": "Amplitude Conversion Factor"
+          },
+          "baseline_signal_id": {
+            "description": "The stored signal the current record was compared with.",
+            "title": "Baseline Signal Id",
+            "type": "string"
+          },
+          "compared_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The duration both records were read over, in seconds: the length of the shorter one. Each record is read over its first compared_duration_s seconds (its compared part), because a line whose frequency wanders over the record reads lower on a longer record. Null when a different asset_id or measurement_point_id, or the comparability rules, stopped the comparison.",
+            "title": "Compared Duration S"
+          },
+          "compared_duration_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One sentence saying that both records were read over their first compared_duration_s seconds and which record was shortened to that duration, given only when their lengths differ; null otherwise.",
+            "title": "Compared Duration Statement"
+          },
+          "length_in_baseline_s": {
+            "description": "Length of the baseline record, in seconds.",
+            "title": "Length In Baseline S",
+            "type": "number"
+          },
+          "length_now_s": {
+            "description": "Length of the current record, in seconds.",
+            "title": "Length Now S",
+            "type": "number"
+          },
+          "limitation": {
+            "description": "What one baseline recording cannot show. The same sentence always.",
+            "title": "Limitation",
+            "type": "string"
+          },
+          "lines": {
+            "description": "One row per frequency the check tests, in the order of the check. Empty when the records are not comparable.",
+            "items": {
+              "$ref": "#/$defs/BearingBaselineLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "not_compared": {
+            "description": "Declarations that were not compared because one record or both do not state them (asset_id, measurement_point_id, sensor_id, operating_state, load). That is not counted as a difference, and nothing here checked it. With asset_id or measurement_point_id in the list, that both records come from the same machine, or from the same measurement point, is the caller's statement only.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Compared",
+            "type": "array"
+          },
+          "reasons": {
+            "description": "Why the records are not comparable: an asset_id or a measurement_point_id that the two records state with different values, every qualification the comparability rules give, in their words, or that the compared duration is too short for the check. Empty when compared.",
+            "items": {
+              "$ref": "#/$defs/BearingBaselineReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rpm_in_baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shaft speed stored with the baseline record; null when it stores none. The speed of the current record is never used in its place.",
+            "title": "Rpm In Baseline"
+          },
+          "rpm_now": {
+            "description": "The shaft speed of the current record: the rpm this check was given.",
+            "title": "Rpm Now",
+            "type": "number"
+          },
+          "status": {
+            "description": "`compared` when the two records do not state different asset_id or measurement_point_id values, the comparability rules of the asset history grade the current record against the baseline, and the baseline itself, as comparable, and the compared duration lets the check test at least one frequency; otherwise `not_comparable`, with the reasons and with no line, no amplitude and no ratio.",
+            "enum": [
+              "compared",
+              "not_comparable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_in_baseline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared unit of the baseline record; null when not declared.",
+            "title": "Unit In Baseline"
+          },
+          "unit_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared unit of the current record; null when not declared.",
+            "title": "Unit Now"
+          }
+        },
+        "required": [
+          "baseline_signal_id",
+          "status",
+          "rpm_now",
+          "rpm_in_baseline",
+          "length_now_s",
+          "length_in_baseline_s",
+          "compared_duration_s",
+          "compared_duration_statement",
+          "unit_now",
+          "unit_in_baseline",
+          "amplitude_conversion_factor",
+          "reasons",
+          "not_compared",
+          "lines",
+          "limitation"
+        ],
+        "title": "BearingBaselineComparison",
+        "type": "object"
+      },
+      "BearingBaselineLine": {
+        "properties": {
+          "amplitude_in_baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Amplitude of the envelope line in the compared part of the baseline record, in the unit of that record; null without a line.",
+            "title": "Amplitude In Baseline"
+          },
+          "amplitude_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Amplitude of the envelope line in the compared part of the current record, in the unit of that record; null without a line. It does not grow with the record length, unlike line_amplitude.",
+            "title": "Amplitude Now"
+          },
+          "compared_state_in_baseline": {
+            "description": "The state the same check gives this label on the compared part of the baseline record, at the baseline's own speed.",
+            "enum": [
+              "not_testable",
+              "absent",
+              "unconfirmed",
+              "shared",
+              "supported"
+            ],
+            "title": "Compared State In Baseline",
+            "type": "string"
+          },
+          "compared_state_now": {
+            "description": "The check's state for this label on the compared part of the current record. When the current record is longer than the baseline, that part is its first compared_duration_s seconds, and this state can differ from the state in the check's own row, which describes the whole record.",
+            "enum": [
+              "not_testable",
+              "absent",
+              "unconfirmed",
+              "shared",
+              "supported"
+            ],
+            "title": "Compared State Now",
+            "type": "string"
+          },
+          "label": {
+            "description": "Label of the tested frequency, as the check names it.",
+            "title": "Label",
+            "type": "string"
+          },
+          "line_frequency_in_baseline_hz": {
+            "description": "Frequency of the line tested in the baseline record (Hz), computed for the baseline's own speed. On the explicit-frequencies route it is the frequency given, scaled by the ratio of the two speeds.",
+            "title": "Line Frequency In Baseline Hz",
+            "type": "number"
+          },
+          "line_frequency_now_hz": {
+            "description": "Frequency of the line tested in the current record (Hz), computed for its own speed: the expected frequency, or twice the ball spin frequency for the rolling element.",
+            "title": "Line Frequency Now Hz",
+            "type": "number"
+          },
+          "ratio_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20 log10 of the current amplitude over the baseline amplitude, both in the unit of the baseline; null unless both records have a line and both amplitudes were interpolated. No threshold applies to it. Repeated recordings of a machine in which nothing has changed also give ratios that differ from 0 dB.",
+            "title": "Ratio Db"
+          },
+          "reading_in_baseline": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the baseline record.",
+            "title": "Reading In Baseline"
+          },
+          "reading_now": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which a line between two bins exceeds by up to 15 %; null without a line.",
+            "title": "Reading Now"
+          },
+          "statement": {
+            "description": "One sentence that restates the numbers of this row.",
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "description": "`line_in_both`, `line_only_now`, `line_only_in_baseline` or `no_line_in_either`. A record has a line when the check's own state for this label on the compared part of that record is `supported`; in every other state (`unconfirmed`, `shared`, `absent`, or a line the record cannot test) it has none here. The status states where a line was read and nothing about the machine.",
+            "enum": [
+              "line_in_both",
+              "line_only_now",
+              "line_only_in_baseline",
+              "no_line_in_either"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "status",
+          "line_frequency_now_hz",
+          "line_frequency_in_baseline_hz",
+          "compared_state_now",
+          "compared_state_in_baseline",
+          "amplitude_now",
+          "amplitude_in_baseline",
+          "reading_now",
+          "reading_in_baseline",
+          "ratio_db",
+          "statement"
+        ],
+        "title": "BearingBaselineLine",
+        "type": "object"
+      },
+      "BearingBaselineReason": {
+        "properties": {
+          "code": {
+            "description": "The code the comparability rules give this reason, or one of `asset_id_differs`, `measurement_point_id_differs` and `compared_duration_too_short`.",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "description": "The rules' own text for it, with the values compared; for `asset_id_differs` and `measurement_point_id_differs`, a sentence that names the two values stated; for `compared_duration_too_short`, a sentence that names the duration.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "record": {
+            "description": "`current`: found on the current record, graded against the baseline or read over the compared duration; every difference between the two records is given here, an asset_id or a measurement_point_id that differs included. `baseline`: something the baseline itself does not declare, or found on it over the compared duration.",
+            "enum": [
+              "current",
+              "baseline"
+            ],
+            "title": "Record",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "code",
+          "detail"
+        ],
+        "title": "BearingBaselineReason",
+        "type": "object"
+      },
       "BearingCandidate": {
         "description": "A hypothesis with a significant line of its own and at least one counted\ncorroborating line, or, under the experimental controlled_union_v1 rule\nonly, further lines that rule's combined test accepts.\n\nA significant corroborating line that is shared with another hypothesis or\nlies at a shaft order is not counted and does not make a candidate.\nEvidence in one envelope spectrum, not a confirmed fault.",
         "properties": {
@@ -2449,6 +2775,13 @@
             "const": "significance_tested",
             "description": "What the claim rests on: the significance-tested lines of one envelope spectrum",
             "title": "Basis",
+            "type": "string"
+          },
+          "condition_evidence": {
+            "const": "not_assessed",
+            "default": "not_assessed",
+            "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+            "title": "Condition Evidence",
             "type": "string"
           },
           "conditions": {
@@ -2840,7 +3173,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -2895,7 +3228,7 @@
               }
             ],
             "default": null,
-            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
             "title": "Level Db"
           },
           "line_amplitude": {
@@ -2908,7 +3241,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -3021,7 +3354,7 @@
             "title": "State Reason"
           },
           "supports_fault_type": {
-            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
             "title": "Supports Fault Type",
             "type": "boolean"
           },
@@ -3119,10 +3452,114 @@
         ],
         "title": "BearingLineTest",
         "type": "object"
+      },
+      "BearingSpeedCheck": {
+        "properties": {
+          "confirming_harmonics": {
+            "description": "Which of 2 and 3 confirmed the line.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Confirming Harmonics",
+            "type": "array"
+          },
+          "declared_rpm": {
+            "description": "The shaft speed this check was given. Every frequency in this result was computed for it.",
+            "title": "Declared Rpm",
+            "type": "number"
+          },
+          "declared_source": {
+            "description": "How the declared speed was obtained, as stated with the measurement or the measurement point: `measured`, `nominal`, `estimated` or `not_stated`. The server never guesses it.",
+            "enum": [
+              "measured",
+              "nominal",
+              "estimated",
+              "not_stated"
+            ],
+            "title": "Declared Source",
+            "type": "string"
+          },
+          "deviation_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The estimate against the declared speed, in percent, signed. Null without an estimate.",
+            "title": "Deviation Pct"
+          },
+          "estimated_rpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A speed estimated from this recording: the single line found near the declared shaft frequency that also has a line at twice or three times its frequency. An estimate supported by spectral evidence, not a measured speed. Null when no such line was found.",
+            "title": "Estimated Rpm"
+          },
+          "resolution_pct": {
+            "description": "One frequency bin of this recording's spectrum, as a percentage of the shaft frequency: the finest difference the estimate can show.",
+            "title": "Resolution Pct",
+            "type": "number"
+          },
+          "search_tolerance_pct": {
+            "description": "Half-width of the search around the declared shaft frequency, in percent.",
+            "title": "Search Tolerance Pct",
+            "type": "number"
+          },
+          "statement": {
+            "description": "One sentence that says the above in words.",
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "description": "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: what this recording's own spectrum says about the declared shaft speed.",
+            "enum": [
+              "consistent",
+              "deviates",
+              "not_observed",
+              "ambiguous",
+              "unconfirmed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "declared_rpm",
+          "declared_source",
+          "estimated_rpm",
+          "deviation_pct",
+          "resolution_pct",
+          "search_tolerance_pct",
+          "confirming_harmonics",
+          "statement"
+        ],
+        "title": "BearingSpeedCheck",
+        "type": "object"
       }
     },
     "description": "Summary of all expected-frequency checks for one bearing/machine.",
     "properties": {
+      "baseline_comparison": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BearingBaselineComparison"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Only with baseline_signal_id: the envelope line at each tested frequency in this record and in one baseline record of the same machine, each read at that record's own speed and both over the duration of the shorter record, as amplitudes in the unit of the signal and their ratio in dB. Numbers only: no other field of this result depends on it, no threshold applies, and a ratio says nothing about why two records differ. Given only when the two records do not state different machines or measurement points and the comparability rules of the asset history allow them to be compared; otherwise it names the reasons. None without baseline_signal_id."
+      },
       "bearing_frequencies": {
         "additionalProperties": {
           "type": "number"
@@ -3305,6 +3742,18 @@
         "default": null,
         "description": "Provenance of the expected frequencies: the catalog entry's source citation (bearing_id route), or a note for user-provided geometry/frequencies",
         "title": "Source"
+      },
+      "speed_check": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BearingSpeedCheck"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "What this recording's own spectrum says about the declared shaft speed (rpm). A report only: no other field of this result depends on it, and every frequency is computed for the declared speed. None when the record cannot be given to this check."
       }
     },
     "required": [
@@ -3339,13 +3788,13 @@
             "type": "number"
           },
           "magnitude_db": {
-            "description": "Peak magnitude in dB (relative to max)",
+            "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
             "title": "Magnitude Db",
             "type": "number"
           },
           "note": {
             "default": "",
-            "description": "Optional annotation (e.g. harmonic label)",
+            "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
             "title": "Note",
             "type": "string"
           }
@@ -3893,6 +4342,332 @@
         "title": "BearingAggregateCorroboration",
         "type": "object"
       },
+      "BearingBaselineComparison": {
+        "properties": {
+          "amplitude_conversion_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Factor from the unit of the current record to the unit of the baseline, applied to the current amplitude inside each ratio; null when both records declare the same unit or the records are not comparable.",
+            "title": "Amplitude Conversion Factor"
+          },
+          "baseline_signal_id": {
+            "description": "The stored signal the current record was compared with.",
+            "title": "Baseline Signal Id",
+            "type": "string"
+          },
+          "compared_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The duration both records were read over, in seconds: the length of the shorter one. Each record is read over its first compared_duration_s seconds (its compared part), because a line whose frequency wanders over the record reads lower on a longer record. Null when a different asset_id or measurement_point_id, or the comparability rules, stopped the comparison.",
+            "title": "Compared Duration S"
+          },
+          "compared_duration_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One sentence saying that both records were read over their first compared_duration_s seconds and which record was shortened to that duration, given only when their lengths differ; null otherwise.",
+            "title": "Compared Duration Statement"
+          },
+          "length_in_baseline_s": {
+            "description": "Length of the baseline record, in seconds.",
+            "title": "Length In Baseline S",
+            "type": "number"
+          },
+          "length_now_s": {
+            "description": "Length of the current record, in seconds.",
+            "title": "Length Now S",
+            "type": "number"
+          },
+          "limitation": {
+            "description": "What one baseline recording cannot show. The same sentence always.",
+            "title": "Limitation",
+            "type": "string"
+          },
+          "lines": {
+            "description": "One row per frequency the check tests, in the order of the check. Empty when the records are not comparable.",
+            "items": {
+              "$ref": "#/$defs/BearingBaselineLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "not_compared": {
+            "description": "Declarations that were not compared because one record or both do not state them (asset_id, measurement_point_id, sensor_id, operating_state, load). That is not counted as a difference, and nothing here checked it. With asset_id or measurement_point_id in the list, that both records come from the same machine, or from the same measurement point, is the caller's statement only.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Compared",
+            "type": "array"
+          },
+          "reasons": {
+            "description": "Why the records are not comparable: an asset_id or a measurement_point_id that the two records state with different values, every qualification the comparability rules give, in their words, or that the compared duration is too short for the check. Empty when compared.",
+            "items": {
+              "$ref": "#/$defs/BearingBaselineReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rpm_in_baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shaft speed stored with the baseline record; null when it stores none. The speed of the current record is never used in its place.",
+            "title": "Rpm In Baseline"
+          },
+          "rpm_now": {
+            "description": "The shaft speed of the current record: the rpm this check was given.",
+            "title": "Rpm Now",
+            "type": "number"
+          },
+          "status": {
+            "description": "`compared` when the two records do not state different asset_id or measurement_point_id values, the comparability rules of the asset history grade the current record against the baseline, and the baseline itself, as comparable, and the compared duration lets the check test at least one frequency; otherwise `not_comparable`, with the reasons and with no line, no amplitude and no ratio.",
+            "enum": [
+              "compared",
+              "not_comparable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_in_baseline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared unit of the baseline record; null when not declared.",
+            "title": "Unit In Baseline"
+          },
+          "unit_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared unit of the current record; null when not declared.",
+            "title": "Unit Now"
+          }
+        },
+        "required": [
+          "baseline_signal_id",
+          "status",
+          "rpm_now",
+          "rpm_in_baseline",
+          "length_now_s",
+          "length_in_baseline_s",
+          "compared_duration_s",
+          "compared_duration_statement",
+          "unit_now",
+          "unit_in_baseline",
+          "amplitude_conversion_factor",
+          "reasons",
+          "not_compared",
+          "lines",
+          "limitation"
+        ],
+        "title": "BearingBaselineComparison",
+        "type": "object"
+      },
+      "BearingBaselineLine": {
+        "properties": {
+          "amplitude_in_baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Amplitude of the envelope line in the compared part of the baseline record, in the unit of that record; null without a line.",
+            "title": "Amplitude In Baseline"
+          },
+          "amplitude_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Amplitude of the envelope line in the compared part of the current record, in the unit of that record; null without a line. It does not grow with the record length, unlike line_amplitude.",
+            "title": "Amplitude Now"
+          },
+          "compared_state_in_baseline": {
+            "description": "The state the same check gives this label on the compared part of the baseline record, at the baseline's own speed.",
+            "enum": [
+              "not_testable",
+              "absent",
+              "unconfirmed",
+              "shared",
+              "supported"
+            ],
+            "title": "Compared State In Baseline",
+            "type": "string"
+          },
+          "compared_state_now": {
+            "description": "The check's state for this label on the compared part of the current record. When the current record is longer than the baseline, that part is its first compared_duration_s seconds, and this state can differ from the state in the check's own row, which describes the whole record.",
+            "enum": [
+              "not_testable",
+              "absent",
+              "unconfirmed",
+              "shared",
+              "supported"
+            ],
+            "title": "Compared State Now",
+            "type": "string"
+          },
+          "label": {
+            "description": "Label of the tested frequency, as the check names it.",
+            "title": "Label",
+            "type": "string"
+          },
+          "line_frequency_in_baseline_hz": {
+            "description": "Frequency of the line tested in the baseline record (Hz), computed for the baseline's own speed. On the explicit-frequencies route it is the frequency given, scaled by the ratio of the two speeds.",
+            "title": "Line Frequency In Baseline Hz",
+            "type": "number"
+          },
+          "line_frequency_now_hz": {
+            "description": "Frequency of the line tested in the current record (Hz), computed for its own speed: the expected frequency, or twice the ball spin frequency for the rolling element.",
+            "title": "Line Frequency Now Hz",
+            "type": "number"
+          },
+          "ratio_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20 log10 of the current amplitude over the baseline amplitude, both in the unit of the baseline; null unless both records have a line and both amplitudes were interpolated. No threshold applies to it. Repeated recordings of a machine in which nothing has changed also give ratios that differ from 0 dB.",
+            "title": "Ratio Db"
+          },
+          "reading_in_baseline": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the baseline record.",
+            "title": "Reading In Baseline"
+          },
+          "reading_now": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which a line between two bins exceeds by up to 15 %; null without a line.",
+            "title": "Reading Now"
+          },
+          "statement": {
+            "description": "One sentence that restates the numbers of this row.",
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "description": "`line_in_both`, `line_only_now`, `line_only_in_baseline` or `no_line_in_either`. A record has a line when the check's own state for this label on the compared part of that record is `supported`; in every other state (`unconfirmed`, `shared`, `absent`, or a line the record cannot test) it has none here. The status states where a line was read and nothing about the machine.",
+            "enum": [
+              "line_in_both",
+              "line_only_now",
+              "line_only_in_baseline",
+              "no_line_in_either"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "status",
+          "line_frequency_now_hz",
+          "line_frequency_in_baseline_hz",
+          "compared_state_now",
+          "compared_state_in_baseline",
+          "amplitude_now",
+          "amplitude_in_baseline",
+          "reading_now",
+          "reading_in_baseline",
+          "ratio_db",
+          "statement"
+        ],
+        "title": "BearingBaselineLine",
+        "type": "object"
+      },
+      "BearingBaselineReason": {
+        "properties": {
+          "code": {
+            "description": "The code the comparability rules give this reason, or one of `asset_id_differs`, `measurement_point_id_differs` and `compared_duration_too_short`.",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "description": "The rules' own text for it, with the values compared; for `asset_id_differs` and `measurement_point_id_differs`, a sentence that names the two values stated; for `compared_duration_too_short`, a sentence that names the duration.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "record": {
+            "description": "`current`: found on the current record, graded against the baseline or read over the compared duration; every difference between the two records is given here, an asset_id or a measurement_point_id that differs included. `baseline`: something the baseline itself does not declare, or found on it over the compared duration.",
+            "enum": [
+              "current",
+              "baseline"
+            ],
+            "title": "Record",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "code",
+          "detail"
+        ],
+        "title": "BearingBaselineReason",
+        "type": "object"
+      },
       "BearingCandidate": {
         "description": "A hypothesis with a significant line of its own and at least one counted\ncorroborating line, or, under the experimental controlled_union_v1 rule\nonly, further lines that rule's combined test accepts.\n\nA significant corroborating line that is shared with another hypothesis or\nlies at a shaft order is not counted and does not make a candidate.\nEvidence in one envelope spectrum, not a confirmed fault.",
         "properties": {
@@ -4025,6 +4800,13 @@
             "const": "significance_tested",
             "description": "What the claim rests on: the significance-tested lines of one envelope spectrum",
             "title": "Basis",
+            "type": "string"
+          },
+          "condition_evidence": {
+            "const": "not_assessed",
+            "default": "not_assessed",
+            "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+            "title": "Condition Evidence",
             "type": "string"
           },
           "conditions": {
@@ -4416,7 +5198,7 @@
             "title": "Deviation Pct"
           },
           "evidence_strength": {
-            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+            "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
             "type": "string"
           },
@@ -4471,7 +5253,7 @@
               }
             ],
             "default": null,
-            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+            "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
             "title": "Level Db"
           },
           "line_amplitude": {
@@ -4484,7 +5266,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -4597,7 +5379,7 @@
             "title": "State Reason"
           },
           "supports_fault_type": {
-            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+            "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
             "title": "Supports Fault Type",
             "type": "boolean"
           },
@@ -4629,6 +5411,18 @@
       "BearingFaultsSummary": {
         "description": "Summary of all expected-frequency checks for one bearing/machine.",
         "properties": {
+          "baseline_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BearingBaselineComparison"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only with baseline_signal_id: the envelope line at each tested frequency in this record and in one baseline record of the same machine, each read at that record's own speed and both over the duration of the shorter record, as amplitudes in the unit of the signal and their ratio in dB. Numbers only: no other field of this result depends on it, no threshold applies, and a ratio says nothing about why two records differ. Given only when the two records do not state different machines or measurement points and the comparability rules of the asset history allow them to be compared; otherwise it names the reasons. None without baseline_signal_id."
+          },
           "bearing_frequencies": {
             "additionalProperties": {
               "type": "number"
@@ -4811,6 +5605,18 @@
             "default": null,
             "description": "Provenance of the expected frequencies: the catalog entry's source citation (bearing_id route), or a note for user-provided geometry/frequencies",
             "title": "Source"
+          },
+          "speed_check": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BearingSpeedCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What this recording's own spectrum says about the declared shaft speed (rpm). A report only: no other field of this result depends on it, and every frequency is computed for the declared speed. None when the record cannot be given to this check."
           }
         },
         "required": [
@@ -4892,6 +5698,98 @@
           "false_alarm_probability"
         ],
         "title": "BearingLineTest",
+        "type": "object"
+      },
+      "BearingSpeedCheck": {
+        "properties": {
+          "confirming_harmonics": {
+            "description": "Which of 2 and 3 confirmed the line.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Confirming Harmonics",
+            "type": "array"
+          },
+          "declared_rpm": {
+            "description": "The shaft speed this check was given. Every frequency in this result was computed for it.",
+            "title": "Declared Rpm",
+            "type": "number"
+          },
+          "declared_source": {
+            "description": "How the declared speed was obtained, as stated with the measurement or the measurement point: `measured`, `nominal`, `estimated` or `not_stated`. The server never guesses it.",
+            "enum": [
+              "measured",
+              "nominal",
+              "estimated",
+              "not_stated"
+            ],
+            "title": "Declared Source",
+            "type": "string"
+          },
+          "deviation_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The estimate against the declared speed, in percent, signed. Null without an estimate.",
+            "title": "Deviation Pct"
+          },
+          "estimated_rpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A speed estimated from this recording: the single line found near the declared shaft frequency that also has a line at twice or three times its frequency. An estimate supported by spectral evidence, not a measured speed. Null when no such line was found.",
+            "title": "Estimated Rpm"
+          },
+          "resolution_pct": {
+            "description": "One frequency bin of this recording's spectrum, as a percentage of the shaft frequency: the finest difference the estimate can show.",
+            "title": "Resolution Pct",
+            "type": "number"
+          },
+          "search_tolerance_pct": {
+            "description": "Half-width of the search around the declared shaft frequency, in percent.",
+            "title": "Search Tolerance Pct",
+            "type": "number"
+          },
+          "statement": {
+            "description": "One sentence that says the above in words.",
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "description": "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: what this recording's own spectrum says about the declared shaft speed.",
+            "enum": [
+              "consistent",
+              "deviates",
+              "not_observed",
+              "ambiguous",
+              "unconfirmed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "declared_rpm",
+          "declared_source",
+          "estimated_rpm",
+          "deviation_pct",
+          "resolution_pct",
+          "search_tolerance_pct",
+          "confirming_harmonics",
+          "statement"
+        ],
+        "title": "BearingSpeedCheck",
         "type": "object"
       },
       "ISOSeverityRefusal": {
@@ -5127,7 +6025,7 @@
           }
         ],
         "default": null,
-        "description": "Anomaly detection results (health, ratio, score) when a model gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was found. A section that is not computed adds no evidence.",
+        "description": "Anomaly detection results (health, ratio, score) when the model named in anomaly_model_name gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was named. A verdict is reported, not counted in evidence_strength; neither None nor 'not_computed' says anything about the machine's condition.",
         "title": "Anomaly Detection"
       },
       "bearing_check": {
@@ -5160,7 +6058,7 @@
         "title": "Bearing Id"
       },
       "evidence_strength": {
-        "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings (ISO severity zone C or D, the bearing claim, the anomaly model). Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. A bearing finding counts once: at claim level single_spectrum_evidence, or qualified from an indicated or several_types outcome; a withheld claim and one held back as inconclusive count nothing. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
+        "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings, and only ISO severity zone C or D counts as one. Bearing lines and anomaly-model verdicts are reported, not counted. Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
         "title": "Evidence Strength",
         "type": "string"
       },
@@ -5179,7 +6077,7 @@
             "$ref": "#/$defs/ISOSeverityRefusal"
           }
         ],
-        "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The other diagnosis blocks (spectral, bearing, anomaly) still run.",
+        "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The spectral and bearing blocks still run; a named anomaly model also needs the declared unit.",
         "title": "Iso Severity"
       },
       "machine_group": {
@@ -6752,6 +7650,17 @@
             "title": "Recorded At",
             "type": "string"
           },
+          "speed_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ImportSpeedReferenceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "transport": {
             "anyOf": [
               {
@@ -6883,7 +7792,7 @@
       },
       "ImportRecordView": {
         "additionalProperties": false,
-        "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    unreadable_lines: Later lines that could not be read.",
+        "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    speed_reference: The source and accuracy stated for the shaft speed\n        (defaults.rpm of the interpretation), from its latest outcome;\n        null when none is stated, or when its channels do not carry the\n        same statement. It is what the user states: the server records\n        it as given and does not verify it, and no diagnosis reads it yet.\n    unreadable_lines: Later lines that could not be read.",
         "properties": {
           "acquisition_completeness": {
             "anyOf": [
@@ -6934,6 +7843,17 @@
             "title": "Source Sha256",
             "type": "string"
           },
+          "speed_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ImportSpeedReferenceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "unreadable_lines": {
             "items": {
               "type": "integer"
@@ -6949,6 +7869,45 @@
           "interpretation"
         ],
         "title": "ImportRecordView",
+        "type": "object"
+      },
+      "ImportSpeedReferenceView": {
+        "additionalProperties": false,
+        "description": "What a configuration states about the shaft speed of an import. The\nserver records this statement as given and does not verify it.\n\nAttributes:\n    rpm: The shaft speed the statement describes (defaults.rpm of the\n        interpretation), unchanged.\n    source: Where the speed comes from, as stated: 'measured' (during\n        this recording), 'nominal' or 'estimated'.\n    accuracy_pct: The stated uncertainty of the speed: plus or minus that\n        many percent of its value (\"0.5\" means within 0.5 percent); null\n        when none was stated.",
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accuracy Pct"
+          },
+          "rpm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rpm"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ImportSpeedReferenceView",
         "type": "object"
       },
       "ImportedChannelEntry": {
@@ -8646,7 +9605,7 @@
         "type": "integer"
       },
       "overall_health": {
-        "description": "Overall health status: 'Healthy', 'Suspicious', 'Faulty' (thresholded on anomaly_ratio: <0.1, <0.3, >=0.3)",
+        "description": "A label of anomaly_ratio, the share of segments outside the pattern the model learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' from 0.3. The cut-offs are fixed, not calibrated to this model. The label does not identify a fault: a sound machine can get 'Suspicious' or 'Faulty' too, for example after a change of speed, load or sensor mounting, or with a model trained on another machine. 'Healthy' does not show that the machine is free of faults.",
         "title": "Overall Health",
         "type": "string"
       },

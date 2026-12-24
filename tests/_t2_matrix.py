@@ -763,9 +763,9 @@ def controlled_union_route(box: Sandbox) -> dict:
     No MCP route hands that result to either author, so the composer is fed
     directly: the pipeline's own diagnosis of the outer-race defect signal,
     with its bearing block replaced by the experimental rule's result. The
-    diagnosis's ``evidence_strength`` was scored on the released rule's claim
-    and the advisory copies it, so it is left out here rather than recorded as
-    if it scored the experimental claim.
+    diagnosis's ``evidence_strength`` counts the ISO zone only and the advisory
+    copies it, so it is left out here rather than recorded as if it scored the
+    experimental claim.
     """
     _require_no_model(box)
     samples = bearing_defect(15, "outer")

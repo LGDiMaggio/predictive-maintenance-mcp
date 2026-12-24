@@ -53,6 +53,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -163,6 +168,12 @@ Report the result in the server's words:
 - Never report `no_indication` as "healthy" or "no fault": quote its
   `overall_assessment` verbatim; `no_indication` is not evidence that the
   bearing is free of defects.
+- A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  whenever you report one, because older servers do not. Judging the condition
+  takes more than one record, such as a comparison with a measurement of the
+  same point taken in good condition, or other independent evidence. When the
+  result says that the bearing's condition was not assessed, say that too.
 - Each check's `evidence_strength` (`none`, `low`, `moderate`, `high`) grades
   lines of one envelope spectrum: it is not a probability. Statistics and
   harmonics you read elsewhere never raise the claim.
@@ -225,8 +236,8 @@ Its `overall_diagnosis` contains the claim's sentence
 ("Bearing analysis: ..."), and the "Bearing" entries of its `recommendations`
 are the claim's actions: quote them when its `bearing_faults` block carries a
 `claim`. Its `evidence_strength` (`none`, `weak`, `moderate`, `strong`)
-counts the findings of every analysis that ran, the ISO zone among them: it
-is not a probability and not the strength of a bearing finding.
+counts the ISO zone only, not bearing lines or anomaly labels (older servers
+count them): it is not a probability and not the strength of a bearing finding.
 
 The rule of Step 5 for a result without a `claim` field applies to this
 result too.

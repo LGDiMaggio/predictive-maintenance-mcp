@@ -2454,8 +2454,9 @@ def _verification(
         return "Repeat the measurement in the same operating conditions."
     if evidence_driven:
         return (
-            "Confirm the bearing evidence with diagnose_vibration on the latest "
-            "measurement and on a reference measurement."
+            "Compare the bearing lines of the latest measurement with those of a "
+            "reference measurement of the same length and sampling rate "
+            "(diagnose_vibration on each, at its own speed)."
         )
     return (
         "Compare the spectrum of the latest measurement with a reference "

@@ -449,7 +449,7 @@
       "support_type": "rigid",
       "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "zone": "D",
-      "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage. Immediate action required!"
+      "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage."
     },
     "evaluate_iso_rpm400": {
       "boundary_ab": 1.4,
@@ -464,7 +464,7 @@
       "support_type": "rigid",
       "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "zone": "D",
-      "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage. Immediate action required!"
+      "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage."
     },
     "rms_route_custom": [
       {
@@ -640,7 +640,7 @@
       "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "unit_conversion_performed": true,
       "zone": "D",
-      "zone_description": "Vibration severity may cause damage. Immediate action required!"
+      "zone_description": "Vibration severity may cause damage."
     },
     "signal_route_group1_flexible": {
       "boundaries": {
@@ -660,7 +660,7 @@
       "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "unit_conversion_performed": true,
       "zone": "D",
-      "zone_description": "Vibration severity may cause damage. Immediate action required!"
+      "zone_description": "Vibration severity may cause damage."
     },
     "signal_route_vel3": {
       "boundaries": {
@@ -680,7 +680,7 @@
       "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
       "unit_conversion_performed": false,
       "zone": "C",
-      "zone_description": "Unsatisfactory for long-term operation. Plan maintenance soon."
+      "zone_description": "Unsatisfactory for long-term operation."
     }
   },
   "check_bearing_faults": {
