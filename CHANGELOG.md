@@ -422,6 +422,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not verify it, and no analysis result depends on it.
 
 ### Changed
+- **`analyze_fft` lists spectral lines instead of the 20 largest bins.**
+  `top_peaks` held the 20 largest bins of the spectrum, so one line filled
+  several entries with its adjacent bins. It now holds up to 20 local maxima:
+  a bin above both its neighbours, both inside the analyzed range. The first
+  and the last bin are never listed, so the skirt of a constant offset next to
+  0 Hz and the skirt of a line above `max_frequency` are not peaks, and a local
+  maximum that the window sidelobes of a stronger line account for is not
+  listed. The list can hold fewer than 20 entries, or none. `magnitude_db` is
+  relative to the strongest listed peak; it was relative to the largest bin.
+  The two differ when the largest bin is not a listed peak: a bin at an end of
+  the range, or a local maximum attributed to the sidelobes of a stronger line.
+  `peak_frequency`, `peak_magnitude`, `rms_spectral` and the `magnitude` of
+  every bin that is still listed are unchanged. The `note` of each peak of
+  `analyze_fft` and `analyze_envelope`, empty before, and the `diagnosis` text
+  of `analyze_envelope` now carry the amplitude statements described under
+  Fixed. The descriptions of `top_peaks`, `magnitude_db` and `note` in the
+  output schema say what the fields now hold. Before 1.0 this is a behavior
+  change: the next release bumps MINOR, per the project's pre-1.0 rule.
 - The server reports its version when a client connects. An installation from
   the main branch reports the development version 0.14.0.dev0.
 - **The server supports mcp 2.4.0.** With that SDK release, the text copy of a
@@ -998,6 +1016,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behavior change: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
+- **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
+  line in the unit of the signal.** The numbers of a peak did not say how
+  large the line is: `magnitude` of `analyze_fft` is on a scale where a sine of
+  amplitude A on a frequency bin reads about 0.54 A, and `magnitude` of
+  `analyze_envelope` has no unit and grows with the number of samples. Both
+  keep their values. Each peak's `note`, and the `diagnosis` text of
+  `analyze_envelope`, now state the amplitude of the line and its frequency,
+  interpolated from the peak bin and its larger neighbour: a stationary sine
+  of amplitude A reads A whether or not it falls on a bin, and the same for
+  any record length. A line whose frequency wanders over the record (bearing
+  slip, speed drift) is spread over several bins and reads lower as the record
+  grows, and two lines closer than about two bins are read as one. Where the
+  estimate is known not to hold (a peak within two bins of the end of the
+  analyzed range, bins that do not have the shape of one line), the note gives
+  the largest bin, for a single line a lower bound that can be up to 18 % low
+  in `analyze_fft` and 15 % low in `analyze_envelope`, and says why. For an
+  envelope line the note also gives its ratio to the envelope mean, which
+  equals the modulation depth only for a sinusoidal modulation of depth up to
+  1 with both sidebands inside the filter band, and the `diagnosis` gives the
+  envelope mean and the share of the signal's r.m.s. that lies in the filter
+  band. Example: an envelope line of amplitude 0.8 g at 107.54 Hz, in a 1 s
+  record sampled at 10 kHz, was reported as `magnitude` 1734.21 at 108 Hz with
+  no unit. `magnitude` is still 1734.21, and the note now reads "line amplitude
+  0.7972 g at 107.539 Hz, interpolated between bins; ratio of the line to the
+  envelope mean 0.791". The largest bin alone, corrected for the window, reads
+  0.694 g.
+- **`analyze_envelope` no longer fails on a record of zeros.** A record of
+  zeros raised a division error, and a constant record listed peaks of
+  numerical residue with levels above 0 dB. Both now return a result with no
+  peak, whose `diagnosis` says that the filter band holds no signal. Levels in
+  dB are floored relative to the strongest bin of the spectrum, so a record in
+  a small unit gets the same levels as the same record in a large one.
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
   `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
   refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
