@@ -30,6 +30,7 @@ test.
 
 from __future__ import annotations
 
+import ast
 import inspect
 import json
 from pathlib import Path
@@ -1346,8 +1347,10 @@ class TestToolTexts:
     def test_the_two_blocks_add_at_most_250_characters_to_the_description(self):
         # The sentence of this block and the parameter of the baseline block,
         # counted as the docstring holds them: with the line breaks and the
-        # indentation of the lines they add.
-        doc = diagnostics_tools.check_bearing_faults.__doc__
+        # indentation of the lines they add. It is read from the source file:
+        # from Python 3.13 the compiler strips that indentation from __doc__.
+        source = inspect.getsource(diagnostics_tools.check_bearing_faults)
+        doc = ast.get_docstring(ast.parse(source).body[0], clean=False)
         parameter = (
             "\n        baseline_signal_id: Stored baseline record of the same "
             "machine; adds\n            baseline_comparison."
