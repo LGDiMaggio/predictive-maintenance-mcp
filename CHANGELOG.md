@@ -1112,6 +1112,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `uv sync --python 3.13 --group docs-build`.
   Everything that reads and searches manuals or writes reports is still
   installed by the same extras.
+- The project's lock file and the Docker image move transformers from 5.14.1 to
+  5.27.1, which includes the fix for CVE-2026-145808, a flaw in the
+  `transformers serve` command. The server does not use that command. The
+  `forecast-chronos2` extra now accepts transformers 5.14 to 5.27; the
+  projections of the test requests are the same numbers as before.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed

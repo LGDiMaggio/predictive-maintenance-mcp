@@ -157,7 +157,7 @@ sse = [
 forecast-chronos2 = [
     "chronos-forecasting==2.3.2",
     "torch>=2.13,<2.15",
-    "transformers>=5.14,<5.21",
+    "transformers>=5.14,<5.28",
 ]
 full = [
     "predictive-maintenance-mcp[docs,ml,viz,vector-search,ocr,docx,pdf,sse]",
