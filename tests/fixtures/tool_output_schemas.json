@@ -4,10 +4,55 @@
       "SpectralPeak": {
         "description": "A single peak in the frequency spectrum.",
         "properties": {
+          "amplitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+            "title": "Amplitude"
+          },
+          "amplitude_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound",
+                  "unresolved",
+                  "sidelobe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+            "title": "Amplitude Reading"
+          },
           "frequency_hz": {
             "description": "Peak frequency in Hz",
             "title": "Frequency Hz",
             "type": "number"
+          },
+          "interpolated_frequency_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+            "title": "Interpolated Frequency Hz"
           },
           "magnitude": {
             "description": "Peak magnitude (linear)",
@@ -37,6 +82,19 @@
     },
     "description": "Unified envelope-spectrum analysis result (U9 merge).\n\nCompact summary: top peaks + the band ACTUALLY used \u2014 no full arrays.\nThe envelope FFT is computed after mean subtraction + Hann window\n(audit 2.8 fix), so low-frequency (FTF-zone) peaks are not buried by\nDC leakage.",
     "properties": {
+      "amplitude_unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Unit of each peak's amplitude: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers",
+        "title": "Amplitude Unit"
+      },
       "diagnosis": {
         "description": "Peak listing and comparison guidance. No reference bearing frequencies are assumed \u2014 compare against frequencies computed for the actual bearing and shaft speed.",
         "title": "Diagnosis",
@@ -97,10 +155,55 @@
       "SpectralPeak": {
         "description": "A single peak in the frequency spectrum.",
         "properties": {
+          "amplitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+            "title": "Amplitude"
+          },
+          "amplitude_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound",
+                  "unresolved",
+                  "sidelobe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+            "title": "Amplitude Reading"
+          },
           "frequency_hz": {
             "description": "Peak frequency in Hz",
             "title": "Frequency Hz",
             "type": "number"
+          },
+          "interpolated_frequency_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+            "title": "Interpolated Frequency Hz"
           },
           "magnitude": {
             "description": "Peak magnitude (linear)",
@@ -130,6 +233,19 @@
     },
     "description": "FFT analysis result \u2014 compact summary (top peaks + stats, no full arrays).\n\nFull-length arrays are never returned to the LLM to avoid context overflow.\nUse generate_fft_report() for visual inspection.",
     "properties": {
+      "amplitude_unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Unit of each peak's amplitude: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers",
+        "title": "Amplitude Unit"
+      },
       "freq_range_hz": {
         "description": "[min_freq, max_freq] of the spectrum",
         "items": {
@@ -2640,7 +2756,7 @@
                 "type": "null"
               }
             ],
-            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which a line between two bins exceeds by up to 15 %; null without a line.",
+            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which for a single line can be up to 15 % below the line; null without a line.",
             "title": "Reading Now"
           },
           "statement": {
@@ -3172,6 +3288,49 @@
             "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
             "title": "Deviation Pct"
           },
+          "envelope_line_amplitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplitude of the envelope line at line_peak_hz, read on the whole record, in the unit of the signal (amplitude_unit of the summary): the amplitude of that oscillation of the envelope. For a stationary line it does not grow with the record length, unlike magnitude and line_amplitude; a line whose frequency wanders over the record (bearing slip, speed drift) reads lower as the record grows. Given when state is supported, unconfirmed or shared, the states in which the check read a significant line; None when state is absent or not_testable. It is the amplitude of one line of one envelope spectrum: no state, outcome or claim depends on it, no threshold applies to it, and it does not grade the bearing's condition.",
+            "title": "Envelope Line Amplitude"
+          },
+          "envelope_line_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`interpolated` when envelope_line_amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin corrected for the window gain, which for a single line can be up to 15 % below the line; None without envelope_line_amplitude.",
+            "title": "Envelope Line Reading"
+          },
+          "envelope_modulation_depth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "envelope_line_amplitude divided by the mean of the envelope of the record, both read on the band-pass filtered record of this check (its envelope analysis band): a ratio with no unit, which the unit and the gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f t)) with both sidebands inside the band it is the modulation depth m; with one sideband outside the band it is about half of m. The envelope of a train of short impacts is not sinusoidal and its lines can exceed the mean (up to about twice it): a value above 1 is not a depth. The mean is that of everything the band holds, so noise and other components in the band lower the value. Given only when envelope_line_reading is `interpolated`; None in every other case (state absent or not_testable, or an amplitude that is a lower bound), never 0 for a value that was not read. A small value is not evidence that the bearing is healthy and a large value is not evidence of damage: no state, outcome, claim or recommendation depends on it, no threshold or level applies to it, and it does not grade the bearing's condition.",
+            "title": "Envelope Modulation Depth"
+          },
           "evidence_strength": {
             "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
@@ -3241,7 +3400,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both. It is the value of one bin of the windowed envelope spectrum: envelope_line_amplitude gives the line in the unit of the signal.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -3292,7 +3451,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
+            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false. It is the value of one bin of the windowed envelope spectrum and grows with the record length: envelope_line_amplitude does not",
             "title": "Magnitude"
           },
           "shared_with": {
@@ -3548,6 +3707,19 @@
     },
     "description": "Summary of all expected-frequency checks for one bearing/machine.",
     "properties": {
+      "amplitude_unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Unit of envelope_line_amplitude in fault_checks: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers.",
+        "title": "Amplitude Unit"
+      },
       "baseline_comparison": {
         "anyOf": [
           {
@@ -3777,10 +3949,55 @@
       "SpectralPeak": {
         "description": "A single peak in the frequency spectrum.",
         "properties": {
+          "amplitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+            "title": "Amplitude"
+          },
+          "amplitude_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound",
+                  "unresolved",
+                  "sidelobe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+            "title": "Amplitude Reading"
+          },
           "frequency_hz": {
             "description": "Peak frequency in Hz",
             "title": "Frequency Hz",
             "type": "number"
+          },
+          "interpolated_frequency_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+            "title": "Interpolated Frequency Hz"
           },
           "magnitude": {
             "description": "Peak magnitude (linear)",
@@ -4601,7 +4818,7 @@
                 "type": "null"
               }
             ],
-            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which a line between two bins exceeds by up to 15 %; null without a line.",
+            "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which for a single line can be up to 15 % below the line; null without a line.",
             "title": "Reading Now"
           },
           "statement": {
@@ -5197,6 +5414,49 @@
             "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
             "title": "Deviation Pct"
           },
+          "envelope_line_amplitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplitude of the envelope line at line_peak_hz, read on the whole record, in the unit of the signal (amplitude_unit of the summary): the amplitude of that oscillation of the envelope. For a stationary line it does not grow with the record length, unlike magnitude and line_amplitude; a line whose frequency wanders over the record (bearing slip, speed drift) reads lower as the record grows. Given when state is supported, unconfirmed or shared, the states in which the check read a significant line; None when state is absent or not_testable. It is the amplitude of one line of one envelope spectrum: no state, outcome or claim depends on it, no threshold applies to it, and it does not grade the bearing's condition.",
+            "title": "Envelope Line Amplitude"
+          },
+          "envelope_line_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interpolated",
+                  "lower_bound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`interpolated` when envelope_line_amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin corrected for the window gain, which for a single line can be up to 15 % below the line; None without envelope_line_amplitude.",
+            "title": "Envelope Line Reading"
+          },
+          "envelope_modulation_depth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "envelope_line_amplitude divided by the mean of the envelope of the record, both read on the band-pass filtered record of this check (its envelope analysis band): a ratio with no unit, which the unit and the gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f t)) with both sidebands inside the band it is the modulation depth m; with one sideband outside the band it is about half of m. The envelope of a train of short impacts is not sinusoidal and its lines can exceed the mean (up to about twice it): a value above 1 is not a depth. The mean is that of everything the band holds, so noise and other components in the band lower the value. Given only when envelope_line_reading is `interpolated`; None in every other case (state absent or not_testable, or an amplitude that is a lower bound), never 0 for a value that was not read. A small value is not evidence that the bearing is healthy and a large value is not evidence of damage: no state, outcome, claim or recommendation depends on it, no threshold or level applies to it, and it does not grade the bearing's condition.",
+            "title": "Envelope Modulation Depth"
+          },
           "evidence_strength": {
             "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
             "title": "Evidence Strength",
@@ -5266,7 +5526,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both.",
+            "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both. It is the value of one bin of the windowed envelope spectrum: envelope_line_amplitude gives the line in the unit of the signal.",
             "title": "Line Amplitude"
           },
           "line_frequency_hz": {
@@ -5317,7 +5577,7 @@
               }
             ],
             "default": null,
-            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
+            "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false. It is the value of one bin of the windowed envelope spectrum and grows with the record length: envelope_line_amplitude does not",
             "title": "Magnitude"
           },
           "shared_with": {
@@ -5411,6 +5671,19 @@
       "BearingFaultsSummary": {
         "description": "Summary of all expected-frequency checks for one bearing/machine.",
         "properties": {
+          "amplitude_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Unit of envelope_line_amplitude in fault_checks: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers.",
+            "title": "Amplitude Unit"
+          },
           "baseline_comparison": {
             "anyOf": [
               {

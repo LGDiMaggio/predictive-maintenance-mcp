@@ -77,6 +77,7 @@ from ..diagnostics.bearing_claims import acquisition_eligibility_from_companion
 from ..diagnostics.baseline_lines import (
     Recording as _BaselineRecording,
     compare_with_baseline as _compare_with_baseline,
+    significant_lines as _significant_lines,
 )
 from ..diagnostics.shaft_fault_evidence import (
     MAX_CHANNELS as _SHAFT_MAX_CHANNELS,
@@ -119,6 +120,10 @@ from ..signal_processing.features import (
     plan_segments,
     segment_and_extract_features as _segment_and_extract_features,
     segment_features,
+)
+from ..signal_processing.spectral import (
+    LINE_INTERPOLATED as _LINE_INTERPOLATED,
+    SpectralLine as _SpectralLine,
 )
 from ..signal_validation import (
     InvalidInputError,
@@ -1952,6 +1957,64 @@ def _baseline_comparison(
     )
 
 
+def _fault_checks_with_line_amplitudes(
+    samples: np.ndarray,
+    fs: float,
+    summary: dict[str, Any],
+    expected: Optional[dict[str, float]],
+) -> list[BearingFaultCheckResult]:
+    """The rows of a finished bearing check, each with the amplitude of its
+    envelope line and the ratio of that amplitude to the envelope mean.
+
+    Computed on the tool routes only, after the check and from its result:
+    the analyzers neither compute nor carry the three fields, so the asset
+    history's snapshot and the reports hold what they held. The amplitude is
+    read by the function the baseline comparison reads a line with, on the
+    whole record, for the rows whose state says a significant line was read;
+    the other rows keep None. The ratio is the one the envelope analysis
+    gives its peaks, kept only for an interpolated amplitude (see
+    :func:`_modulation_depth`). This route does not hold the envelope spectrum
+    of the check, so reading a line computes it once more. The search window
+    is the one the check records in its evidence policy.
+
+    Args:
+        samples: The checked record, whole.
+        fs: Its sampling frequency (Hz).
+        summary: The summary of the finished check; read, never modified.
+        expected: The expected frequencies given to the check on the
+            explicit-frequencies route; None on the other routes.
+
+    Raises:
+        RuntimeError: If a line read here is not the line the check reports.
+    """
+    lines = _significant_lines(
+        samples,
+        fs,
+        summary,
+        expected,
+        summary["evidence_policy"]["search_window_pct"],
+    )
+    return [
+        BearingFaultCheckResult(
+            **check,
+            envelope_line_amplitude=None if line is None else line.amplitude,
+            envelope_line_reading=None if line is None else line.status,
+            envelope_modulation_depth=_modulation_depth(line),
+        )
+        for check, line in zip(summary["fault_checks"], lines)
+    ]
+
+
+def _modulation_depth(line: Optional[_SpectralLine]) -> Optional[float]:
+    """The ratio of an envelope line to the mean of the envelope, for a line
+    whose amplitude was interpolated; None for any other line and for no
+    line. A lower bound of the amplitude gives no ratio: the value would be a
+    lower bound read as a number."""
+    if line is None or line.status != _LINE_INTERPOLATED:
+        return None
+    return line.ratio_to_mean
+
+
 async def check_bearing_faults(
     ctx: Context,
     signal_id: str,
@@ -2153,7 +2216,9 @@ async def check_bearing_faults(
         rpm=result["rpm"],
         shaft_frequency_hz=result["shaft_frequency_hz"],
         bearing_frequencies=result["bearing_frequencies"],
-        fault_checks=[BearingFaultCheckResult(**c) for c in result["fault_checks"]],
+        fault_checks=_fault_checks_with_line_amplitudes(
+            signal_data, fs, result, frequencies
+        ),
         overall_assessment=result["overall_assessment"],
         most_likely_fault=result["most_likely_fault"],
         most_likely_fault_canonical=result["most_likely_fault_canonical"],
@@ -2167,6 +2232,7 @@ async def check_bearing_faults(
         claim=result["claim"],
         speed_check=speed_check,
         baseline_comparison=baseline_comparison,
+        amplitude_unit=info.signal_unit,
     )
 
 
@@ -2686,7 +2752,9 @@ async def diagnose_vibration(
             rpm=bf["rpm"],
             shaft_frequency_hz=bf["shaft_frequency_hz"],
             bearing_frequencies=bf["bearing_frequencies"],
-            fault_checks=[BearingFaultCheckResult(**c) for c in bf["fault_checks"]],
+            fault_checks=_fault_checks_with_line_amplitudes(
+                signal_data, fs, bf, expected=None
+            ),
             overall_assessment=bf["overall_assessment"],
             most_likely_fault=bf["most_likely_fault"],
             most_likely_fault_canonical=bf.get("most_likely_fault_canonical"),
@@ -2699,6 +2767,7 @@ async def diagnose_vibration(
             evidence_policy=bf.get("evidence_policy"),
             claim=bf.get("claim"),
             speed_check=speed_check,
+            amplitude_unit=signal_unit,
         )
 
     # ISO block: assessed result or schema-level refusal (reason + remedy)

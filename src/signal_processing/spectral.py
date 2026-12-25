@@ -74,6 +74,7 @@ __all__ = [
     "describe_line",
     "envelope_amplitude_scale",
     "envelope_analysis_arrays",
+    "envelope_line_with_ratio_to_mean",
     "envelope_spectrum_arrays",
     "envelope_top_peaks",
     "estimate_lines",
@@ -642,6 +643,31 @@ def envelope_amplitude_scale(n: int) -> float:
     return 4.0 / (n - 1)
 
 
+def envelope_line_with_ratio_to_mean(
+    line: SpectralLine, envelope_mean: float
+) -> SpectralLine:
+    """A line of an envelope spectrum with its ratio to the mean of the envelope.
+
+    The ratio is the amplitude of the line over *envelope_mean*, the mean of
+    the envelope the spectrum was computed from. It is set for a line whose
+    amplitude was read (interpolated, or a lower bound) over a mean above
+    zero; any other line is returned as it is, with no ratio. What the ratio
+    means, and when it is a modulation depth, is said in
+    :func:`compute_envelope_spectrum`: the one place the ratio is computed,
+    for that function and for the rows of a bearing check alike.
+
+    Args:
+        line: A line read by :func:`estimate_lines` on an envelope spectrum.
+        envelope_mean: Mean of that envelope, in the unit of the signal.
+
+    Returns:
+        *line* with ``ratio_to_mean`` set, or *line* itself.
+    """
+    if line.status in (LINE_INTERPOLATED, LINE_LOWER_BOUND) and envelope_mean > 0.0:
+        return replace(line, ratio_to_mean=line.amplitude / envelope_mean)
+    return line
+
+
 def _envelope_peak_indices(
     env_mags: np.ndarray, freq_res: float, num_peaks: int
 ) -> np.ndarray:
@@ -810,11 +836,7 @@ def compute_envelope_spectrum(
         top_idx = _envelope_peak_indices(env_mags, fs / N, num_peaks)
         top_peaks = _envelope_peak_dicts(env_freqs, env_mags, top_idx)
         peak_lines = [
-            (
-                replace(line, ratio_to_mean=line.amplitude / envelope_mean)
-                if line.status in (LINE_INTERPOLATED, LINE_LOWER_BOUND)
-                else line
-            )
+            envelope_line_with_ratio_to_mean(line, envelope_mean)
             for line in estimate_lines(
                 env_mags, top_idx, N, fs / N, HANN_WINDOW, envelope_amplitude_scale(N)
             )

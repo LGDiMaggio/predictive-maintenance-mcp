@@ -847,15 +847,17 @@ class TestNothingElseChanges:
         assert _dump_without_block(plain) == _dump_without_block(measured)
 
     @pytest.mark.asyncio
-    async def test_the_two_blocks_are_the_last_fields_of_a_result(self, stored):
+    async def test_the_two_blocks_follow_the_fields_of_the_analyzer(self, stored):
         signal, rpm = _speed_record("consistent")
         stored(signal)
         result = await _tool(
             "check_bearing_faults", signal_id="s", rpm=rpm, bearing_id="6205"
         )
         fields = list(result.model_dump())
-        assert fields[-2:] == NEW_BLOCKS
-        assert sorted(fields[:-2]) == sorted(ANALYZER_KEYS)
+        # After the two blocks comes the unit of the rows' envelope line
+        # amplitudes, which the tool route adds too.
+        assert fields[-3:] == [*NEW_BLOCKS, "amplitude_unit"]
+        assert sorted(fields[:-3]) == sorted(ANALYZER_KEYS)
 
 
 # --- When there is no block, and what is refused ------------------------------
@@ -1295,13 +1297,15 @@ class TestTypedModel:
         assert field.default is None
         assert not field.is_required()
 
-    def test_the_two_blocks_are_the_last_fields_in_this_order(self):
+    def test_the_two_blocks_follow_the_analyzer_fields_in_this_order(self):
         fields = BearingFaultsSummary.model_fields
-        assert list(fields)[-2:] == NEW_BLOCKS == ["speed_check", "baseline_comparison"]
+        # The unit of the rows' envelope line amplitudes was added after them.
+        assert list(fields)[-3:] == [*NEW_BLOCKS, "amplitude_unit"]
+        assert NEW_BLOCKS == ["speed_check", "baseline_comparison"]
         assert fields["baseline_comparison"].annotation == (
             Optional[BearingBaselineComparison]
         )
-        assert sorted(list(fields)[:-2]) == sorted(ANALYZER_KEYS)
+        assert sorted(list(fields)[:-3]) == sorted(ANALYZER_KEYS)
 
     def test_the_summary_description_says_the_block_is_a_report(self):
         assert BearingFaultsSummary.model_fields["speed_check"].description == (

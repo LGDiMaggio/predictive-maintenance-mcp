@@ -575,7 +575,12 @@ def test_analyzer_routes_pass_the_rule():
 async def test_tool_routes_select_the_rule_per_call(route, monkeypatch):
     fs = 12000.0
     signal = np.random.default_rng(9).normal(size=int(fs * 2))
-    info = SimpleNamespace(sampling_rate=fs, source_metadata={}, import_provenance=None)
+    info = SimpleNamespace(
+        sampling_rate=fs,
+        source_metadata={},
+        import_provenance=None,
+        signal_unit=None,
+    )
     monkeypatch.setattr(
         diagnostics_tools, "resolve_signal", lambda signal_id: (signal, info)
     )

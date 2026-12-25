@@ -715,7 +715,7 @@ class TestAnotherSpeed:
             "check_frequency_set",
             "check_all_bearing_faults",
             "check_bearing_faults_from_geometry",
-            "envelope_spectrum_arrays",
+            "envelope_analysis_arrays",
             "estimate_lines",
         ):
             monkeypatch.setattr(baseline_lines, name, refuse)
@@ -1473,7 +1473,7 @@ class TestSameMachine:
             "check_frequency_set",
             "check_all_bearing_faults",
             "check_bearing_faults_from_geometry",
-            "envelope_spectrum_arrays",
+            "envelope_analysis_arrays",
             "estimate_lines",
         ):
             monkeypatch.setattr(baseline_lines, name, refuse)
@@ -1634,7 +1634,7 @@ class TestEngine:
             )
         assert str(refusal.value) == (
             "The envelope line read for BPFO lies at 107.500 Hz, the bearing check "
-            "reports it at 110.0 Hz: the comparison and the check no longer read "
+            "reports it at 110.0 Hz: the reading and the check no longer read "
             "the same spectrum."
         )
 

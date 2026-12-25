@@ -30,6 +30,52 @@ class SpectralPeak(BaseModel):
             "compute_power_spectral_density"
         ),
     )
+    amplitude: Optional[float] = Field(
+        default=None,
+        description=(
+            "Amplitude of the spectral line in the unit of the signal (see "
+            "amplitude_unit of the result), the number the note states: in "
+            "analyze_fft the amplitude of the sine, in analyze_envelope the "
+            "amplitude of that oscillation of the envelope. For a stationary line "
+            "it is the same for any record length, and it does not depend on where "
+            "the line falls between two frequency bins; magnitude is the value of "
+            "the peak bin on the tool's own scale, which in analyze_envelope grows "
+            "with the number of samples. With amplitude_reading `interpolated` it "
+            "is interpolated between frequency bins; with `lower_bound` it is the "
+            "largest bin corrected for the window gain, which for a single line can "
+            "be up to 18 % below the line in analyze_fft and 15 % in "
+            "analyze_envelope. "
+            "None when the peak is not read as a line of its own "
+            "(amplitude_reading `unresolved` or `sidelobe`) and in "
+            "compute_power_spectral_density"
+        ),
+    )
+    interpolated_frequency_hz: Optional[float] = Field(
+        default=None,
+        description=(
+            "Frequency of the line (Hz), interpolated between frequency bins. "
+            "None unless amplitude_reading is `interpolated`: frequency_hz is "
+            "the frequency of the peak bin"
+        ),
+    )
+    amplitude_reading: Optional[
+        Literal["interpolated", "lower_bound", "unresolved", "sidelobe"]
+    ] = Field(
+        default=None,
+        description=(
+            "How the peak was read as a line. `interpolated`: amplitude and "
+            "interpolated_frequency_hz estimate the line. The note can add that the "
+            "sidelobes of a stronger line put up to a stated amount in these bins; "
+            "that bound has no typed field, so read the note before comparing a "
+            "weak peak. `lower_bound`: the estimate does not hold (the note says "
+            "why) and amplitude is the largest bin corrected for the window gain, "
+            "for a single line a lower bound. `unresolved`: the peak is within "
+            "two bins of a stronger line and includes part of it; no amplitude. "
+            "`sidelobe`: the peak is within the window sidelobes of a stronger "
+            "line and is not a separate line; no amplitude. None in "
+            "compute_power_spectral_density"
+        ),
+    )
 
 
 class FFTResult(BaseModel):
@@ -54,6 +100,14 @@ class FFTResult(BaseModel):
     sampling_rate: float = Field(description="Sampling frequency (Hz)")
     num_samples: int = Field(description="Number of analyzed samples")
     frequency_resolution: float = Field(description="Frequency resolution (Hz)")
+    amplitude_unit: Optional[str] = Field(
+        default=None,
+        description=(
+            "Unit of each peak's amplitude: the declared unit of the signal ('g', "
+            "'m/s2', 'mm/s' or 'm/s'). None when no unit is declared: the "
+            "amplitudes are then in the stored signal's own numbers"
+        ),
+    )
 
 
 class EnvelopeResult(BaseModel):
@@ -80,6 +134,14 @@ class EnvelopeResult(BaseModel):
             "frequencies are assumed — compare against frequencies computed "
             "for the actual bearing and shaft speed."
         )
+    )
+    amplitude_unit: Optional[str] = Field(
+        default=None,
+        description=(
+            "Unit of each peak's amplitude: the declared unit of the signal ('g', "
+            "'m/s2', 'mm/s' or 'm/s'). None when no unit is declared: the "
+            "amplitudes are then in the stored signal's own numbers"
+        ),
     )
 
 
@@ -825,7 +887,9 @@ class BearingFaultCheckResult(BaseModel):
         None,
         description=(
             "Envelope amplitude of the detected line (the same value as "
-            "line_amplitude); None when detected is false"
+            "line_amplitude); None when detected is false. It is the value of one "
+            "bin of the windowed envelope spectrum and grows with the record "
+            "length: envelope_line_amplitude does not"
         ),
     )
     deviation_pct: Optional[float] = Field(
@@ -906,7 +970,9 @@ class BearingFaultCheckResult(BaseModel):
         description=(
             "Envelope amplitude at line_peak_hz; None when not testable. "
             "It grows with the record length and the sampling rate: compare it only "
-            "between recordings that share both."
+            "between recordings that share both. It is the value of one bin of the "
+            "windowed envelope spectrum: envelope_line_amplitude gives the line in "
+            "the unit of the signal."
         ),
     )
     level_db: Optional[float] = Field(
@@ -951,6 +1017,54 @@ class BearingFaultCheckResult(BaseModel):
             "Labels of the other detected hypotheses whose search window, or the "
             "window of a harmonic, sideband or 1 x BSF line they predict, holds "
             "this hypothesis's detected line"
+        ),
+    )
+    envelope_line_amplitude: Optional[float] = Field(
+        None,
+        description=(
+            "Amplitude of the envelope line at line_peak_hz, read on the whole "
+            "record, in the unit of the signal (amplitude_unit of the summary): "
+            "the amplitude of that oscillation of the envelope. For a stationary "
+            "line it does not grow with the record length, unlike magnitude and "
+            "line_amplitude; a line whose frequency wanders over the record "
+            "(bearing slip, speed drift) reads lower as the record grows. Given "
+            "when state is supported, unconfirmed or shared, the states in which "
+            "the check read a significant line; None when state is absent or "
+            "not_testable. It is the amplitude of one line of one envelope "
+            "spectrum: no state, outcome or claim depends on it, no threshold "
+            "applies to it, and it does not grade the bearing's condition."
+        ),
+    )
+    envelope_line_reading: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        None,
+        description=(
+            "`interpolated` when envelope_line_amplitude was interpolated between "
+            "frequency bins; `lower_bound` when it could not be and the value is "
+            "the largest bin corrected for the window gain, which for a single line "
+            "can be up to 15 % below the line; None without "
+            "envelope_line_amplitude."
+        ),
+    )
+    envelope_modulation_depth: Optional[float] = Field(
+        None,
+        description=(
+            "envelope_line_amplitude divided by the mean of the envelope of the "
+            "record, both read on the band-pass filtered record of this check (its "
+            "envelope analysis band): a ratio with no unit, which the unit and the "
+            "gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f "
+            "t)) with both sidebands inside the band it is the modulation depth m; "
+            "with one sideband outside the band it is about half of m. The envelope "
+            "of a train of short impacts is not sinusoidal and its lines can exceed "
+            "the mean (up to about twice it): a value above 1 is not a depth. The "
+            "mean is that of everything the band holds, so noise and other "
+            "components in the band lower the value. Given only when "
+            "envelope_line_reading is `interpolated`; None in every other case "
+            "(state absent or not_testable, or an amplitude that is a lower bound), "
+            "never 0 for a value that was not read. A small value is not evidence "
+            "that the bearing is healthy and a large value is not evidence of "
+            "damage: no state, outcome, claim or recommendation depends on it, no "
+            "threshold or level applies to it, and it does not grade the bearing's "
+            "condition."
         ),
     )
 
@@ -1115,8 +1229,8 @@ class BearingBaselineLine(BaseModel):
         description=(
             "`interpolated` when the amplitude was interpolated between frequency "
             "bins; `lower_bound` when it could not be and the value is the largest "
-            "bin, which a line between two bins exceeds by up to 15 %; null without "
-            "a line."
+            "bin, which for a single line can be up to 15 % below the line; null "
+            "without a line."
         )
     )
     reading_in_baseline: Optional[Literal["interpolated", "lower_bound"]] = Field(
@@ -1370,6 +1484,14 @@ class BearingFaultsSummary(BaseModel):
             "the comparability rules of the asset history allow them to be "
             "compared; otherwise it names the reasons. None without "
             "baseline_signal_id."
+        ),
+    )
+    amplitude_unit: Optional[str] = Field(
+        None,
+        description=(
+            "Unit of envelope_line_amplitude in fault_checks: the declared unit of "
+            "the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is "
+            "declared: the amplitudes are then in the stored signal's own numbers."
         ),
     )
 

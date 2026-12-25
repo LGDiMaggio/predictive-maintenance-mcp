@@ -368,6 +368,25 @@ Fixture history:
   overall_health description says that the value labels the anomaly ratio at
   fixed, uncalibrated cut-offs and does not identify a fault.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Typed line amplitudes (2026-12-24): regenerated intentionally: ADDITIVE,
+  nine properties added, none removed and no type changed. SpectralPeak,
+  shared by analyze_fft, analyze_envelope and compute_power_spectral_density,
+  gains amplitude and interpolated_frequency_hz (a number or null) and
+  amplitude_reading ('interpolated', 'lower_bound', 'unresolved', 'sidelobe'
+  or null), none required, listed after note. FFTResult and EnvelopeResult
+  each gain amplitude_unit (a string or null, not required), listed last, on
+  analyze_fft and analyze_envelope. BearingFaultCheckResult gains
+  envelope_line_amplitude (a number or null), envelope_line_reading
+  ('interpolated', 'lower_bound' or null) and envelope_modulation_depth (a
+  number or null), not required, listed after shared_with, and
+  BearingFaultsSummary gains amplitude_unit (a string or
+  null, not required), listed after baseline_comparison, on
+  check_bearing_faults and diagnose_vibration. Three descriptions of existing
+  fields changed on both: per check, magnitude and line_amplitude say that the
+  value is one bin of the windowed envelope spectrum and name
+  envelope_line_amplitude; per line of the baseline comparison, reading_now
+  says that the largest bin can be up to 15 % below a single line.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

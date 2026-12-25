@@ -946,7 +946,8 @@ class TestAnalyzeEnvelopeLines:
     @pytest.mark.asyncio
     async def test_peaks_are_those_of_the_engine(self, tools, store, mock_ctx):
         """The tool passes the engine's peaks through: frequency,
-        ``magnitude``, level and note."""
+        ``magnitude``, level and note. Beside them, each peak carries the
+        reading of the engine's line for the same peak, as typed fields."""
         from predictive_maintenance_mcp.signal_processing.spectral import (
             compute_envelope_spectrum,
         )
@@ -960,8 +961,23 @@ class TestAnalyzeEnvelopeLines:
         engine = compute_envelope_spectrum(
             samples, self.FS, (500.0, 5000.0), num_peaks=8, signal_unit="g"
         )
-        assert [p.model_dump() for p in result.top_peaks] == engine["top_peaks"]
+        passed_through = ("frequency_hz", "magnitude", "magnitude_db", "note")
+        assert [
+            {key: getattr(p, key) for key in passed_through} for p in result.top_peaks
+        ] == engine["top_peaks"]
         assert len(result.top_peaks) == 8
+        # The stored samples went through a text file: the last digits of an
+        # unrounded number can differ from the engine's on the array itself.
+        for peak, line in zip(result.top_peaks, engine["lines"]):
+            assert line.status in ("interpolated", "lower_bound")
+            assert peak.amplitude_reading == line.status
+            assert peak.amplitude == pytest.approx(line.amplitude, rel=1e-9)
+            if line.status == "interpolated":
+                assert peak.interpolated_frequency_hz == pytest.approx(
+                    line.frequency_hz, rel=1e-9
+                )
+            else:
+                assert peak.interpolated_frequency_hz is None
 
     @pytest.mark.asyncio
     async def test_ratio_of_a_sinusoidal_modulation_is_its_depth(

@@ -2544,6 +2544,7 @@ SPECTRAL_PUBLIC_NAMES = (
     "describe_line",
     "envelope_amplitude_scale",
     "envelope_analysis_arrays",
+    "envelope_line_with_ratio_to_mean",
     "envelope_spectrum_arrays",
     "envelope_top_peaks",
     "estimate_lines",
@@ -2585,7 +2586,7 @@ class TestPublicNamesOfSpectral:
 
     def test_the_list_is_the_list_spectral_declares(self):
         assert sorted(spectral.__all__) == sorted(SPECTRAL_PUBLIC_NAMES)
-        assert len(set(SPECTRAL_PUBLIC_NAMES)) == len(SPECTRAL_PUBLIC_NAMES) == 31
+        assert len(set(SPECTRAL_PUBLIC_NAMES)) == len(SPECTRAL_PUBLIC_NAMES) == 32
 
     def test_no_public_name_of_the_three_modules_is_left_out(self):
         own = (
