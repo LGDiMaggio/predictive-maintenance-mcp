@@ -193,7 +193,7 @@ def diagnose_bearing(
     ═══════════════════════════════════════════════════════════════════════════════
 
     Call: analyze_fft(signal_id="{signal_id}")
-    Report dominant peaks in bullet points (top 5 only). Look for:
+    Report the strongest listed peaks, up to 5 (highest magnitude_db), in bullet points: frequency, and the amplitude each peak's note states, with its unit and any limit the note gives. Look for:
     • Shaft speed (1× RPM = {rpm/60 if rpm else '?'} Hz) and harmonics
     • Any elevated broadband noise
 
@@ -388,7 +388,7 @@ def diagnose_gear(
     Extract dominant peaks up to, e.g., 5× expected GMF. Identify:
     - GMF and its harmonics: GMF, 2×GMF, 3×GMF
     - Sidebands: GMF ± n·f_rot (n=1..3). Log their presence, spacing consistency, and relative amplitudes.
-    Report top 5 peaks only (brief).
+    Report only the strongest listed peaks, up to 5 (highest magnitude_db), in brief: frequency, and the amplitude each peak's note states, with its unit and any limit the note gives.
 
     Optional visualization:
     Call: generate_fft_report(signal_id="{signal_id}", max_freq=5000, num_peaks=15)
@@ -407,11 +407,11 @@ def diagnose_gear(
     - "GMF line without sidebands" → GMF or a harmonic is present WITHOUT sidebands. Normal meshing, load and wear can all look like this.
     - "No mesh pattern found" → No clear line at GMF or its harmonics. Check the speed, the tooth count and the frequency range.
 
-    Each conclusion MUST cite: tools used (statistics, FFT, envelope), specific numeric peaks (frequencies & magnitudes), sideband spacing vs expected f_rot (difference in Hz), and any supporting statistical thresholds.
+    Each conclusion MUST cite: tools used (statistics, FFT, envelope), specific numeric peaks (frequency, and the amplitude each peak's note states, with its unit and any limit the note gives), sideband spacing vs expected f_rot (difference in Hz), and any supporting statistical thresholds.
 
     STEP 6 — RECOMMENDATIONS (brief bullet points)
     Provide actionable items aligned with category:
-    - Consistent pattern: plan inspection, tooth visual check, lubrication review, short-term monitoring interval suggestion.
+    - Consistent pattern: plan inspection, tooth visual check, lubrication review.
     - Partial pattern: higher-resolution spectrum, trend GMF amplitude.
     - GMF line without sidebands, or no mesh pattern: compare with a recording at the same speed and load. This is not evidence that the gears are free of damage.
 
@@ -471,7 +471,7 @@ def quick_diagnostic_report(signal_id: str) -> str:
 
     3) Spectral snapshot
     Call: analyze_fft(signal_id="{signal_id}")
-    - Report peak frequency, magnitude (top 3 peaks only).
+    - Report the strongest listed peaks, up to 3 (highest magnitude_db): frequency, and the amplitude each peak's note states, with its unit and any limit the note gives.
     - If operating speed is known, relate peaks to 1×/2× RPM; otherwise, request it for deeper interpretation. A peak at 1×/2× RPM names no fault.
 
     4) Next-step guidance (evidence-first)

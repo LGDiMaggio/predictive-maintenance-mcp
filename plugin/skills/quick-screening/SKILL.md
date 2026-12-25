@@ -91,8 +91,10 @@ identify no fault and are not a health verdict.
 Call `analyze_fft(signal_id="<id>")`.
 
 Report:
-- Peak frequency and magnitude
-- Top 3 spectral peaks (frequency + magnitude)
+- The strongest listed spectral peaks, up to 3 (highest `magnitude_db`):
+  frequency, and the amplitude each peak's `note` states, with its unit and
+  any limit the note gives. An older server leaves `note` empty: give
+  `magnitude_db` instead
 - Any obvious harmonic patterns
 
 A strongest line at 1x or 2x, or a harmonic series, names no fault on its own.

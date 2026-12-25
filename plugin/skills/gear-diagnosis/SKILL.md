@@ -139,7 +139,8 @@ Pass the group and support type as the user states them; `assess_severity`
 does not read a declared measurement point. When they were not stated, leave
 them out and say that the zone uses the default group 2 / rigid.
 
-Report the zone (A/B/C/D) and urgency. The verdict requires a DECLARED signal
+Report the zone (A/B/C/D) with its `zone_description`, as returned. The
+verdict requires a DECLARED signal
 unit — if refused, confirm the unit with the user and re-load with
 `load_signal(filepath="<file>", signal_unit="mm/s", overwrite=True)`.
 
@@ -157,9 +158,10 @@ confirms or rules out a gear fault:
 - **No mesh pattern found**: no clear line at GMF or its harmonics. Check the
   speed, the tooth count and the frequency range
 
-Each conclusion MUST cite: tools used, specific peaks (frequency and
-magnitude), sideband spacing vs the expected shaft frequency, and supporting
-statistics.
+Each conclusion MUST cite: tools used, specific peaks (frequency, and
+the amplitude each peak's `note` states, with its unit and any limit the note
+gives), sideband spacing vs the expected shaft frequency, and supporting
+statistics. An older server leaves `note` empty: give `magnitude_db` instead.
 
 ### Step 8 — Report Generation
 
