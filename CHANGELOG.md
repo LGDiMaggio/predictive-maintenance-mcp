@@ -1060,6 +1060,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `predict_anomalies` now says what its label cannot show. Before 1.0
   this is a behavior change: the next release bumps MINOR, per the project's
   pre-1.0 rule.
+- `analyze_signal_trend` refuses a call that needs more than 20000 segments,
+  and names a `segment_duration` that fits.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed

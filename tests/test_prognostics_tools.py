@@ -10,6 +10,9 @@ Covers the honest-prognosis contract:
 """
 
 import json
+import re
+import tracemalloc
+
 import pytest
 import numpy as np
 import pandas as pd
@@ -17,6 +20,7 @@ from unittest.mock import AsyncMock
 
 from mcp.server.mcpserver import MCPServer
 
+from predictive_maintenance_mcp.mcp_tools import prognostics_tools
 from predictive_maintenance_mcp.mcp_tools.prognostics_tools import register
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
 from predictive_maintenance_mcp.models import (
@@ -1237,6 +1241,186 @@ class TestAnalyzeSignalTrendBounds:
                 ctx=mock_ctx, signal_id="stationary", onset_threshold_sigma=sigma
             )
         assert "onset_threshold_sigma must be positive and finite" in str(exc.value)
+
+
+class TestAnalyzeSignalTrendSegmentLimit:
+    """A call that needs more than MAX_TREND_SEGMENTS segments is refused
+    before a segment is cut; every call below the limit runs as before."""
+
+    @pytest.fixture
+    def stored(self, tmp_path):
+        """Store a synthetic recording of n samples at fs under an id."""
+        repo = get_repository()
+        ids = []
+
+        def store(signal_id, n, fs=10000, seed=3):
+            path = tmp_path / f"{signal_id}.npy"
+            np.save(path, np.random.default_rng(seed).standard_normal(n))
+            repo.load_signal(
+                str(path), signal_id=signal_id, sampling_rate=fs, overwrite=True
+            )
+            ids.append(signal_id)
+            return signal_id
+
+        yield store
+        for signal_id in ids:
+            repo.clear_signal(signal_id)
+
+    @pytest.fixture
+    def features(self, monkeypatch):
+        """Record the length of every segment whose features are computed.
+        RMS only, so a call at the real limit stays fast."""
+        calls = []
+
+        def rms_only(segment):
+            calls.append(len(segment))
+            return {"rms": float(np.sqrt(np.mean(np.square(segment))))}
+
+        monkeypatch.setattr(prognostics_tools, "extract_time_domain_features", rms_only)
+        return calls
+
+    def test_the_limit_is_twenty_thousand(self):
+        assert prognostics_tools.MAX_TREND_SEGMENTS == 20_000
+
+    def test_the_description_states_the_limit(self):
+        doc = " ".join(prognostics_tools.analyze_signal_trend.__doc__.split())
+        assert (
+            f"A call can use at most {prognostics_tools.MAX_TREND_SEGMENTS} segments. "
+            "One that needs more is refused, and the message names a "
+            "segment_duration that fits."
+        ) in doc
+
+    @pytest.mark.parametrize("n", [0, 1, 9, 10, 11, 999, 1000, 1001, 4097])
+    @pytest.mark.parametrize("length", [1, 2, 3, 7, 10, 64, 1000])
+    @pytest.mark.parametrize("overlap", [0.0, 0.1, 0.25, 0.5, 0.75, 0.9])
+    def test_the_count_is_the_number_of_segments_cut(self, n, length, overlap):
+        """The overlap arithmetic, against the segment starts the series has
+        always been cut at."""
+        hop = max(int(length * (1 - overlap)), 1)
+        assert prognostics_tools._segment_count(n, length, hop) == len(
+            range(0, n - length + 1, hop)
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "n, duration, overlap",
+        [
+            (200_000, 0.001, 0.0),  # 10-sample segments, hop 10
+            (200_010, 0.002, 0.5),  # 20-sample segments, hop 10
+            (20_000, 0.0001, 0.0),  # 1-sample segments, hop 1
+        ],
+    )
+    async def test_exactly_the_limit_is_computed(
+        self, tools, mock_ctx, stored, features, n, duration, overlap
+    ):
+        stored("at_limit", n)
+        result = await tools["analyze_signal_trend"](
+            ctx=mock_ctx,
+            signal_id="at_limit",
+            segment_duration=duration,
+            overlap_ratio=overlap,
+        )
+        assert result.num_segments == 20_000
+        assert len(features) == 20_000
+        assert set(features) == {round(duration * 10000)}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "n, duration, overlap, remedy",
+        [
+            (200_010, 0.001, 0.0, "Use segment_duration=0.0011 or longer."),
+            (
+                200_020,
+                0.002,
+                0.5,
+                "Use segment_duration=0.0021 or longer, or a smaller overlap_ratio.",
+            ),
+            (20_001, 0.0001, 0.0, "Use segment_duration=0.0002 or longer."),
+        ],
+    )
+    async def test_one_segment_over_the_limit_is_refused_before_any_is_cut(
+        self, tools, mock_ctx, stored, features, n, duration, overlap, remedy
+    ):
+        """A smaller overlap_ratio is suggested only when the overlap is above
+        zero: at zero there is no overlap left to reduce."""
+        stored("over", n)
+        with pytest.raises(ValueError) as exc:
+            await tools["analyze_signal_trend"](
+                ctx=mock_ctx,
+                signal_id="over",
+                segment_duration=duration,
+                overlap_ratio=overlap,
+            )
+        assert str(exc.value) == (
+            "These settings cut 'over' into 20001 segments; the limit is 20000. "
+            + remedy
+        )
+        assert features == []
+
+    @pytest.mark.asyncio
+    async def test_a_refused_call_cuts_no_segment_list(
+        self, tools, mock_ctx, stored, features
+    ):
+        """200010 one-sample segments: the refusal comes before the list of
+        segment starts, which alone would take megabytes."""
+        stored("many", 200_010)
+        tracemalloc.start()
+        try:
+            with pytest.raises(ValueError, match="into 200010 segments"):
+                await tools["analyze_signal_trend"](
+                    ctx=mock_ctx,
+                    signal_id="many",
+                    segment_duration=0.0001,
+                    overlap_ratio=0.0,
+                )
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert peak < 1024 * 1024
+        assert features == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("fs", [10000, 48000])
+    @pytest.mark.parametrize("n", [350, 517, 1000, 4096])
+    @pytest.mark.parametrize("overlap", [0.0, 0.25, 0.5, 0.9])
+    @pytest.mark.parametrize("duration", [0.0001, 0.0003, 0.0007, 0.002])
+    async def test_the_named_duration_is_the_shortest_that_fits(
+        self, tools, mock_ctx, stored, monkeypatch, fs, n, overlap, duration
+    ):
+        """With a limit of 50: refused exactly when the series would be cut
+        into more than 50 segments; the named value and longer ones run, the
+        value printed for one sample less does not. At 48 kHz a printed value
+        can lose a sample (7 samples print as 0.000145833 s, read back as 6),
+        so the named value is checked as printed."""
+        monkeypatch.setattr(prognostics_tools, "MAX_TREND_SEGMENTS", 50)
+        stored("small", n, fs=fs)
+        trend = tools["analyze_signal_trend"]
+        length = int(duration * fs)
+        expected = len(range(0, n - length + 1, max(int(length * (1 - overlap)), 1)))
+
+        async def call(seconds):
+            return await trend(
+                ctx=mock_ctx,
+                signal_id="small",
+                segment_duration=seconds,
+                overlap_ratio=overlap,
+            )
+
+        if expected <= 50:
+            assert (await call(duration)).num_segments == expected
+            return
+        with pytest.raises(ValueError) as exc:
+            await call(duration)
+        message = str(exc.value)
+        assert f"into {expected} segments; the limit is 50." in message
+        assert ("or a smaller overlap_ratio." in message) == (overlap > 0)
+        assert message.endswith(" or longer.") == (overlap == 0)
+        fits = float(re.search(r"segment_duration=(\S+) or longer", message)[1])
+        assert 1 <= (await call(fits)).num_segments <= 50
+        assert 1 <= (await call(fits * 1.5)).num_segments <= 50
+        shorter = float(f"{(round(fits * fs) - 1) / fs:g}")
+        with pytest.raises(ValueError, match="the limit is 50"):
+            await call(shorter)
 
 
 # ---------------------------------------------------------------------------
