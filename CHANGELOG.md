@@ -1099,6 +1099,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recommendations, and the `diagnose_gear` prompt no longer asks for a
   monitoring interval, which no server text gives. Text only: no tool and no
   result changes (plugin 1.5.17).
+- **The prompts and the plugin say how to read the new amplitude and history fields.**
+  They tell the assistant to compare recordings by the amplitude of a line, not by the
+  value of one spectrum bin, and not to read a small modulation depth or a missing history
+  as a sign of good condition. The two envelope readings of a history are not mixed in one
+  series. Text only: no tool and no result changes (plugin 1.5.18).
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
