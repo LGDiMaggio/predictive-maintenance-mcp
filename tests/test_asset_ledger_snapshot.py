@@ -50,6 +50,11 @@ Fixture history:
   ``line_frequency_hz`` and ``level_db``; their kept fields and the
   envelope amplitude follow the line tested (2 x BSF for the rolling
   element); the policy params record the two false-alarm probabilities.
+- Envelope line amplitude (2026-12-24): ALGORITHM_VERSION 2 still, the same
+  three cases. Every bearing label gains ``envelope_line_amplitude`` and
+  ``envelope_line_reading``; no other key or value differs, so the lineage
+  key and the version stay (``tests/test_asset_ledger_line_amplitude.py``
+  compares the fixture with the one recorded before, key by key).
 
 Regenerate ON PURPOSE only (never to make a red test green), adding a line
 to the history above and, when the numbers changed, bumping
@@ -838,6 +843,8 @@ class TestHappyPath:
             "harmonics_detected",
             "envelope_amplitude",
             "envelope_peak_hz",
+            "envelope_line_amplitude",
+            "envelope_line_reading",
         }
         assert bpfo["expected_hz"] == pytest.approx(BPFO_6205_1800, abs=0.01)
         assert bpfo["line_frequency_hz"] == pytest.approx(bpfo["expected_hz"], abs=1e-3)

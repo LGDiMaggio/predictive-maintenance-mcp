@@ -59,6 +59,34 @@
     {
       "version": "1.5.11",
       "digest": "4f31fcef51aa209c46fd346f19ddbd91fb375225edcb615c5ca91747d50e90df"
+    },
+    {
+      "version": "1.5.12",
+      "digest": "382196b09c84e746e9742de74151aa21e6604eaca37b3189e8fad33a07c8d09d"
+    },
+    {
+      "version": "1.5.13",
+      "digest": "97938e1f1b30a5f5404c6277ae33685b0a18cfb99b5066e1226199f54c9f2db6"
+    },
+    {
+      "version": "1.5.14",
+      "digest": "73f6a1e6bf01982a4eb6e9facba6b23ffa0375c7a3720c53357938d37e49cd5d"
+    },
+    {
+      "version": "1.5.15",
+      "digest": "49ca3d4e0635b272a49972e657f0108442482e6ba848845a479866c046b5f6de"
+    },
+    {
+      "version": "1.5.16",
+      "digest": "8234d58a174fbc80928a524a04522bb2ed02ffd2227a7dce62c7c471c3023499"
+    },
+    {
+      "version": "1.5.17",
+      "digest": "a0291462a5ec4dc7123110ef29311e433098d4a16de8a978533d23a2c80e0c5b"
+    },
+    {
+      "version": "1.5.18",
+      "digest": "d27adaa938e124aeb63916a4c3521e95c60405cec8ce5161932a0b5e9c649293"
     }
   ]
 }

@@ -55,6 +55,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -175,13 +180,21 @@ one document whose every sentence the server writes.
 - `rpm` is required. Pass `bearing_id` only when a bearing designation is
   known, `baseline_signal_id` only when the user names a stored signal of the
   same machine in a known-good state, and `machine_group` and `support_type`
-  as the user states them: `generate_diagnostic_report` does not read a
+  as the user states them: `generate_diagnostic_report` takes neither from a
   declared measurement point. When they were not stated, leave them out and
   say that the zone uses the default group 2 / rigid.
+- Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one. Without it, a server that lists the parameter uses no anomaly
+  model
 - Relay its `statements` verbatim and in order, its `verdict` and
   `recommendations` as returned, and the paths in `files`. Add no sentence,
   zone, confidence or fault type of your own to them; when the result does
   not answer a question, say so.
+- Its `asset_history` is not among the `statements`: quote its `statement`, and
+  its `remedy` when there is one. Unless its `status` is `assessed`, no history
+  was assessed, which does not establish that the machine is healthy or
+  unchanged. An older server returns no such block.
 - A result without a `bearing_check` field comes from a server that predates
   the bearing claim: relay none of its bearing sentences, its `verdict`, its
   bearing recommendations or its evidence strength, and say that this bearing

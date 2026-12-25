@@ -1,4 +1,4 @@
-"""Known defects of the anomaly-model tools, held as strict expected failures.
+"""Earlier defects of the anomaly-model tools, each held by the test that found it.
 
 The models are trained here on seeded synthetic records (tones at 25, 50 and
 1200 Hz plus Gaussian noise, 10 kHz, unit g) in a sandbox: data, models,
@@ -31,6 +31,7 @@ import sklearn
 from _semantic_guards import (
     Outcome,
     capture,
+    capture_sync,
     is_project_refusal,
     no_foreign_error,
     refused_or_accepted,
@@ -40,6 +41,7 @@ from conftest import patch_data_dir
 from predictive_maintenance_mcp import report_generator
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.mcp_tools import diagnostics_tools, report_tools
+from predictive_maintenance_mcp.mcp_tools._utils import resolve_signal
 from predictive_maintenance_mcp.mcp_tools.acquisition_tools import load_signal
 from predictive_maintenance_mcp.mcp_tools.report_tools import (
     generate_diagnostic_report,
@@ -47,7 +49,6 @@ from predictive_maintenance_mcp.mcp_tools.report_tools import (
 )
 from predictive_maintenance_mcp.models import AnomalyModelResult
 from predictive_maintenance_mcp.signal_acquisition.repository import get_repository
-from test_diagnostic_invariants import known_defect
 
 FS = 10_000.0
 DIAGNOSIS_MODEL = "bearing_health_model"
@@ -132,9 +133,23 @@ def predict(signal_id: str, model_name: str) -> Outcome:
 
 
 def diagnose(signal_id: str) -> Outcome:
+    """The diagnosis of *signal_id* with the model named."""
     return asyncio.run(
-        capture(diagnostics_tools.diagnose_vibration(AsyncMock(), signal_id, rpm=1800))
+        capture(
+            diagnostics_tools.diagnose_vibration(
+                AsyncMock(), signal_id, rpm=1800, anomaly_model_name=DIAGNOSIS_MODEL
+            )
+        )
     )
+
+
+def section_of(diagnosis: Outcome) -> dict:
+    """The anomaly section of a diagnosis that named a model, which always has one."""
+    no_foreign_error(diagnosis, "diagnose_vibration")
+    assert diagnosis.error is None, diagnosis.error
+    section = diagnosis.result.anomaly_detection
+    assert section is not None, "a model was named and no section came back"
+    return section
 
 
 def metadata(models_dir: Path, name: str) -> dict:
@@ -145,7 +160,7 @@ def metadata(models_dir: Path, name: str) -> dict:
 
 @pytest.fixture(scope="module")
 def trained(sandbox):
-    """The healthy training set and the model the diagnosis loads by name."""
+    """The healthy training set and the model the diagnosis is given."""
     ids = [sandbox.load(f"rc0_h{seed}", healthy(seed)) for seed in (1, 2, 3)]
     outcome = train(healthy_signal_ids=ids, model_name=DIAGNOSIS_MODEL)
     require(
@@ -177,15 +192,12 @@ def duration_consistent(
     return refused_or_accepted(outcome, accept)
 
 
-def consumers_agree(prediction: Outcome, diagnosis: Outcome) -> bool:
-    """predict_anomalies and the diagnosis count the same segments for one
-    model and one signal, or one of them refuses."""
-    if is_project_refusal(prediction.error) or is_project_refusal(diagnosis.error):
-        return True
-    if prediction.error is not None or diagnosis.error is not None:
-        return False
-    block = diagnosis.result.anomaly_detection
-    return block is None or block.get("num_segments") == prediction.result.num_segments
+def consumers_agree(prediction: Outcome, section: dict) -> bool:
+    """predict_anomalies and the diagnosis's anomaly section count the same
+    segments for one model and one signal, or both give no verdict."""
+    if prediction.error is not None:
+        return is_project_refusal(prediction.error) and "num_segments" not in section
+    return section.get("num_segments") == prediction.result.num_segments
 
 
 @pytest.fixture(scope="module")
@@ -209,19 +221,15 @@ class TestOneModelTwoConsumers:
             or f"segment_duration_s={outcome.result.segment_duration_s}, num_segments={outcome.result.num_segments}"
         )
 
-    def test_predict_and_diagnosis_count_the_same_segments(self, resampled):
-        prediction, diagnosis = predict(resampled.signal_id, DIAGNOSIS_MODEL), diagnose(
-            resampled.signal_id
-        )
+    @pytest.mark.parametrize("stored_at_another_rate", [False, True])
+    def test_predict_and_diagnosis_count_the_same_segments(
+        self, trained, resampled, stored_at_another_rate
+    ):
+        signal_id = resampled.signal_id if stored_at_another_rate else trained.ids[0]
+        prediction = predict(signal_id, DIAGNOSIS_MODEL)
         no_foreign_error(prediction, "predict_anomalies")
-        no_foreign_error(diagnosis, "diagnose_vibration")
-        assert consumers_agree(prediction, diagnosis), (
-            prediction.error or diagnosis.error,
-            getattr(prediction.result, "num_segments", None),
-            (getattr(diagnosis.result, "anomaly_detection", None) or {}).get(
-                "num_segments"
-            ),
-        )
+        section = section_of(diagnose(signal_id))
+        assert consumers_agree(prediction, section), (prediction, section)
 
     def test_diagnosis_gives_no_verdict_where_predict_refuses(self, sandbox, trained):
         short = sandbox.load("rc0_short", healthy(101, seconds=0.08))
@@ -230,31 +238,17 @@ class TestOneModelTwoConsumers:
             is_project_refusal(prediction.error),
             f"predict_anomalies no longer refuses the short record: {prediction}",
         )
-        diagnosis = diagnose(short)
-        no_foreign_error(diagnosis, "diagnose_vibration")
-        if diagnosis.error is not None:
-            return  # a project-authored refusal is an admissible correction
-        block = diagnosis.result.anomaly_detection
-        assert block is None or "overall_health" not in block, block
+        section = section_of(diagnose(short))
+        assert "overall_health" not in section, section
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "diagnosis-anomaly-rate-unit-unchecked",
-            "the diagnosis gives an anomaly verdict on a record stored at another "
-            "sampling rate, or declared in another unit, than the model it loads",
-        ),
-    )
-    def test_diagnosis_gives_no_verdict_at_another_rate_or_unit(
-        self, sandbox, trained, resampled
-    ):
+    def test_diagnosis_gives_no_verdict_at_another_rate(self, resampled):
+        section = section_of(diagnose(resampled.signal_id))
+        assert "overall_health" not in section, section
+
+    def test_diagnosis_gives_no_verdict_in_another_unit(self, sandbox, trained):
         other_unit = sandbox.load("rc0_t6", healthy(105), unit="mm/s")
-        for signal_id in (resampled.signal_id, other_unit):
-            diagnosis = diagnose(signal_id)
-            no_foreign_error(diagnosis, "diagnose_vibration")
-            block = diagnosis.result.anomaly_detection
-            assert block is None or "overall_health" not in block, (signal_id, block)
+        section = section_of(diagnose(other_unit))
+        assert "overall_health" not in section, section
 
     def test_controls_for_the_consumer_predicates(self):
         good = SimpleNamespace(
@@ -268,14 +262,19 @@ class TestOneModelTwoConsumers:
             0.5,
         )
         prediction = Outcome(result=SimpleNamespace(num_segments=38))
-        assert consumers_agree(
-            prediction,
-            Outcome(result=SimpleNamespace(anomaly_detection={"num_segments": 38})),
-        )
-        assert not consumers_agree(
-            prediction,
-            Outcome(result=SimpleNamespace(anomaly_detection={"num_segments": 99})),
-        )
+        not_computed = {"status": "not_computed"}
+        assert consumers_agree(prediction, {"num_segments": 38})
+        assert not consumers_agree(prediction, {"num_segments": 99})
+        assert not consumers_agree(prediction, not_computed)
+        refused = capture_sync(resolve_signal, "rc0_not_loaded")
+        assert consumers_agree(refused, not_computed)
+        assert not consumers_agree(refused, {"num_segments": 38})
+        assert not consumers_agree(Outcome(error=KeyError("x")), not_computed)
+
+    def test_control_a_missing_section_is_caught(self):
+        silent = Outcome(result=SimpleNamespace(anomaly_detection=None))
+        with pytest.raises(AssertionError, match="no section came back"):
+            section_of(silent)
 
 
 # ---------------------------------------------------------------------------
@@ -305,12 +304,12 @@ class TestDamagedModel:
         model_file.write_bytes(model_file.read_bytes()[:64])
         signal_id = sandbox.load("rc0_t3", healthy(102))
 
-        def report_with(models_dir: Path) -> Outcome:
+        def report_with(models_dir: Path, **named) -> Outcome:
             monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", models_dir)
             return asyncio.run(
                 capture(
                     generate_diagnostic_report(
-                        signal_id, rpm=1800, formats=["html"], ctx=AsyncMock()
+                        signal_id, rpm=1800, formats=["html"], ctx=AsyncMock(), **named
                     )
                 )
             )
@@ -320,7 +319,7 @@ class TestDamagedModel:
             without_model.error is None,
             f"the report without a model raised {without_model.error!r}",
         )
-        with_damaged_model = report_with(damaged)
+        with_damaged_model = report_with(damaged, anomaly_model_name=DIAGNOSIS_MODEL)
         no_foreign_error(with_damaged_model, "generate_diagnostic_report")
         assert damaged_differs_from_absent(with_damaged_model, without_model.result)
 

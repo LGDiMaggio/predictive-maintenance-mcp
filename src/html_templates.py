@@ -455,8 +455,8 @@ def create_envelope_report(
         line_test: Optional result of the central bearing line test, as
             ``save_envelope_report`` prepares it: ``statements``, ``labels``
             and one row per tested line (``name``, ``line_hz``, ``peak_hz``,
-            ``level_db``, ``badge``, ``emphasised``). Every word of it is
-            server-authored; this template only places it.
+            ``level_db``, ``badge``). Every word of it is server-authored;
+            this template only places it.
 
     Returns:
         Complete HTML report
@@ -518,14 +518,13 @@ def create_envelope_report(
             level_text = (
                 f"{row['level_db']:.1f}" if row.get("level_db") is not None else "-"
             )
-            badge = "badge-warning" if row["emphasised"] else "badge-info"
             rows += (
                 "<tr style='border-bottom: 1px solid #e0e0e0;'>"
                 f"<td style='padding: 0.75rem;'>{escape(row['name'])}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{row['line_hz']:.2f}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{peak_text}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{level_text}</td>"
-                f"<td style='padding: 0.75rem;'><span class='badge {badge}'>{escape(row['badge'])}</span></td>"
+                f"<td style='padding: 0.75rem;'><span class='badge badge-info'>{escape(row['badge'])}</span></td>"
                 "</tr>"
             )
         labels = "".join(f"<li>{escape(label)}</li>" for label in line_test["labels"])

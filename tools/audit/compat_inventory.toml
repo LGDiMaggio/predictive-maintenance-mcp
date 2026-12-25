@@ -78,8 +78,8 @@ role = "runtime"
 category = "mcp-compat"
 lockstep = ["mcp-types"]
 source = "https://pypi.org/project/mcp/"
-reviewed = "2.3.0"
-reviewed_on = 2026-10-15
+reviewed = "2.4.0"
+reviewed_on = 2026-12-22
 note = """\
 mcp and mcp-types are released in lock-step. The declared range caps <3: a 3.x \
 final or pre-release is blocked by policy (never auto-upgrade to a new MCP \
@@ -88,6 +88,11 @@ the SDK's own VERSIONING.md (message wording is excluded from the promise), \
 so each new 2.Y minor is a review and each 2.Y.Z patch is test-gated. The \
 refusal-forwarding change (ToolError text forwarded, other exceptions masked \
 as UnexpectedToolError) landed in 2.1.0, not 2.3. \
+From 2.4.0 a result's text copy is compact JSON instead of indented, an empty \
+list result carries the text [], generated schema titles are left out, a \
+message about an invalid argument no longer repeats its value and names only \
+the first bad item of a list, and the text "null" sent for an optional string \
+stays text instead of meaning no value. \
 1.x maintenance releases are another line and are ignored."""
 
 [[component]]

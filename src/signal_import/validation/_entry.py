@@ -51,6 +51,7 @@ from ..records import ImportRecordStore
 from ..region_audit import ExcludedBlock
 from ._checks import (
     _check_excluded_rows,
+    _check_speed_origin,
     _check_stated_defaults,
     _check_time_like_channel,
     _check_units,
@@ -422,6 +423,7 @@ def validate_for_import(
     if decode is not None:
         _structure_statements(run, decode, proofs, excluded)
     _check_value_bases(run, evidence, prior, points)
+    _check_speed_origin(run, prior)
     _required_bases(run, evidence, proofs, companion)
     _statements(run, channels_out, identities, shift, declared_value)
 

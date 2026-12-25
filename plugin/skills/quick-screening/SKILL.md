@@ -50,6 +50,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -86,8 +91,10 @@ identify no fault and are not a health verdict.
 Call `analyze_fft(signal_id="<id>")`.
 
 Report:
-- Peak frequency and magnitude
-- Top 3 spectral peaks (frequency + magnitude)
+- The strongest listed spectral peaks, up to 3 (highest `magnitude_db`):
+  frequency, and the amplitude each peak's `note` states, with its unit and
+  any limit the note gives. An older server leaves `note` empty: give
+  `magnitude_db` instead
 - Any obvious harmonic patterns
 
 A strongest line at 1x or 2x, or a harmonic series, names no fault on its own.

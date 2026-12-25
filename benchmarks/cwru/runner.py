@@ -24,7 +24,8 @@ Load-bearing decisions, documented here:
   replaced with the fixed marker REGARDLESS of whether a local model
   ran. For the same reason the pipeline-level synthesis fields
   (``overall_diagnosis``/``evidence_strength``/``recommendations``) are
-  not carried: they aggregate the anomaly stage.
+  not carried: the first and last aggregate the anomaly stage, and
+  ``evidence_strength``, which no longer counts it, stays out with them.
 - **ISO severity as context, not metric**: the ISO block's status (and
   zone, when assessed) is carried for transparency only; the ``g`` unit
   declaration is a documented community-convention assumption, so the

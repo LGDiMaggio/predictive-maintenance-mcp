@@ -289,7 +289,7 @@ def figure_to_svg(figure: dict[str, Any], width: int = 900, height: int = 420) -
     for band in figure["bands"]:
         x_low, x_high = px(band["low_hz"]), px(band["high_hz"])
         band_w = max(x_high - x_low, 1.5)
-        fill = "#e74c3c" if band["emphasised"] else "#95a5a6"
+        fill = "#3498db" if band["emphasised"] else "#95a5a6"
         opacity = "0.28" if band["emphasised"] else "0.14"
         parts.append(
             f'<rect x="{x_low}" y="{top}" width="{round(band_w, 2)}" '
@@ -333,7 +333,7 @@ def figure_to_svg(figure: dict[str, Any], width: int = 900, height: int = 420) -
         x_pos = px(annotation["x"])
         y_pos = max(py(annotation["y"]) - 10, top + 12 + (index % 2) * 14)
         weight = "700" if annotation["emphasised"] else "500"
-        colour = "#c0392b" if annotation["emphasised"] else "#5d6d7e"
+        colour = "#3498db" if annotation["emphasised"] else "#5d6d7e"
         anchor = "start" if x_pos < left + plot_w * 0.75 else "end"
         parts.append(
             f'<text x="{round(x_pos + (4 if anchor == "start" else -4), 2)}" '

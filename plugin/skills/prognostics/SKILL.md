@@ -67,6 +67,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -151,6 +156,13 @@ declared values are compared: a recording without a declared unit or
 measurement identity is not checked, so do not tell the user that an
 accepted series was confirmed as one machine, one point or in acquisition
 order.
+
+All values of one series are the same quantity. For a spectral line, take the
+`amplitude` of its peak or the `envelope_line_amplitude` of its bearing row,
+not `magnitude_db` or the row's `line_amplitude`, which is one spectrum bin.
+From an asset history, never join envelope values whose `envelope_quantity`
+differs in `used`. Leave out a measurement whose value is null, and say which
+values are a lower bound.
 
 Timestamps are required, one per measurement, strictly increasing, in the
 unit you choose (`time_unit`, default "hours").
@@ -245,6 +257,7 @@ extrapolate by hand.
 
 Call `forecast_asset_indicator(observed_at=["2026-10-20T00:00:00Z", "2026-10-20T01:00:00Z", ...], values=[2.1, 2.2, ...], indicator="velocity RMS", unit="mm/s", resolution="1h", horizon_steps=24)`
 
+- All values are the same quantity, as in Step 1 of Workflow B.
 - Every instant needs `Z` or a UTC offset; an instant without one is refused.
   A missing observation is left out, never sent as null, zero or a filled value.
 - The unit and, for `backend="seasonal_naive"`, `season_length_steps` come

@@ -15,11 +15,13 @@ transport's JSON-RPC channel. Clients no longer receive progress
 notifications; any fact a caller needs is carried by the return value.
 """
 
+import decimal
 import logging
 import math
 import json
+import numbers
 import pickle
-from typing import Any, Literal, NamedTuple, Optional
+from typing import Annotated, Any, Literal, NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -28,6 +30,7 @@ from sklearn.decomposition import PCA
 from sklearn.svm import OneClassSVM
 from sklearn.neighbors import LocalOutlierFactor
 from mcp.server.mcpserver import MCPServer, Context
+from pydantic import Field, ValidationError
 
 from ..asset_ledger.service import resolve_point_context
 from ..asset_ledger.snapshot import (
@@ -35,16 +38,26 @@ from ..asset_ledger.snapshot import (
     resolve_context as _resolve_declared_context,
 )
 from ..asset_ledger.store import LedgerStore
+from ..asset_ledger.assessment import AssessmentParams, assess_change
+from ..asset_ledger.history_summary import (
+    STATUS_NO_MEASUREMENT_POINT,
+    STATUS_UNAVAILABLE,
+    UNEXPECTED_ERROR_REASON,
+    not_assessed_block,
+    summarize_assessment,
+)
 from ..config import MODELS_DIR, RESOURCES_DIR, get_ledger_dir
 from ..models import (
     AnomalyModelResult,
     AnomalyPredictionResult,
+    BearingBaselineComparison,
     BearingCatalogMiss,
     BearingCheckOutcome,
     BearingFaultCheckResult,
     BearingFaultsSummary,
     VibrationSeverityResult,
     ISOSeverityRefusal,
+    DiagnosisAssetHistory,
     DiagnosisParameterSource,
     DiagnosisResult,
     ShaftDetail,
@@ -70,6 +83,11 @@ from ..diagnostics.bearing_analyzer import (
     incomplete_geometry_message,
 )
 from ..diagnostics.bearing_claims import acquisition_eligibility_from_companion
+from ..diagnostics.baseline_lines import (
+    Recording as _BaselineRecording,
+    compare_with_baseline as _compare_with_baseline,
+    significant_lines as _significant_lines,
+)
 from ..diagnostics.shaft_fault_evidence import (
     MAX_CHANNELS as _SHAFT_MAX_CHANNELS,
     assess_shaft_fault_evidence as _assess_shaft_fault_evidence,
@@ -79,6 +97,7 @@ from ..diagnostics.shaft_orders import (
     DEFAULT_MAX_ORDER as _SHAFT_DEFAULT_MAX_ORDER,
     DEFAULT_SPEED_TOLERANCE_PCT as _SHAFT_DEFAULT_TOLERANCE,
 )
+from ..diagnostics.speed_check import speed_check_block as _speed_check_block
 from ..diagnostics.iso20816 import (
     assess_severity_raw,
     classify_zone,
@@ -102,6 +121,7 @@ from ..decision_support.diagnosis_pipeline import (
     library_version_differences,
     load_checked_model,
 )
+from ..decision_support.statements import rates_text, shown_rate
 
 from ..signal_processing import features as _features
 from ..signal_processing.features import (
@@ -109,6 +129,10 @@ from ..signal_processing.features import (
     plan_segments,
     segment_and_extract_features as _segment_and_extract_features,
     segment_features,
+)
+from ..signal_processing.spectral import (
+    LINE_INTERPOLATED as _LINE_INTERPOLATED,
+    SpectralLine as _SpectralLine,
 )
 from ..signal_validation import (
     InvalidInputError,
@@ -318,14 +342,6 @@ _MODEL_REFUSALS = {
 }
 
 
-def _rates_text(rates: list[float]) -> str:
-    """Rates as a refusal names them: "A Hz", "A Hz and B Hz", "A Hz, B Hz and C Hz"."""
-    parts = [f"{float(rate):g} Hz" for rate in rates]
-    if len(parts) == 1:
-        return parts[0]
-    return ", ".join(parts[:-1]) + " and " + parts[-1]
-
-
 def checked_anomaly_model(paths: ModelPaths, model_name: str) -> SavedModelCheck:
     """Check a saved model's files against its manifest, or refuse it.
 
@@ -388,7 +404,7 @@ def refuse_incompatible_signal(
             _NO_STORED_RATE.format(
                 signal_id=signal_id,
                 model_name=model_name,
-                training_rates=_rates_text(rates),
+                training_rates=rates_text(rates),
             )
         )
     signal_rate = float(info.sampling_rate)
@@ -396,9 +412,9 @@ def refuse_incompatible_signal(
         raise ValueError(
             _UNTRAINED_RATE.format(
                 signal_id=signal_id,
-                signal_rate=signal_rate,
+                signal_rate=shown_rate(signal_rate),
                 model_name=model_name,
-                training_rates=_rates_text(rates),
+                training_rates=rates_text(rates),
             )
         )
     if info.signal_unit is None:
@@ -728,72 +744,56 @@ async def train_anomaly_model(
     ctx: Context = None,
 ) -> AnomalyModelResult:
     """
-    Train ML-based anomaly detection model on healthy data (UNSUPERVISED/SEMI-SUPERVISED).
+    Train an anomaly detection model on healthy data (unsupervised or semi-supervised).
 
-    All signals are referenced by signal_id: load them first with
-    load_signal — its batch form accepts a list of file paths, e.g.
-    load_signal(filepath=["real_train/baseline_1.csv", ...]). Each
-    signal's sampling rate comes from its stored metadata.
+    All signals are referenced by signal_id: load them first with load_signal (its batch
+    form takes a list of paths). Each signal's sampling rate comes from its stored
+    metadata, and every signal must declare the same unit.
 
-    Complete pipeline:
-    1. Extract features from healthy signals (segmentation + time-domain features)
-    2. Standardize features (StandardScaler - fitted on training data only)
-    3. Dimensionality reduction (PCA with specified variance explained)
-    4. Train novelty detection model (OneClassSVM or LocalOutlierFactor) on HEALTHY DATA ONLY
-    5. Optional hyperparameter tuning using validation data (semi-supervised)
-    6. Save model, scaler, and PCA transformer
+    Pipeline: time-domain features of fixed segments, a StandardScaler fitted on
+    training data only, PCA to pca_variance, and a novelty model (OneClassSVM or
+    LocalOutlierFactor) trained ONLY on healthy data; model, scaler and PCA are saved.
+    This is NOT supervised learning. Fault signals, when given, only tune the
+    hyperparameters (training_mode "semi_supervised"; otherwise "unsupervised").
 
-    **Training Mode:**
-    - UNSUPERVISED: Train only on healthy data with automatic hyperparameters
-    - SEMI-SUPERVISED: Train on healthy data, tune hyperparameters using validation set (healthy + fault)
-    The model metadata records the mode as training_mode "unsupervised" or "semi_supervised".
-
-    **Note:** This is NOT supervised learning. OneClassSVM/LOF are trained ONLY on healthy data.
-    Fault data (if provided) are used to choose the hyperparameters, and the reported fault
-    detection rate is measured on the same fault windows, so it is not a held-out figure.
-
-    **Validation Strategy:**
-    - If healthy_validation_ids provided: Use those explicitly (no split). Without
-      fault_signal_ids, only the healthy rate (specificity) is reported, in validation_metrics.
-    - If healthy_validation_ids NOT provided and fault_signal_ids provided: the healthy rate is
-      measured on the last 20% of the training windows, which come from the same signals as the
-      windows the model is fit on. A OneClassSVM is refit on the first 80% and saved; a
-      LocalOutlierFactor keeps its fit on all training windows, so its healthy rate is measured on
-      windows it was fit on. The model metadata records how many windows the saved estimator was
-      fit on.
-    - If fault_signal_ids provided: Enable semi-supervised mode (hyperparameter tuning)
-    - With neither healthy_validation_ids nor fault_signal_ids: no validation is reported.
-    - With fault_signal_ids, validation_accuracy is the balanced accuracy, the mean of the healthy
-      rate and the fault detection rate, and validation_metrics also gives the pooled
-      overall_accuracy. validation_metrics gives the number of windows and signals behind each rate.
+    Validation, as reported:
+    - healthy_validation_ids given: used as given; without fault signals, only the
+      healthy rate (specificity) is reported.
+    - No healthy_validation_ids but fault signals: the healthy rate is measured on the
+      last 20% of the training windows, from the same signals as the fit. A OneClassSVM
+      is refit on the first 80% and saved; a LocalOutlierFactor keeps its fit on all
+      windows, so its healthy rate comes from windows it was fit on. The metadata
+      records the windows behind the saved estimator.
+    - The fault detection rate is measured on the same fault windows that chose the
+      hyperparameters: it is not a held-out figure.
+    - With fault signals, validation_accuracy is the balanced accuracy (mean of the
+      healthy rate and the fault detection rate); validation_metrics also gives the
+      pooled overall_accuracy and the windows and signals behind each rate. With neither
+      list, no validation is reported.
 
     Args:
-        healthy_signal_ids: Stored signal IDs with healthy machine data (for training)
-        segment_duration: Segment duration in seconds, above 0 and at least one sample
-            period at each signal's rate (default: 0.1)
-        overlap_ratio: Overlap ratio, at least 0 and below 1 (default: 0.5)
-        model_type: 'OneClassSVM' or 'LocalOutlierFactor' (default: 'OneClassSVM')
-        pca_variance: Cumulative variance to explain with PCA, above 0 and below 1 (default: 0.95)
-        fault_signal_ids: Optional stored signal IDs for HYPERPARAMETER TUNING (semi-supervised);
-            the reported fault detection rate comes from the same signals
-        healthy_validation_ids: Optional stored healthy signal IDs for validation (specificity check).
-                                  If not provided and fault_signal_ids are given, the last 20% of
-                                  the training windows will be used.
-        model_name: Name for saved model files (default: 'anomaly_model')
-        overwrite: Replace an existing model of the same name (default: False,
-            which refuses to replace it)
-        ctx: MCP context. Unused — see this module's docstring on logging.
+        healthy_signal_ids: Stored signal IDs of healthy machine data (training).
+        segment_duration: Segment length in seconds, above 0 and at least one sample
+            period at each signal's rate (default 0.1).
+        overlap_ratio: Overlap ratio, at least 0 and below 1 (default 0.5).
+        model_type: 'OneClassSVM' (default) or 'LocalOutlierFactor'.
+        pca_variance: Cumulative variance kept by PCA, above 0 and below 1 (default
+            0.95).
+        fault_signal_ids: Optional fault signals for hyperparameter tuning; the reported
+            fault detection rate comes from the same signals.
+        healthy_validation_ids: Optional healthy signals for validation; if omitted with
+            fault signals, the last 20% of the training windows are used.
+        model_name: Name of the saved model files (default 'anomaly_model').
+        overwrite: Replace an existing model of the same name (default False refuses).
 
     Returns:
-        AnomalyModelResult with model paths and performance metrics
+        AnomalyModelResult with model paths and performance metrics.
 
     Raises:
-        ValueError: If a signal_id is not loaded, has no sampling rate or
-            declares no unit, the signals declare different units, a model of
-            that name exists and overwrite is False, model_name/model_type is
-            invalid, overlap_ratio is not at least 0 and below 1,
-            segment_duration is not above 0 or holds no samples at a signal's
-            rate, or pca_variance is not above 0 and below 1.
+        ValueError: A signal not loaded, without a sampling rate or a unit, signals with
+            different units, an existing model without overwrite=True, an invalid
+            model_name or model_type, or overlap_ratio, segment_duration or pca_variance
+            out of range.
     """
     # Fail fast on an unsafe model_name or an invalid parameter before doing
     # any expensive work or touching the filesystem (the write happens in step 6).
@@ -1297,14 +1297,21 @@ async def predict_anomalies(
     up to 10 worst segments — never per-segment arrays, regardless of
     signal length.
 
+    overall_health labels the share of segments outside the learned
+    pattern at fixed cut-offs that are not calibrated to the model.
+    Report it with that limit: it does not identify a fault, a sound
+    machine can get 'Faulty' too, and 'Healthy' does not show that the
+    machine is free of faults.
+
     Args:
         signal_id: ID of the stored signal to analyze (from load_signal)
         model_name: Name of trained model (default: 'anomaly_model')
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
-        AnomalyPredictionResult with aggregate statistics and health
-        assessment.
+        AnomalyPredictionResult with aggregate statistics and
+        overall_health, a label of the anomaly ratio that does not
+        identify a fault.
 
     Raises:
         FileNotFoundError: If the model does not exist (the message
@@ -1753,6 +1760,269 @@ async def search_documentation(
 # Unified bearing fault check (U9 merge)
 # ------------------------------------------------------------------
 
+#: Sources a stored signal can state for its speed; anything else is reported
+#: as "not_stated".
+_STATED_SPEED_SOURCES = ("measured", "nominal", "estimated")
+#: Where an imported signal states its speed and how it was obtained:
+#: ``import_provenance[_SPEED_REFERENCE_KEY]`` with the speed under
+#: ``_SPEED_REFERENCE_RPM_KEY`` and its source under "source".
+_SPEED_REFERENCE_KEY = "speed_reference"
+_SPEED_REFERENCE_RPM_KEY = "rpm"
+
+
+def _reference_speed(value: Any) -> Optional[float]:
+    """The speed a speed_reference block states, as a number, or None.
+
+    An import records that speed as the decimal text of its configuration
+    ("1480"), so such a text is read as the number it writes. A number is
+    taken as it is. Any other text, a boolean, a value of another type and a
+    value that is not finite state no speed.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            value = float(decimal.Decimal(value))
+        except (decimal.InvalidOperation, ValueError):
+            return None
+    if not isinstance(value, numbers.Real):
+        return None
+    speed = float(value)
+    return speed if math.isfinite(speed) else None
+
+
+def declared_speed_source(
+    info: StoredSignalInfo, rpm: float, *, point_nominal: bool = False
+) -> str:
+    """How the speed a check uses was obtained: read, never guessed.
+
+    The rule: "A speed given in a load_signal companion file or as a tool
+    argument stays not_stated; a measurement point's nominal speed is nominal
+    by definition." In this order:
+
+    1. With ``point_nominal``, the speed used is the nominal_rpm of the
+       measurement point's current declaration: "nominal".
+    2. The ``source`` of the signal's
+       ``import_provenance["speed_reference"]``, when that block states one
+       of "measured", "nominal" or "estimated" and states the speed it
+       describes, and the check uses exactly that speed.
+    3. Everything else is "not_stated": a speed passed as a tool argument or
+       declared in the companion's "measurement" object, a signal without
+       import provenance or without the block, a block that is not an
+       object, a source outside the three values, a block that states no
+       speed, and a check run at another speed than the stated one (the
+       source describes the stated speed, not the one the check uses).
+
+    The stated speed is a number or the decimal text an import records
+    ("1480"); it is compared with ``rpm`` as a number.
+
+    Args:
+        info: The stored signal's metadata.
+        rpm: The speed the check uses, already validated.
+        point_nominal: Whether that speed was taken from the measurement
+            point's nominal_rpm (diagnose_vibration's parameter_sources["rpm"]
+            is then "point").
+
+    Returns:
+        "measured", "nominal", "estimated" or "not_stated".
+    """
+    if point_nominal:
+        return "nominal"
+    provenance = info.import_provenance
+    reference = (
+        provenance.get(_SPEED_REFERENCE_KEY) if isinstance(provenance, dict) else None
+    )
+    if not isinstance(reference, dict):
+        return "not_stated"
+    source = reference.get("source")
+    if not isinstance(source, str) or source not in _STATED_SPEED_SOURCES:
+        return "not_stated"
+    stated = _reference_speed(reference.get(_SPEED_REFERENCE_RPM_KEY))
+    if stated is None or stated != rpm:
+        return "not_stated"
+    return source
+
+
+def stored_rpm(info: StoredSignalInfo) -> Optional[float]:
+    """The shaft speed a stored signal states for itself, or None.
+
+    Read from the signal's own metadata and never guessed: the rpm of the
+    companion's "measurement" object, else the speed an imported signal
+    states in ``import_provenance["speed_reference"]``, a number or the
+    decimal text an import records. A value that is not a positive finite
+    number states no speed. The asset ledger is not read, so the nominal
+    speed of a measurement point is not used.
+
+    Args:
+        info: The stored signal's metadata.
+
+    Returns:
+        The stated speed in RPM, or None when the signal states none.
+    """
+    identity = info.measurement
+    provenance = info.import_provenance
+    reference = (
+        provenance.get(_SPEED_REFERENCE_KEY) if isinstance(provenance, dict) else None
+    )
+    stated = identity.get("rpm") if isinstance(identity, dict) else None
+    if stated is not None:
+        if isinstance(stated, bool) or not isinstance(stated, numbers.Real):
+            return None
+        speed = float(stated)
+        return speed if math.isfinite(speed) and speed > 0 else None
+    if isinstance(reference, dict):
+        speed = _reference_speed(reference.get(_SPEED_REFERENCE_RPM_KEY))
+        return speed if speed is not None and speed > 0 else None
+    return None
+
+
+def _stored_recording(
+    samples: np.ndarray, info: StoredSignalInfo, rpm: Optional[float]
+) -> _BaselineRecording:
+    """A stored signal as a record of the baseline comparison.
+
+    The unit, the sampling rate, the raw decode parameters and the location
+    are the stored signal's; the direction, the sensor, the load, the
+    operating state, the machine (``asset_id``) and the measurement point
+    (``measurement_point_id``) are those of its "measurement" object, None
+    without one. That object is the one place a stored signal states its
+    machine and point: a companion file declares them there, and an import
+    stores a bound channel's identity there too (``import_provenance`` holds
+    neither, and a channel without a binding has no "measurement" object).
+    """
+    identity = info.measurement if isinstance(info.measurement, dict) else {}
+    return _BaselineRecording(
+        samples=samples,
+        sampling_rate=info.sampling_rate,
+        rpm=rpm,
+        signal_unit=info.signal_unit,
+        direction=identity.get("direction"),
+        sensor_id=identity.get("sensor_id"),
+        load=identity.get("load"),
+        operating_state=identity.get("operating_state"),
+        raw_format=info.raw_format,
+        location=info.filepath,
+        asset_id=identity.get("asset_id"),
+        measurement_point_id=identity.get("measurement_point_id"),
+    )
+
+
+def _resolve_baseline(
+    signal_id: str, baseline_signal_id: str
+) -> tuple[np.ndarray, StoredSignalInfo]:
+    """The stored baseline record of a bearing check.
+
+    Raises:
+        ValueError: If the baseline is the signal being checked, is not in the
+            signal store, or has no sampling rate.
+    """
+    if baseline_signal_id == signal_id:
+        raise ValueError(
+            f"baseline_signal_id is the signal being checked ('{signal_id}'). Pass "
+            f"the id of another stored recording of the same machine, or leave "
+            f"baseline_signal_id out to run the check without a baseline."
+        )
+    return resolve_signal(baseline_signal_id)
+
+
+def _baseline_comparison(
+    current: _BaselineRecording,
+    baseline_signal_id: str,
+    baseline: tuple[np.ndarray, StoredSignalInfo],
+    result: dict[str, Any],
+    **route: Any,
+) -> BearingBaselineComparison:
+    """The ``baseline_comparison`` block of a finished bearing check.
+
+    The baseline is compared at the speed it states for itself
+    (:func:`stored_rpm`); without one the block is ``not_comparable``. The
+    speed of the check is never used in its place.
+
+    Args:
+        current: The checked signal as a record, at the speed of the check.
+        baseline_signal_id: The id of the baseline record.
+        baseline: Its samples and stored metadata.
+        result: The summary of the finished check; read, never modified.
+        **route: The expected-frequency route, tolerance and corroboration
+            rule of the check, as it received them.
+
+    Raises:
+        ValueError: If the bearing check refuses the baseline record.
+    """
+    samples, info = baseline
+    try:
+        comparison = _compare_with_baseline(
+            current,
+            _stored_recording(samples, info, stored_rpm(info)),
+            current_summary=result,
+            **route,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            f"The baseline signal '{baseline_signal_id}' could not be checked: {exc}"
+        ) from exc
+    return BearingBaselineComparison(
+        baseline_signal_id=baseline_signal_id, **comparison.to_dict()
+    )
+
+
+def _fault_checks_with_line_amplitudes(
+    samples: np.ndarray,
+    fs: float,
+    summary: dict[str, Any],
+    expected: Optional[dict[str, float]],
+) -> list[BearingFaultCheckResult]:
+    """The rows of a finished bearing check, each with the amplitude of its
+    envelope line and the ratio of that amplitude to the envelope mean.
+
+    Computed on the tool routes only, after the check and from its result:
+    the analyzers neither compute nor carry the three fields, so the asset
+    history's snapshot and the reports hold what they held. The amplitude is
+    read by the function the baseline comparison reads a line with, on the
+    whole record, for the rows whose state says a significant line was read;
+    the other rows keep None. The ratio is the one the envelope analysis
+    gives its peaks, kept only for an interpolated amplitude (see
+    :func:`_modulation_depth`). This route does not hold the envelope spectrum
+    of the check, so reading a line computes it once more. The search window
+    is the one the check records in its evidence policy.
+
+    Args:
+        samples: The checked record, whole.
+        fs: Its sampling frequency (Hz).
+        summary: The summary of the finished check; read, never modified.
+        expected: The expected frequencies given to the check on the
+            explicit-frequencies route; None on the other routes.
+
+    Raises:
+        RuntimeError: If a line read here is not the line the check reports.
+    """
+    lines = _significant_lines(
+        samples,
+        fs,
+        summary,
+        expected,
+        summary["evidence_policy"]["search_window_pct"],
+    )
+    return [
+        BearingFaultCheckResult(
+            **check,
+            envelope_line_amplitude=None if line is None else line.amplitude,
+            envelope_line_reading=None if line is None else line.status,
+            envelope_modulation_depth=_modulation_depth(line),
+        )
+        for check, line in zip(summary["fault_checks"], lines)
+    ]
+
+
+def _modulation_depth(line: Optional[_SpectralLine]) -> Optional[float]:
+    """The ratio of an envelope line to the mean of the envelope, for a line
+    whose amplitude was interpolated; None for any other line and for no
+    line. A lower bound of the amplitude gives no ratio: the value would be a
+    lower bound read as a number."""
+    if line is None or line.status != _LINE_INTERPOLATED:
+        return None
+    return line.ratio_to_mean
+
 
 async def check_bearing_faults(
     ctx: Context,
@@ -1766,88 +2036,65 @@ async def check_bearing_faults(
     contact_angle_deg: float = 0.0,
     tolerance_pct: float = 5.0,
     corroboration_rule: Literal["any_line", "controlled_union_v1"] = "any_line",
+    baseline_signal_id: Optional[str] = None,
 ) -> BearingFaultsSummary:
     """Check expected fault frequencies in a stored signal's envelope spectrum.
 
-    THE unified bearing-check tool: catalog lookup, explicit
-    frequencies, or explicit geometry in one call. Requires the signal
-    loaded via load_signal() first.
-
-    Expected-frequency routes (exactly ONE required):
-    - bearing_id: catalog lookup (verified entries only) — BPFO/BPFI/BSF/
-      FTF computed from the catalog geometry; the entry's source citation
-      is echoed in the result.
-    - frequencies: explicit {label: hz} dict — for bearings not in the
-      catalog or non-bearing checks such as a gearbox GMF
-      (e.g. {"GMF": 350.0}). Labels BPFO/BPFI/BSF/FTF map to the
-      canonical fault vocabulary; other labels have no canonical form.
-      A BSF value is the ball spin frequency, as the catalog and
-      calculate_bearing_characteristic_frequencies compute it: the
-      rolling-element line is tested at twice it (line_frequency_hz), so a
-      published rolling-element defect frequency that is already doubled
-      must not be passed as BSF.
-    - explicit geometry: num_balls + ball_diameter_mm + pitch_diameter_mm
-      (+ contact_angle_deg) — frequencies computed from user-provided
-      geometry (out-of-catalog path).
-
-    Each check names the hypothesis it tests (fault_type_canonical:
-    outer_race / inner_race / ball / cage, alongside the acronym), whatever
-    its state: the name alone is not a finding.
+    The unified bearing check, on a signal loaded with load_signal. Exactly ONE route:
+    bearing_id (verified catalog entries; the source is echoed), frequencies ({label:
+    hz}, also for non-bearing lines such as a gearbox GMF; BPFO/BPFI/BSF/FTF map to the
+    fault vocabulary), or the explicit geometry. BSF is the ball spin frequency: the
+    rolling-element line is tested at twice it, so never pass an already doubled defect
+    frequency as BSF. Each check names the hypothesis it tests (outer_race, inner_race,
+    ball, cage) whatever its state: the name alone is not a finding.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal.
-        rpm: Shaft speed in RPM, positive and finite (the measured speed;
-            never estimated).
-        bearing_id: Bearing designation documented for this machine (nameplate,
-            drawing or maintenance record), for the catalog route. Do not pass
-            an example or a guessed designation: when only the geometry is
-            known, pass num_balls, ball_diameter_mm and pitch_diameter_mm.
-        frequencies: Explicit expected frequencies {label: hz}, all positive
-            and finite.
-        num_balls: Number of rolling elements (explicit-geometry route).
-        ball_diameter_mm: Ball/roller diameter Bd in mm.
-        pitch_diameter_mm: Pitch circle diameter Pd in mm.
+        rpm: Shaft speed in RPM, positive and finite: the speed measured during the
+            recording, not the nameplate value, and never estimated. A speed that is off
+            by a percent or two can make other lines, such as shaft or supply harmonics,
+            look like bearing lines. If the speed was not measured, say so with any
+            supported type. A measured speed removes this error only: a bearing in good
+            condition can still show bearing lines.
+        bearing_id: Bearing designation documented for this machine (nameplate, drawing
+            or maintenance record), for the catalog route. Do not pass an example or a
+            guessed designation: when only the geometry is known, pass num_balls,
+            ball_diameter_mm and pitch_diameter_mm.
+        frequencies: Expected frequencies {label: hz}, positive and finite.
+        num_balls: Rolling elements (geometry route).
+        ball_diameter_mm: Ball or roller diameter in mm.
+        pitch_diameter_mm: Pitch circle diameter in mm.
         contact_angle_deg: Contact angle in degrees (default 0.0).
-        tolerance_pct: Half-width of each fundamental search window, in
-            percent of its line frequency (default 5). A check repeated with
-            another value is a new test: the false-alarm budget applies to
-            one check, not to repeated checks.
-        corroboration_rule: Leave at 'any_line', the released rule, unless
-            the user asks for the experimental 'controlled_union_v1' by name.
-            That rule was evaluated on synthetic signals only; its result
-            names it in evidence_policy.corroboration_rule, carries each
-            check's aggregate_corroboration, and is not comparable with an
-            'any_line' result. It can support a line with no further line
-            counted on its own, which 'any_line' never does; that support
-            has evidence_strength 'low'. Say that the experimental rule was
-            used whenever you relay its result. A
-            check repeated under the other rule is a new test.
+        tolerance_pct: Search window half-width, percent of the line (default 5).
+            Another value is a new test: the false-alarm budget applies to one check,
+            not to repeated checks.
+        corroboration_rule: Keep 'any_line' unless the user names the experimental
+            'controlled_union_v1' (evaluated on synthetic signals only, not comparable
+            with 'any_line'; it can support a line with no further line counted on its
+            own, with evidence_strength 'low'). Say that the experimental rule was used
+            whenever you relay its result. A check repeated under the other rule is a
+            new test.
+        baseline_signal_id: Stored baseline record of the same machine; adds
+            baseline_comparison.
 
     Returns:
-        BearingFaultsSummary with one check per expected frequency, the
-        claim, the overall assessment that follows it, most_likely_fault and
-        its canonical form, which no check sets from claim policy 3 (4 under
-        controlled_union_v1), and the provenance of the expected frequencies
-        (`source`). outcome is no_indication, inconclusive, indicated or
-        several_types; claim.level (withheld, qualified or
-        single_spectrum_evidence, the last not produced from claim policy 3),
-        not outcome, decides what may be said about a fault type, and an
-        indicated outcome carries a qualified or withheld claim. outcome_reason
-        and next_step describe the evidence outcome before the claim: do not
-        relay them to name a fault type or a single element. Neither
-        an outcome nor a claim level confirms a fault, and no_indication is
-        not evidence that the bearing is free of defects. Each check's
-        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines
-        of one envelope spectrum: it is not a probability. candidates are
-        listed by level, which does not rank them.
+        BearingFaultsSummary with one check per frequency, the claim, its overall
+            assessment, and most_likely_fault and its canonical form, which no check
+            sets from claim policy 3 (4 under controlled_union_v1). outcome is
+            no_indication, inconclusive, indicated or several_types; claim.level
+            (withheld, qualified or single_spectrum_evidence), not outcome, decides what
+            may be said about a fault type. outcome_reason and next_step describe the
+            evidence outcome before the claim: do not relay them to name a fault type or
+            a single element. Neither an outcome nor a claim level confirms a fault, and
+            no_indication is not evidence that the bearing is free of defects. The
+            bearing evidence is experimental. A supported line is not a sign of a fault
+            by itself: a bearing in good condition can show it too. Each check's
+            evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of one
+            envelope spectrum: it is not a probability. candidates are listed by level,
+            which does not rank them. speed_check: what the record's own spectrum shows
+            near the declared shaft speed; an estimate, not a measured speed.
 
     Raises:
-        ValueError: If not exactly one route is given, if the geometry is
-            incomplete, if rpm is not a positive finite number, if the
-            signal is not loaded / has no sampling rate, if the bearing is
-            not in the catalog, or if frequencies is empty or holds a
-            non-positive or non-finite value.
     """
     geometry_given = [
         p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
@@ -1882,6 +2129,12 @@ async def check_bearing_faults(
     signal_data, info = resolve_signal(signal_id)
     fs = info.sampling_rate
     eligibility = acquisition_eligibility_from_companion(info.source_metadata)
+    # Refused before anything is computed; read only after the check below.
+    baseline = (
+        None
+        if baseline_signal_id is None
+        else _resolve_baseline(signal_id, baseline_signal_id)
+    )
 
     if bearing_id is not None:
         # --- Catalog route (former check_bearing_faults_direct /
@@ -1937,13 +2190,44 @@ async def check_bearing_faults(
 
     logger.info(result["overall_assessment"])
 
+    # Last, and from the inputs only: the result above is complete without
+    # it, and nothing in it is read back. Computed on this route, not in the
+    # analyzers, so their other callers (the asset history's snapshot, the
+    # reports) do not pay for it. This route holds the envelope spectrum of
+    # the record, not the spectrum of the record itself, so the speed check
+    # computes its own amplitude spectrum, once.
+    speed_check = _speed_check_block(
+        signal_data, fs, rpm, declared_speed_source(info, rpm)
+    )
+
+    # Last, and from the finished check only: the result above is complete
+    # without it, and nothing in it is read back.
+    baseline_comparison = None
+    if baseline is not None:
+        baseline_comparison = _baseline_comparison(
+            _stored_recording(signal_data, info, rpm),
+            baseline_signal_id,
+            baseline,
+            result,
+            bearing_id=bearing_id,
+            frequencies=frequencies,
+            num_balls=num_balls,
+            ball_diameter_mm=ball_diameter_mm,
+            pitch_diameter_mm=pitch_diameter_mm,
+            contact_angle_deg=contact_angle_deg,
+            tolerance_pct=tolerance_pct,
+            corroboration_rule=corroboration_rule,
+        )
+
     return BearingFaultsSummary(
         signal_id=result["signal_id"],
         bearing_id=result["bearing_id"],
         rpm=result["rpm"],
         shaft_frequency_hz=result["shaft_frequency_hz"],
         bearing_frequencies=result["bearing_frequencies"],
-        fault_checks=[BearingFaultCheckResult(**c) for c in result["fault_checks"]],
+        fault_checks=_fault_checks_with_line_amplitudes(
+            signal_data, fs, result, frequencies
+        ),
         overall_assessment=result["overall_assessment"],
         most_likely_fault=result["most_likely_fault"],
         most_likely_fault_canonical=result["most_likely_fault_canonical"],
@@ -1955,6 +2239,9 @@ async def check_bearing_faults(
         candidates=result["candidates"],
         evidence_policy=result["evidence_policy"],
         claim=result["claim"],
+        speed_check=speed_check,
+        baseline_comparison=baseline_comparison,
+        amplitude_unit=info.signal_unit,
     )
 
 
@@ -1998,6 +2285,19 @@ class _DiagnosisParameters(NamedTuple):
     geometry: Optional[dict[str, Any]]
 
 
+def _declared_point(
+    identity: Optional[dict[str, Any]],
+) -> Optional[tuple[str, str]]:
+    """The asset id and measurement point id *identity* declares, or None."""
+    if not isinstance(identity, dict):
+        return None
+    asset_id = identity.get("asset_id")
+    point_id = identity.get("measurement_point_id")
+    if not isinstance(asset_id, str) or not isinstance(point_id, str):
+        return None
+    return asset_id, point_id
+
+
 def _point_context_for(
     signal_id: str, identity: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
@@ -2010,12 +2310,10 @@ def _point_context_for(
     the measurement's own declaration and the historical defaults, and
     ``parameter_sources`` says so.
     """
-    if not isinstance(identity, dict):
+    declared = _declared_point(identity)
+    if declared is None:
         return None
-    asset_id = identity.get("asset_id")
-    point_id = identity.get("measurement_point_id")
-    if not isinstance(asset_id, str) or not isinstance(point_id, str):
-        return None
+    asset_id, point_id = declared
     try:
         return resolve_point_context(LedgerStore(get_ledger_dir()), asset_id, point_id)
     except ValueError as exc:  # LedgerError is a ValueError
@@ -2024,6 +2322,108 @@ def _point_context_for(
             f"available ({exc}); diagnosing without it"
         )
         return None
+
+
+def asset_history_of(
+    signal_id: str, identity: Optional[dict[str, Any]]
+) -> DiagnosisAssetHistory:
+    """The ``asset_history`` block of a diagnosis of a stored signal.
+
+    The change assessment the asset history makes of the measurement point
+    the signal declares (ISO 13374 Block 3, ``asset_ledger.assessment.
+    assess_change``, the function behind assess_asset_change, with that
+    tool's default settings), summarized by
+    ``asset_ledger.history_summary``. It reads the ledger and nothing else:
+    it records no measurement, appends no event, re-processes nothing and
+    creates no directory. The diagnosis and the diagnostic report both call
+    it, so they show the same block.
+
+    A signal without an asset and a measurement point gives the status
+    ``no_measurement_point``. A ledger that cannot be read (``LedgerError``)
+    or an id the store refuses (``ValueError``) is logged and gives the
+    status ``unavailable`` with the reason. Any other failure of the
+    assessment, of its summary or of the typed block is logged with its
+    traceback and gives ``unavailable`` with one fixed sentence
+    (``UNEXPECTED_ERROR_REASON``): the failure's own text stays in the log.
+    The block is a report, so it never fails the diagnosis.
+
+    Args:
+        signal_id: The stored signal (for the log).
+        identity: ``StoredSignalInfo.measurement`` (None without identity).
+
+    Returns:
+        The block, typed.
+    """
+    declared = _declared_point(identity)
+    if declared is None:
+        return DiagnosisAssetHistory(**not_assessed_block(STATUS_NO_MEASUREMENT_POINT))
+    asset_id, point_id = declared
+    params = AssessmentParams()
+    try:
+        store = LedgerStore(get_ledger_dir())
+        view = store.read_view(asset_id)
+        verdict = assess_change(view, asset_id, point_id, params=params)
+        if verdict["status"] == "not_found":
+            # Only this verdict carries the known assets, and listing them
+            # opens the ledger file of every asset.
+            verdict = assess_change(
+                view,
+                asset_id,
+                point_id,
+                params=params,
+                known_assets=store.list_assets(),
+            )
+        measurement_id = identity.get("measurement_id")
+        return DiagnosisAssetHistory(
+            **summarize_assessment(
+                verdict,
+                measurement_id=(
+                    measurement_id if isinstance(measurement_id, str) else None
+                ),
+                params=params,
+            )
+        )
+    except ValidationError:
+        # A block the model refuses. A pydantic ValidationError is a
+        # ValueError, and its text is not the ledger's refusal: it goes to the
+        # log like any other unexpected failure.
+        return _asset_history_failed(signal_id, asset_id, point_id)
+    except ValueError as exc:
+        logger.warning(
+            f"Asset history {asset_id}/{point_id} of signal '{signal_id}' not "
+            f"available ({exc}); diagnosing without it"
+        )
+        return DiagnosisAssetHistory(
+            **not_assessed_block(
+                STATUS_UNAVAILABLE,
+                asset_id=asset_id,
+                measurement_point_id=point_id,
+                reason=str(exc),
+            )
+        )
+    except Exception:  # noqa: BLE001 - a report never takes the diagnosis down
+        return _asset_history_failed(signal_id, asset_id, point_id)
+
+
+def _asset_history_failed(
+    signal_id: str, asset_id: str, point_id: str
+) -> DiagnosisAssetHistory:
+    """The ``unavailable`` block of an asset history whose assessment failed
+    unexpectedly, logged with the traceback of the exception being handled.
+
+    The block carries one fixed sentence and never the exception's text."""
+    logger.exception(
+        f"Asset history {asset_id}/{point_id} of signal '{signal_id}' failed "
+        f"unexpectedly; diagnosing without it"
+    )
+    return DiagnosisAssetHistory(
+        **not_assessed_block(
+            STATUS_UNAVAILABLE,
+            asset_id=asset_id,
+            measurement_point_id=point_id,
+            reason=UNEXPECTED_ERROR_REASON,
+        )
+    )
 
 
 def _point_machine_group(value: object, signal_id: str) -> Literal[1, 2]:
@@ -2274,11 +2674,12 @@ def _fault_orders_remedy(
 
 async def diagnose_vibration(
     ctx: Context,
-    signal_id: str,
+    signal_id: Annotated[str, Field(description="ID of the stored signal.")],
     rpm: Optional[float] = None,
     bearing_id: Optional[str] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
+    anomaly_model_name: Optional[str] = None,
     num_balls: Optional[int] = None,
     ball_diameter_mm: Optional[float] = None,
     pitch_diameter_mm: Optional[float] = None,
@@ -2286,103 +2687,60 @@ async def diagnose_vibration(
 ) -> DiagnosisResult:
     """Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.
 
-    Comprehensive vibration diagnostic pipeline. Loads signal from repository,
-    runs all analyses, and combines their results into one diagnosis.
-    The ISO severity block uses ISO 20816-3 machine group/support type
-    (zone boundaries from ISO 10816-3:2009, provenance noted in output).
+    Without a declared unit or a rate covering the ISO band, iso_severity is refused
+    with a reason and remedy. A named anomaly model also needs the declared unit.
 
-    The diagnosis DEGRADES instead of failing when the ISO verdict cannot
-    be produced honestly: if the stored signal has no declared unit (or
-    the sampling rate cannot cover the ISO evaluation band), the
-    iso_severity block is a structured refusal (status='refused' with
-    reason and remedy) while the spectral, bearing, and anomaly blocks
-    still run. Units are never guessed from amplitude — declare them via
-    load_signal(signal_unit=...) or the companion _metadata.json.
-
-    Diagnostic parameters default to the DECLARED context of the signal
-    (the result's parameter_sources block says where each value came
-    from): an explicit argument always wins; rpm then falls back to the
-    rpm declared in the companion's "measurement" object, then to the
-    nominal_rpm of the measurement point's current declaration in the
-    asset ledger (declare_measurement_point), and with no source anywhere
-    the call is refused, never defaulted; bearing_id, machine_group and
-    support_type fall back to the point's current declaration, and
-    machine_group / support_type then to the historical defaults 2 and
-    'rigid' (without a bearing anywhere the bearing block is skipped). A
-    point declared with fault_orders but no bearing_id gets no bearing
-    block in this stage — frequency sets are not supported here; the
-    result says so and names check_bearing_faults(frequencies=...). A
-    signal loaded without a measurement identity behaves exactly as
-    before: only the explicit arguments and the historical defaults apply.
-
-    The bearing_check block says whether the bearing check ran: 'assessed'
-    (see bearing_faults), 'not_requested' (no bearing_id, no geometry and no
-    fault_orders anywhere) or 'not_computed' (a check was requested, by a
-    bearing_id or by the point's fault_orders, but could not run) with
-    reason_code, reason and remedy. A sampling rate too low for the
-    envelope band, a bearing_id that is not in the bearing catalog, or a
-    point with fault_orders only is 'not_computed': the diagnosis text says
-    the check was not computed, the remedy is among the recommendations,
-    and the result says nothing about the bearing.
+    Omitted bearing_id, machine_group and support_type come from the point, then 2 and
+    'rigid'. bearing_check is 'assessed', 'not_requested' (no bearing_id, no geometry
+    and no fault_orders anywhere) or 'not_computed' with reason and remedy; when not
+    computed, the result says nothing about the bearing. The bearing evidence is
+    experimental: it reports lines that a bearing in good condition can show too.
+    asset_history: the point's change assessment from the asset history, or why none.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        signal_id: ID of the stored signal.
-        rpm: Machine operating speed in RPM, positive and finite. Optional:
-            the measurement's declared rpm, then the point's nominal_rpm. An
-            explicit value that is zero, negative or not a finite number is
-            refused, never replaced by a declared speed.
-        bearing_id: Bearing designation documented for this machine (nameplate,
-            drawing or maintenance record), checked only when it is in the
-            bearing catalog (see bearing_check). Optional: the point's declared
-            bearing_id. Do not pass an example or a guessed designation: when
-            only the geometry is known, pass num_balls, ball_diameter_mm and
-            pitch_diameter_mm instead. An explicit geometry takes precedence
-            over the point's declared bearing_id.
-        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).
-            Optional: the point's declaration, then 2.
-        support_type: 'rigid' or 'flexible'. Optional: the point's
-            declaration, then 'rigid'.
-        num_balls: Number of rolling elements, for the explicit-geometry route.
-            Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the
-            bearing manufacturer's data for this machine and never estimated.
-            The geometry route and bearing_id are alternatives: passing both is
+        rpm: Machine operating speed in RPM, positive and finite. Optional: the
+            measurement's declared rpm, then the point's nominal_rpm. An explicit value
+            that is zero, negative or not a finite number is refused, never replaced by
+            a declared speed. Use the speed measured during the recording: nominal_rpm
+            is a design speed, and a speed that is off by a percent or two can make
+            other lines look like bearing lines. parameter_sources says where the speed
+            came from. If it was not measured, say so with any supported bearing type. A
+            measured speed removes this error only: a bearing in good condition can
+            still show bearing lines.
+        bearing_id: Bearing designation documented for this machine (nameplate, drawing
+            or maintenance record), used only when in the catalog. Do not pass an
+            example or a guessed designation: with only the geometry, pass num_balls,
+            ball_diameter_mm and pitch_diameter_mm.
+        machine_group: ISO 20816-3 group (zone boundaries from ISO 10816-3:2009), 1
+            (above 300 kW) or 2 (15-300 kW).
+        anomaly_model_name: Name of a model trained with train_anomaly_model on healthy
+            signals from this machine. Optional: without it no anomaly model is used or
+            loaded. Pass it only when the user names the model; never guess one. A named
+            model that is missing, or does not match the signal's sampling rate or unit,
+            gives an anomaly_detection section with status 'not_computed', a reason and
+            a remedy, and the rest of the diagnosis still runs.
+        num_balls: Number of rolling elements, from the bearing manufacturer's data,
+            never estimated. Geometry and bearing_id are alternatives: passing both is
             refused.
-        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry
-            route).
-        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry
-            route).
-        contact_angle_deg: Contact angle in degrees (explicit-geometry route;
-            default 0.0).
+        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry route).
+        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry route).
+        contact_angle_deg: Contact angle in degrees (explicit-geometry route; default
+            0.0).
 
     Returns:
-        DiagnosisResult. overall_diagnosis and recommendations are server
-        sentences: quote them, never restate them more strongly. The bearing
-        sentence ("Bearing analysis: ...") and the "Bearing" entries of
-        recommendations follow bearing_faults.claim; those entries are
-        confirmation, comparison, reference, repeat or acquisition steps,
-        never a replacement, and there are none when the claim asks for
-        none. evidence_strength ('none', 'weak', 'moderate' or 'strong')
-        counts the findings of the analyses that ran, the ISO zone among
-        them, and a bearing finding once: it is not a confidence score or a
-        probability, it does not identify or confirm a fault type, and
-        'none' does not establish that the machine is healthy. When the
-        strongest line of the spectrum lies near 1x or 2x of the shaft
-        speed, overall_diagnosis states it as a measurement and names the
-        readings this check cannot distinguish: it attributes no fault, adds
-        nothing to evidence_strength and adds no recommendation. A strongest
-        line elsewhere excludes none of these readings. Another result that
-        reads the same spectral line of the same signal, from this tool or
-        another, repeats that observation and does not corroborate it.
-
-    Raises:
-        ValueError: If an explicit rpm is not a positive finite number, if
-            the stored signal has no sampling rate, if no rpm can be resolved
-            from the call, the measurement or the point (the message names
-            the three remedies), if the point's declaration carries a
-            malformed value, or if the bearing check refuses its input (an
-            expected frequency computed from rpm that rounds to zero, a
-            signal too short for the envelope filter).
+        DiagnosisResult. Quote overall_diagnosis and recommendations, server sentences,
+            never more strongly. The "Bearing" entries follow the claim; those entries
+            are confirmation, comparison, reference, repeat or acquisition steps, never
+            a replacement, and there are none when the claim asks for none.
+            evidence_strength counts the findings of the analyses that ran, and only the
+            ISO zone counts as one: it is not a confidence score or a probability, it
+            does not identify or confirm a fault type, and 'none' does not establish
+            that the machine is healthy. A strongest line near 1x or 2x of the shaft
+            speed is stated as a measurement: it attributes no fault, adds nothing to
+            evidence_strength and adds no recommendation. A strongest line elsewhere
+            excludes none of these readings. Another result that reads the same spectral
+            line of the same signal, from this tool or another, repeats that observation
+            and does not corroborate it.
     """
     geometry_given = [
         p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
@@ -2435,8 +2793,8 @@ async def diagnose_vibration(
         geometry=geometry,
     )
 
-    # None = undeclared: pipeline degrades to a refused ISO block while
-    # the other diagnosis blocks still run (no unit guessing).
+    # None = undeclared: pipeline degrades to a refused ISO block while the
+    # spectral and bearing blocks still run (no unit guessing).
     signal_unit = info.signal_unit
     logger.info(
         f"Running full diagnosis for '{signal_id}' at {parameters.rpm} RPM "
@@ -2481,6 +2839,7 @@ async def diagnose_vibration(
         machine_group=parameters.machine_group,
         support_type=parameters.support_type,
         signal_unit=signal_unit,
+        anomaly_model_name=anomaly_model_name,
         unchecked_bearing=unchecked_bearing,
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata
@@ -2496,13 +2855,28 @@ async def diagnose_vibration(
     bearing_faults_model = None
     if result["bearing_faults"]:
         bf = result["bearing_faults"]
+        # The speed_check block, on this tool route only: the pipeline and the
+        # analyzers are called by the reports and the asset history too, and
+        # they neither compute nor carry it. The pipeline's own amplitude
+        # spectrum (fft_summary) is not handed out, so the speed check
+        # computes one more, once. A point's nominal speed is "nominal".
+        speed_check = _speed_check_block(
+            signal_data,
+            fs,
+            parameters.rpm,
+            declared_speed_source(
+                info, parameters.rpm, point_nominal=sources["rpm"] == "point"
+            ),
+        )
         bearing_faults_model = BearingFaultsSummary(
             signal_id=bf["signal_id"],
             bearing_id=bf["bearing_id"],
             rpm=bf["rpm"],
             shaft_frequency_hz=bf["shaft_frequency_hz"],
             bearing_frequencies=bf["bearing_frequencies"],
-            fault_checks=[BearingFaultCheckResult(**c) for c in bf["fault_checks"]],
+            fault_checks=_fault_checks_with_line_amplitudes(
+                signal_data, fs, bf, expected=None
+            ),
             overall_assessment=bf["overall_assessment"],
             most_likely_fault=bf["most_likely_fault"],
             most_likely_fault_canonical=bf.get("most_likely_fault_canonical"),
@@ -2514,6 +2888,8 @@ async def diagnose_vibration(
             candidates=bf.get("candidates", []),
             evidence_policy=bf.get("evidence_policy"),
             claim=bf.get("claim"),
+            speed_check=speed_check,
+            amplitude_unit=signal_unit,
         )
 
     # ISO block: assessed result or schema-level refusal (reason + remedy)
@@ -2530,7 +2906,10 @@ async def diagnose_vibration(
             **{**iso_block, "axis": axis, "axis_source": axis_source}
         )
 
-    logger.info(f"Diagnosis complete: {result['evidence_strength']} fault evidence")
+    logger.info(
+        f"Diagnosis complete: evidence strength {result['evidence_strength']}, "
+        "which follows the ISO zone"
+    )
     if iso_block.get("status") == "refused":
         logger.info(f"ISO severity: refused — {iso_block['reason']}")
     else:
@@ -2555,6 +2934,7 @@ async def diagnose_vibration(
         evidence_strength=result["evidence_strength"],
         recommendations=recommendations,
         parameter_sources=sources,
+        asset_history=asset_history_of(signal_id, identity),
     )
 
 
@@ -2674,83 +3054,65 @@ async def assess_shaft_fault_evidence(
 ) -> ShaftFaultEvidenceResult:
     """EXPERIMENTAL evidence assessment for unbalance, misalignment and looseness.
 
-    Measures the lines at integer and half shaft orders (0.5X up to max_order)
-    of one to six channels of one machine at one operating condition, tests
-    each against its local noise floor, and reports for each fault family
-    which observations match the pattern this assessment uses for it, what
-    conflicts with it, which measurements are missing and what else could
-    explain it. The patterns use fixed cut points of this assessment (each
-    hypothesis states its pattern_definition), not validated thresholds, and
-    are not validated as fault detectors. A significant line means a
-    periodic component stands above the noise floor, which is normal for
-    shaft orders, not that it is abnormal. Records at one operating
-    condition cannot establish any of these faults, and this version
-    attributes none: an observed pattern is 'inconclusive' with
-    pattern_observed true and the reason attribution_not_validated, an absent
-    one 'not_observed' with pattern_observed false; resonance is always
-    'not_assessable_from_record'. An observed pattern stays evidence. ISO
-    20816-3 severity, evaluated only with a declared unit, machine group and
-    support type, is reported per channel as context, never as evidence of a
-    specific fault. The limitations field states what the result cannot
-    establish, including the measured false-alarm rates of the line test.
+    Measures the lines at integer and half shaft orders (0.5X up to max_order) of one to
+    six channels of one machine at one operating condition, tests each against its local
+    noise floor, and reports for each fault family which observations match the pattern
+    this assessment uses for it, what conflicts with it, which measurements are missing
+    and what else could explain it. The patterns use fixed cut points of this assessment
+    (each hypothesis states its pattern_definition), not validated thresholds, and are
+    not validated as fault detectors. A significant line means a periodic component
+    stands above the noise floor, which is normal for shaft orders, not that it is
+    abnormal. Records at one operating condition cannot establish any of these faults,
+    and this version attributes none: an observed pattern is 'inconclusive'
+    (pattern_observed true, reason attribution_not_validated), an absent one
+    'not_observed'; resonance is always 'not_assessable_from_record'. An observed
+    pattern stays evidence. ISO 20816-3 severity, evaluated only with a declared unit,
+    machine group and support type, is per-channel context, never evidence of a specific
+    fault. The limitations field states what the result cannot establish, including the
+    measured false-alarm rates of the line test.
 
-    A status here does not verify a fault: the fault_types of
-    generate_maintenance_recommendations are caller-supplied and unverified,
-    and passing a family from this result does not make it a finding. When
-    diagnose_vibration reports a strongest line near 1x or 2x of a signal
-    also passed here, it reads the same spectrum of that signal: a pattern
-    here that rests on that line repeats the observation, and the two
-    readings of that line do not corroborate each other.
+    A status here does not verify a fault: passing a family to
+    generate_maintenance_recommendations does not make it a finding. When
+    diagnose_vibration reports a strongest line near 1x or 2x of a signal also passed
+    here, it reads the same spectrum of that signal: a pattern here that rests on that
+    line repeats the observation, and the two readings of that line do not corroborate
+    each other.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        signal_ids: One to six stored signals measured on one machine at one
-            operating condition (for example horizontal, vertical and axial
-            at a bearing).
-        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the
-            channels declare (companion "measurement" rpm, then the point's
-            nominal_rpm; channels that declare none take the speed the others
-            declare); never estimated or defaulted. parameter_sources says
-            where it came from.
-        directions: Direction of each channel, aligned with signal_ids
-            ('horizontal', 'vertical', 'axial', 'x', 'y', 'z', or null to use
-            the direction the measurement declares; an explicit value is used
-            as given and the channel's direction_source says so). Patterns on
-            a channel without a declared horizontal, vertical or axial
-            direction stay inconclusive.
-        machine_group: ISO 20816-3 machine group, 1 (large, above 300 kW) or 2
-            (medium, 15 to 300 kW). Optional: the points' declaration. No
-            default: without it the overall severity is not evaluated.
-        support_type: 'rigid' or 'flexible'. Optional: the points'
-            declaration. No default, as for machine_group.
-        machine_power_kw: Rated machine power in kW, if known. Optional: the
-            points' declaration. ISO 20816-3 covers machines above 15 kW;
-            below it the zone is not used as context.
-        speed_tolerance_pct: Uncertainty of the speed in percent (default 5,
-            at most 15); declare a smaller one for a measured speed.
+        ctx: MCP context. Unused.
+        signal_ids: One to six stored signals of one machine at one operating condition
+            (for example horizontal, vertical and axial at a bearing).
+        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the channels
+            declare (companion "measurement" rpm, then the point's nominal_rpm); never
+            estimated or defaulted. parameter_sources says where it came from.
+        directions: Direction of each channel, aligned with signal_ids ('horizontal',
+            'vertical', 'axial', 'x', 'y', 'z', or null for the declared one). Patterns
+            on a channel without a declared horizontal, vertical or axial direction stay
+            inconclusive.
+        machine_group: ISO 20816-3 group, 1 (above 300 kW) or 2 (15 to 300 kW).
+            Optional: the points' declaration. No default: without it no overall
+            severity.
+        support_type: 'rigid' or 'flexible'. Optional: the points' declaration. No
+            default.
+        machine_power_kw: Rated power in kW, if known. Below 15 kW the zone is not used
+            as context.
+        speed_tolerance_pct: Speed uncertainty in percent (default 5, at most 15);
+            smaller for a measured speed.
         max_order: Highest integer order tested, 2 to 20 (default 10).
-        line_frequency_hz: Electrical supply frequency in Hz, if known. For a
-            motor on a variable-frequency drive, declare the drive's output
-            frequency: when omitted, only 50 and 60 Hz are checked against the
-            order windows, which covers line-fed motors only.
-        detail: 'summary' (default) returns the hypotheses with their
-            observations and values, the severity context, the limitations
-            and each channel's speed, band, screening statistics and
-            significant lines; 'full' adds every order line, every
-            cross-channel comparison, the full line-test policy and what
-            each source supports.
+        line_frequency_hz: Supply frequency in Hz, if known; for a variable-frequency
+            drive, its output frequency. When omitted only 50 and 60 Hz are checked,
+            which covers line-fed motors only.
+        detail: 'summary' (default) or 'full' (every order line and comparison, and the
+            full line-test policy).
 
     Returns:
-        ShaftFaultEvidenceResult. summary and each hypothesis statement are
-        server sentences: quote them, never restate them more strongly.
+        ShaftFaultEvidenceResult. summary and each hypothesis statement are server
+            sentences: quote them, never restate them more strongly.
 
     Raises:
-        ValueError: If signal_ids is empty, longer than six or repeats an id,
-            if directions does not match signal_ids, if an explicit rpm, a
-            parameter or a sample is invalid, if no speed can be resolved, if
-            the channels declare different speeds or their points different
-            machine classes, if a point's declaration is malformed, or if a
-            stored signal has no sampling rate.
+        ValueError: Empty, over six or repeated signal_ids, mismatched directions, an
+            invalid rpm, parameter or sample, no speed, channels declaring different
+            speeds or classes, a malformed declaration, or no sampling rate.
     """
     if rpm is not None:
         validate_rpm(rpm, source="the rpm parameter", optional=True)

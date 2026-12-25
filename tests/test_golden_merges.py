@@ -47,6 +47,20 @@ companion, or "not_declared" when none is declared, instead of always
 cases in the same way and is pinned by the expected-value tests of
 ``tests/test_severity_axis_provenance.py``; every other key and golden case
 is unchanged.
+
+Deliberate change (2026-12-24): ``note`` of an ``analyze_envelope`` peak, an
+empty text in the old tool, now states the amplitude of the line in the
+signal's unit, its frequency and its ratio to the envelope mean. The snapshot
+is unchanged: the two ``analyze_envelope`` tests compare every peak's
+frequency, ``magnitude`` and level in dB with it, which are what they were,
+and leave the ``note`` to the expected-value tests of
+``tests/test_analysis_tools.py``.
+
+Deliberate change (one recommendation table, 2026-12-22): the zone C and D
+descriptions of ``assess_severity`` lost their closing advice ("Plan
+maintenance soon.", "Immediate action required!"), because the zone entries of
+the recommendation table say what to do. The five ``zone_description`` values
+lost the same words; every other key and golden case is unchanged.
 """
 
 import json
@@ -257,7 +271,35 @@ class TestGoldenAssessSeverity:
 # ===========================================================================
 
 
+def envelope_peak_numbers(old: dict) -> list[dict]:
+    """The snapshot's envelope peaks without their ``note``.
+
+    The numbers of a peak (frequency, ``magnitude``, level in dB) are pinned
+    by the snapshot; the ``note`` is text the old tool left empty.
+    """
+    assert all(peak["note"] == "" for peak in old["top_peaks"])
+    return [
+        {key: value for key, value in peak.items() if key != "note"}
+        for peak in old["top_peaks"]
+    ]
+
+
 class TestGoldenAnalyzeEnvelope:
+    def test_snapshot_magnitudes_are_on_the_scale_of_the_spectrum(self, golden):
+        """What the comparison below pins: the strongest golden_bearing peak
+        (an envelope line of amplitude 0.8 on a carrier of amplitude 1) reads
+        1734 on the scale of the envelope spectrum, not 0.8."""
+        old = golden["analyze_envelope"]["spectrum_route_bearing"]
+        assert max(p["magnitude"] for p in old["top_peaks"]) == pytest.approx(
+            1734.210812
+        )
+        assert set(old["top_peaks"][0]) == {
+            "frequency_hz",
+            "magnitude",
+            "magnitude_db",
+            "note",
+        }
+
     @pytest.mark.asyncio
     async def test_matches_compute_envelope_spectrum_tool(
         self, golden, golden_repo, mock_ctx
@@ -272,7 +314,8 @@ class TestGoldenAnalyzeEnvelope:
             segment_duration=None,  # old tool analyzed the full signal
         )
         dump = new.model_dump(mode="json")
-        assert_matches(dump["top_peaks"], old["top_peaks"], path="top_peaks")
+        assert_matches(dump["top_peaks"], envelope_peak_numbers(old), path="top_peaks")
+        assert all(peak["note"] for peak in dump["top_peaks"])
         assert dump["num_samples"] == old["num_samples"]
         assert dump["signal_id"] == old["signal_id"]
         assert tuple(dump["filter_band"]) == tuple(old["frequency_range"])
@@ -289,7 +332,7 @@ class TestGoldenAnalyzeEnvelope:
             segment_duration=None,
         )
         dump = new.model_dump(mode="json")
-        assert_matches(dump["top_peaks"], old["top_peaks"], path="top_peaks")
+        assert_matches(dump["top_peaks"], envelope_peak_numbers(old), path="top_peaks")
         assert tuple(dump["filter_band"]) == tuple(old["frequency_range"])
 
 
@@ -303,13 +346,18 @@ class TestGoldenAnalyzeEnvelope:
 #: the outer-race window, so a cage defect cannot be excluded and no single
 #: type is named (deliberate change of T1 PR C, see the module docstring).
 GOLDEN_BEARING_ASSESSMENT = (
-    "The envelope evidence of this single spectrum is consistent with an "
-    "outer-race defect, but this record is too short to test the cage line "
-    "(FTF), and a harmonic of the cage frequency falls within the search window "
-    "of the outer-race line (BPFO), so a cage defect cannot be excluded. No "
-    "single fault type is named from this spectrum. The line test assumes the "
-    "record's background is random measurement noise, which this single "
-    "acquisition does not verify; the result is not a confirmed fault."
+    "The envelope evidence of this single spectrum is consistent with an outer-race "
+    "defect, but this record is too short to test the cage line (FTF), and a "
+    "harmonic of the cage frequency falls within the search window of the outer-race "
+    "line (BPFO), so a cage defect cannot be excluded; a bearing in good condition "
+    "can show the same line too. No single fault type is named from this spectrum. "
+    "These lines show that a frequency is present. They do not show a fault: a "
+    "bearing or machine in good condition can have them too. Judging the condition "
+    "takes more than this record, such as a comparison with an earlier measurement "
+    "of the same point, taken when it was in good condition and under comparable "
+    "conditions, or other independent evidence. The line test assumes the record's "
+    "background is random measurement noise, which this single acquisition does not "
+    "verify; the result is not a confirmed fault."
 )
 
 

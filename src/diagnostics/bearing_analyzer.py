@@ -162,7 +162,6 @@ def _check_on_one_spectrum(
     envelope_freq_range: Optional[tuple[float, float]],
     shaft_hz: Optional[float],
     cage_hz: Optional[float],
-    catalog: bool = False,
     spectrum: Optional[tuple[np.ndarray, np.ndarray]] = None,
     corroboration_rule: str = CORROBORATION_RULE_ANY_LINE,
 ) -> tuple[list[dict], dict]:
@@ -209,7 +208,6 @@ def _check_on_one_spectrum(
         cage_hz=cage_hz,
         num_harmonics=num_harmonics,
         tolerance_pct=tolerance_pct,
-        catalog=catalog,
         envelope_band_hz=band_width,
         corroboration_rule=corroboration_rule,
     )
@@ -355,7 +353,6 @@ def check_all_bearing_faults(
         envelope_freq_range=envelope_freq_range,
         shaft_hz=shaft_freq,
         cage_hz=fault_types["FTF"],
-        catalog=True,
         corroboration_rule=corroboration_rule,
     )
 

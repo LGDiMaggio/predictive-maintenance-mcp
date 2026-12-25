@@ -129,6 +129,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -197,8 +202,12 @@ low kurtosis does not rule it out):
   not `outcome`, decides whether a fault type is named; single out no fault
   type from one record, whatever the level, and relay the result as envelope
   evidence of one spectrum that asks for confirmation, never as a confirmed
-  fault. `no_indication` is not
-  evidence that the bearing is free of defects. If a `check_bearing_faults`
+  fault. A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  with any supported type. When the result says that the bearing's condition
+  was not assessed, say that too.
+  `no_indication` is not evidence that the bearing is free of defects.
+  If a `check_bearing_faults`
   result, or a non-null `bearing_faults` block of a `diagnose_vibration`
   result, has no `claim` field, the server predates the bearing claim: infer
   or relay no bearing fault type or bearing assessment from it (its
@@ -217,13 +226,61 @@ low kurtosis does not rule it out):
   `bearing_check` block, quote its `status`, and its `reason` and `remedy`
   when the status is `not_computed`; only `assessed` says anything about the
   bearing.
+- Quote the `statement` of `speed_check`, also in the `bearing_faults` block of
+  `diagnose_vibration`. A speed it gives is an estimate, never a measured
+  speed, and the result stays computed for the declared speed: do not run the
+  check again with the estimate.
+- Pass `baseline_signal_id="<baseline id>"` only when the user names an earlier
+  recording of the same machine and the connected server's schema for this
+  tool lists the parameter. From `baseline_comparison`, quote the `statement`
+  of each of its `lines` and its `limitation`, or its `reasons` when its
+  `status` is `not_comparable`; a ratio is not evidence of the bearing's
+  condition.
+- An older server returns neither block: use the rest of its result as before,
+  and when the user named an earlier recording, say that this server cannot
+  compare the two.
+- For the size of a bearing line, quote `envelope_line_amplitude` with the
+  result's `amplitude_unit`; when that is null, say that no unit was declared.
+  When `envelope_line_reading` is `lower_bound`, say that the line can be
+  larger. Compare recordings by this amplitude only, and only when both
+  readings are `interpolated` and in the same unit: `line_amplitude` and
+  `level_db` come from one spectrum bin and grow with the record length. A
+  line whose frequency wanders reads lower in a longer record.
+- `envelope_modulation_depth` is that amplitude divided by the mean of the
+  envelope. Quote it as a ratio without a unit, and do not rate it or set a
+  limit for it: a small value does not establish that the machine is healthy,
+  a large one is not evidence of damage, and a value above 1 is not a depth.
+  Null in these fields means that no value is available, never 0.
+- In a `diagnose_vibration` result, read the `status` of `asset_history` first:
+  the block says how the declared measurement point changed over its recorded
+  acquisitions. Quote its `statement` and claim no more than it says, with its
+  `remedy` when there is one. Unless the `status` is `assessed`, no history was
+  assessed, which does not establish that the machine is healthy or unchanged.
+  When `provisional` is true, say that the classification is provisional.
+- Give each `pattern` in its `bearing_lines` as returned; none names a fault or
+  the condition of the bearing. `absent`: every one of the last acquisitions
+  tested the line and none supports it, which is not evidence that the bearing
+  is free of defects. `not_assessed`: at least one of them did not test it,
+  which is not a negative result. Say that an `emerging` or `increasing` line
+  is above its reference in the latest assessed acquisition only when
+  `latest_relative_present` is true; that acquisition is the diagnosed record
+  only when `this_record` is `latest`.
+- The history changes neither the evidence strength nor the recommendations:
+  give its `suggested_verification` beside them when there is one.
+- `envelope_quantity` says in `used` what the history's envelope values are:
+  `line_amplitude` there means a reading like `envelope_line_amplitude`, and
+  `spectrum_bin` one like the row's own `line_amplitude`. Never put the two in
+  one series or comparison.
+- An older server returns none of these fields: leave them out.
 
 **If a gear check is asked for** (experimental; the server has no gear fault
 test):
 - Compute GMF = teeth x RPM / 60 (ask for the tooth count once, up front)
 - Report the `analyze_fft` peaks at GMF, its harmonics and their sidebands at
-  the shaft frequency, as numbers. Never write that a gear fault is present,
-  confirmed, absent or ruled out
+  the shaft frequency: frequency, and the amplitude each peak's `note` states,
+  with its unit and any limit the note gives. An older server leaves `note`
+  empty: give `magnitude_db` instead. Never write that a gear fault is
+  present, confirmed, absent or ruled out
 
 **If unbalance, misalignment or looseness is asked about** (optional; a
 bearing or gear check never needs it):
@@ -311,11 +368,15 @@ states, and say that an omitted group or support type uses the default group
 - Call `generate_diagnostic_report(signal_id="<id>", rpm=<rpm>, bearing_id="<bearing designation>", machine_group=<group>, support_type="<support type>")`
   for the final document, one report whose every sentence the server writes.
   Pass `bearing_id` only when a bearing designation is known, and the group
-  and support type as the user states them: `generate_diagnostic_report` does
-  not read a declared measurement point either. When they were not stated,
+  and support type as the user states them: `generate_diagnostic_report` takes
+  neither from a declared measurement point. When they were not stated,
   leave them out and say that the zone uses the default group 2 / rigid.
+  Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one.
   Relay its `statements` verbatim and in order, with the paths in `files`,
-  and add no sentence of your own to them. A report result without a
+  and add no sentence of your own to them. Its `asset_history` is not among
+  them: relay it as Phase 4 says. A report result without a
   `bearing_check` field comes from a server that predates the bearing claim:
   relay none of its bearing sentences, its `verdict`, its bearing
   recommendations or its evidence strength, and say why, as Phase 4 states
@@ -339,11 +400,13 @@ Present a concise summary to the user:
   Phase 6 withholds from a server that predates the bearing claim. When a
   `check_bearing_faults` or `diagnose_vibration` result for the same signal
   states a different verdict, bearing statement or actions, or a statement
-  the report does not carry (such as a shaft-order statement, or a bearing
-  claim from frequencies the report could not take, since it takes only a
-  catalog `bearing_id`), say that the server results differ, name any input
-  that differed between the calls, quote both, and do not reconcile them or
-  write a verdict of your own
+  the report does not carry (such as a shaft-order statement, which an older
+  server's report leaves out, or a bearing claim from frequencies the report
+  could not take, since it takes only a catalog `bearing_id`), say that the
+  server results differ, name any input that differed between the calls,
+  quote both, and do not reconcile them or write a verdict of your own. The
+  report carries neither `speed_check` nor the `lines` of
+  `baseline_comparison`: quote them beside it, not as a difference
 - The ISO zone and, when the bearing check carries a `claim`, the bearing
   statement quoted verbatim (`overall_assessment`, or the "Bearing analysis"
   sentence of `overall_diagnosis`); no overall health verdict, and any

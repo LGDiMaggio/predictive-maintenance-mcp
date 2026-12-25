@@ -34,12 +34,12 @@ import json
 import logging
 import math
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Awaitable, Callable, Literal, NamedTuple, Optional
 
 import numpy as np
-import pydantic_core
-from mcp import types
 from mcp.server.mcpserver import MCPServer, Context
+from mcp.server.mcpserver.tools import Tool
 
 from ..signal_processing.features import extract_time_domain_features
 from ..signal_acquisition.repository import get_repository
@@ -91,6 +91,12 @@ KALMAN_MAX_SPACING_SPREAD = 0.10
 # advances by a few samples, so the work grows with the sample count rather
 # than with the number of segment lengths in the recording.
 MAX_OVERLAP_RATIO = 0.9
+
+#: The most segments one analyze_signal_trend call computes. A call that
+#: needs more is refused before a segment is cut: each segment costs a full
+#: feature extraction, and the call blocks the server until it ends. Owner
+#: decision PR1-D1, option 1; it can be raised later, never lowered.
+MAX_TREND_SEGMENTS = 20_000
 
 
 class _MethodWording(NamedTuple):
@@ -233,6 +239,59 @@ _DECLARED_FIELDS = (
 # ---------------------------------------------------------------------------
 
 
+def _segment_geometry(
+    sampling_rate: float, segment_duration: float, overlap_ratio: float
+) -> tuple[int, int]:
+    """Samples per segment and per hop, as the series is cut."""
+    segment_length = int(segment_duration * sampling_rate)
+    return segment_length, _hop_length(segment_length, overlap_ratio)
+
+
+def _hop_length(segment_length: int, overlap_ratio: float) -> int:
+    """Samples from one segment start to the next: at least one."""
+    return max(int(segment_length * (1 - overlap_ratio)), 1)
+
+
+def _segment_count(n_samples: int, segment_length: int, hop_length: int) -> int:
+    """The number of segments the series is cut into, without cutting it."""
+    if segment_length < 1 or n_samples < segment_length:
+        return 0
+    return (n_samples - segment_length) // hop_length + 1
+
+
+def _fitting_segment_duration(
+    n_samples: int, sampling_rate: float, overlap_ratio: float
+) -> float:
+    """The shortest segment_duration, as the refusal prints it, that cuts
+    the series into at most MAX_TREND_SEGMENTS segments at this overlap.
+
+    The count never grows with the segment length, so the shortest length
+    is found by bisection. The printed value is checked through the same
+    arithmetic as the call, since rounding it could lose a sample.
+    """
+
+    def count(length: int) -> int:
+        return _segment_count(n_samples, length, _hop_length(length, overlap_ratio))
+
+    low, high = 1, n_samples
+    while low < high:
+        middle = (low + high) // 2
+        if count(middle) <= MAX_TREND_SEGMENTS:
+            high = middle
+        else:
+            low = middle + 1
+    for length in range(low, n_samples + 1):
+        printed = float(f"{length / sampling_rate:g}")
+        fits = _segment_count(
+            n_samples, *_segment_geometry(sampling_rate, printed, overlap_ratio)
+        )
+        if 1 <= fits <= MAX_TREND_SEGMENTS:
+            return printed
+    # Not reached at this limit: every length from the shortest that fits to
+    # the whole series fits, and printing moves a length by far fewer samples.
+    return n_samples / sampling_rate  # pragma: no cover
+
+
 def _extract_feature_series(
     signal_data: np.ndarray,
     feature_name: str,
@@ -241,13 +300,12 @@ def _extract_feature_series(
     overlap_ratio: float,
 ) -> tuple[list[float], list[float]]:
     """Segment a signal array and return (feature values, segment center times in s)."""
-    segment_length = int(segment_duration * sampling_rate)
-    hop_length = int(segment_length * (1 - overlap_ratio))
+    segment_length, hop_length = _segment_geometry(
+        sampling_rate, segment_duration, overlap_ratio
+    )
 
     if segment_length < 1:
         raise ValueError("segment_duration * sampling_rate must be >= 1")
-    if hop_length < 1:
-        hop_length = 1
 
     starts = list(range(0, len(signal_data) - segment_length + 1, hop_length))
     if not starts:
@@ -537,84 +595,61 @@ async def estimate_rul(
 ) -> RULEstimationResult:
     """Estimate Remaining Useful Life from repeated measurements over time.
 
-    RUL is only physically meaningful when fitted on a degradation trend
-    across MULTIPLE measurements of the same machine taken at different
-    times (days/weeks/months apart). This tool refuses a single
-    recording or single point — for within-recording screening use
-    analyze_signal_trend instead.
+    RUL is only meaningful when fitted on a degradation trend across MULTIPLE
+    measurements of the same machine taken at different times (days, weeks or months
+    apart). A single recording or point is refused; for within-recording screening use
+    analyze_signal_trend.
 
-    Two mutually exclusive input routes (both need `timestamps`, one
-    entry per measurement, strictly increasing, in `time_unit`):
-    1. `feature_values`: the degradation indicator already measured
-       externally (e.g. RMS velocity trended by a data collector).
-    2. `signal_ids`: one stored signal per measurement session (loaded
-       via load_signal); each recording is reduced to a single
-       `feature_name` value, computed over the whole stored recording in
-       its declared unit, with no unit conversion and no frequency band.
-       The series is refused when its recordings declare different
-       units, assets, measurement points or measurement directions, or when their declared
-       acquisition times (acquired_at) do not follow the order of
-       `timestamps`. Only declared values are compared, so an accepted
-       series is not thereby shown to come from one asset or point, or
-       in acquisition order.
+    Two exclusive input routes, both with `timestamps` (one per measurement, strictly
+    increasing, in `time_unit`):
+    1. `feature_values`: an indicator already measured elsewhere, for example RMS
+      velocity from a data collector.
+    2. `signal_ids`: one stored signal per measurement session, each reduced to one
+      `feature_name` value over the whole recording in its declared unit, with no unit
+      conversion and no frequency band. The series is refused when its recordings
+      declare different units, assets, measurement points or directions, or acquisition
+      times out of the order of `timestamps`. Only declared values are compared, so an
+      accepted series is not thereby shown to come from one asset or point, or in
+      acquisition order.
 
-    The degradation indicator is assumed to RISE toward
-    `failure_threshold`, a limit the caller sets; reaching it is not an
-    observed component failure. A series whose first measurement is
-    already at or above failure_threshold is refused, because no time to
-    the threshold can be estimated for an indicator assumed to rise
-    toward it. A statistically significant increasing trend (slope
-    p-value < 0.05) is required before any RUL is computed. Every value,
-    timestamp and the threshold must be finite numbers, and the
-    exponential method needs every value to be positive whenever it
-    fits; such input is refused, never dropped.
+    The indicator is assumed to RISE toward `failure_threshold`, a limit the caller
+    sets; reaching it is not an observed component failure. A series whose first
+    measurement is already at or above failure_threshold is refused. A significant
+    increasing trend (slope p-value < 0.05) is required before any RUL is computed.
+    Non-finite input, and a non-positive value for the exponential method, are refused,
+    never dropped.
 
-    Outcomes (status): 'estimated' (time to the threshold computed);
-    'no_degradation_trend' (the slope test found no significant
-    increasing trend, or could not be computed; nothing about the
-    machine's health follows); 'model_threshold_crossed' (the latest
-    measurement is below the threshold, but the fitted model places the
-    indicator at or above it: a model estimate, not an observed
-    exceedance); 'model_not_rising' (a significant rise, but the
-    requested model's rate at the latest measurement is not positive);
-    'threshold_already_exceeded' (the latest measurement is at or above
-    the threshold).
+    status: 'estimated'; 'no_degradation_trend' (no significant rising trend, or none
+    computable: nothing about the machine's health follows); 'model_threshold_crossed'
+    (the latest measurement is below the threshold but the fitted model is above it: a
+    model estimate, not an observed exceedance); 'model_not_rising' (a significant rise,
+    but the model's rate at the latest measurement is not positive);
+    'threshold_already_exceeded' (the latest measurement is at or above it).
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        failure_threshold: Indicator limit, in the same units as the
-            feature values; reaching it is not an observed component
-            failure. No default is imposed. An ISO 20816-3 zone C/D
-            boundary, as assess_severity reports it for the machine's
-            group and support (boundary values from ISO 10816-3:2009), is
-            a threshold only for values comparable with that assessment:
-            velocity RMS over its evaluation band, measured under
-            comparable conditions. The whole-recording feature of the
-            signal_ids route is not band-limited, so a zone boundary is
-            not a threshold for it.
-        timestamps: Measurement times in `time_unit`, strictly
-            increasing (e.g. hours since first measurement).
-        feature_values: Indicator values, one per measurement
-            (mutually exclusive with signal_ids).
-        signal_ids: Stored signal IDs, one per measurement session
-            (mutually exclusive with feature_values).
-        feature_name: Time-domain feature used to reduce each signal
-            (default: "rms"). Ignored for feature_values input, where
-            the result reports feature_name as None.
-        method: "linear" (default), "exponential", or "kalman"
-            (kalman needs approximately uniform measurement spacing; its
-            estimate can change with the time unit, and its interval has
-            no validated coverage).
-        time_unit: Label for the time axis; RUL and
-            observation_horizon are expressed in this unit.
+        failure_threshold: Indicator limit in the units of the values; no default. An
+            ISO 20816-3 zone C/D boundary (as assess_severity reports it, boundary
+            values from ISO 10816-3:2009) is a threshold only for values comparable with
+            that assessment: velocity RMS over its evaluation band, measured under
+            comparable conditions. It is not one for the whole-recording feature of the
+            signal_ids route.
+        timestamps: Measurement times in `time_unit`, strictly increasing.
+        feature_values: Measured indicator values, one per measurement (excludes
+            signal_ids); never values projected by forecast_asset_indicator.
+        signal_ids: Stored signal IDs, one per session (excludes feature_values).
+        feature_name: Time-domain feature for each signal (default "rms"); None in the
+            result for feature_values input.
+        method: "linear" (default), "exponential" or "kalman" (needs roughly uniform
+            spacing; its estimate can change with the time unit and its interval has no
+            validated coverage).
+        time_unit: Label of the time axis; rul and observation_horizon use it.
 
     Returns:
-        RULEstimationResult with status, rul and extrapolation_ratio
-        (only when estimated), modelled_current_value (only when
-        model_threshold_crossed), fit_r_squared (goodness of fit, NOT a
-        confidence), observation_horizon, measurements (signal_ids route
-        only: each recording's signal_id, value and declared unit), and
-        a plain-language message.
+        RULEstimationResult with status, rul and extrapolation_ratio (only when
+            estimated), modelled_current_value (only when model_threshold_crossed),
+            fit_r_squared (goodness of fit, NOT a confidence), observation_horizon,
+            measurements (signal_ids route: each recording's value and declared unit),
+            and a plain-language message.
     """
     # --- Input route validation -----------------------------------
     if method not in ("linear", "exponential", "kalman"):
@@ -872,7 +907,9 @@ async def analyze_signal_trend(
         ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal (from load_signal).
         feature_name: Time-domain feature to analyze (default: "rms").
-        segment_duration: Duration of each segment in seconds.
+        segment_duration: Duration of each segment in seconds. A call can
+            use at most 20000 segments. One that needs more is refused, and
+            the message names a segment_duration that fits.
         overlap_ratio: Overlap between segments, from 0 to 0.9
             (default: 0.5).
         onset_threshold_sigma: Baseline standard deviations above the
@@ -887,8 +924,9 @@ async def analyze_signal_trend(
 
     Raises:
         ValueError: If overlap_ratio or onset_threshold_sigma is out of
-            bounds, the signal_id is not loaded, or the stored signal has
-            no sampling rate.
+            bounds, the signal_id is not loaded, the stored signal has no
+            sampling rate, or the settings need more than
+            MAX_TREND_SEGMENTS segments.
     """
     if not 0.0 <= overlap_ratio <= MAX_OVERLAP_RATIO:
         raise ValueError(
@@ -907,6 +945,20 @@ async def analyze_signal_trend(
     )
     signal_data, info = resolve_signal(signal_id)
     sr = info.sampling_rate
+    # Counted, not cut: a refused call allocates no segment and computes
+    # no feature.
+    count = _segment_count(
+        len(signal_data), *_segment_geometry(sr, segment_duration, overlap_ratio)
+    )
+    if count > MAX_TREND_SEGMENTS:
+        fits = _fitting_segment_duration(len(signal_data), sr, overlap_ratio)
+        # A smaller overlap_ratio is suggested only when there is overlap to
+        # reduce: at zero it cannot lower the count.
+        other = ", or a smaller overlap_ratio" if overlap_ratio > 0 else ""
+        raise ValueError(
+            f"These settings cut '{signal_id}' into {count} segments; the limit is "
+            f"{MAX_TREND_SEGMENTS}. Use segment_duration={fits:g} or longer{other}."
+        )
     logger.info(
         f"Screening within-recording trend of '{feature_name}' in " f"'{signal_id}' ..."
     )
@@ -964,76 +1016,61 @@ async def forecast_asset_indicator(
 ) -> IndicatorForecastResult:
     """Project one condition indicator's future values from its own history.
 
-    Takes an indicator series the caller already has, for example velocity
-    RMS from a data collector or a bearing temperature exported from a
-    historian, and projects it forward on a regular UTC grid with a
-    statistical reference method or, where an operator has installed it,
-    the Chronos-2 forecasting model, returning P10, P50 and P90 per step. It
-    reads nothing the server holds, no signal_id and no asset history: only
-    the series passed in the call. The result is a projection of the
-    indicator, not a fault detection, a failure probability or a
-    remaining-useful-life estimate. Do not pass its values to estimate_rul
-    or assess_severity.
+    Takes a series the caller already has and projects it forward on a regular UTC grid
+    with a statistical reference method or, where an operator has installed it, the
+    Chronos-2 forecasting model, returning P10, P50 and P90 per step. It reads only the
+    series passed in the call: no signal_id and no asset history. The result is a
+    projection of the indicator, not a fault detection, a failure probability or a
+    remaining-useful-life estimate. Never derive a time to a threshold, a probability of
+    crossing one or an ISO zone from projected values, and never pass them to
+    estimate_rul or assess_severity: they treat every value as measured.
+
+    Relaying: quote interpretation, method_note and interval_note; report the backend
+    that ran and every warning. The band is nominal for the reference methods; with
+    chronos2 it comes from the model and its coverage on the series is not validated.
+    Report the reference anchors beside the model's values: they cover a few steps, not
+    every step. A flat naive median repeats the last bin by construction; it does not
+    mean the indicator will stay stable.
 
     Args:
-        ctx: MCP context. Unused: see this module's docstring on logging.
-        observed_at: ISO 8601 instants, one per value, each with 'Z' or a
-            UTC offset (for example '2026-10-24T08:00:00Z'), strictly
-            increasing; at most 2048. An instant before 1971 or more than
-            one day after the server clock is refused. A missing
-            observation is expressed by omitting its instant and its value,
-            never by null, zero or an interpolated value.
-        values: The indicator's measured values, one finite number per
-            instant. The schema accepts null only so that the server can
-            refuse it with an explanation.
-        indicator: What the values measure, for example 'velocity RMS'.
-        unit: The unit recorded at the source, for example 'mm/s' or
-            'degC'. Never inferred: ask the user when it is unknown.
-        resolution: Grid step of at most 30 days, a whole number followed
-            by s, min, h, d or w, for example '10min' or '1h'. Bins are
-            aligned to the Unix epoch in UTC, so '1d' bins are UTC days and
-            '1w' bins start on Thursdays; the series may span at most
-            100000 bins.
-        horizon_steps: Steps to project, 1 to 256. A horizon longer than
-            30 days is refused as a call error; a horizon longer than the
-            observed history span (last instant minus first instant)
-            returns insufficient_history with the largest supported
-            horizon.
-        backend: 'naive' (default; repeats the last observed bin),
-            'seasonal_naive' (repeats the same phase of the declared season)
-            or 'chronos2' (the optional Chronos-2 model; available only where
-            an operator has installed and configured it, otherwise refused
-            with a remedy). With 'chronos2' the history needs at least 64
-            observed bins within its most recent 2,048 bins, horizon_steps is
-            at most 144, older bins are not used by the model, and the result
-            carries the reference backend's P10, P50 and P90 at the
-            forecast's anchor steps; season_length_steps, when given, selects
-            the seasonal_naive reference. The first 'chronos2' call in a
-            server process may be refused while the model loads; call again
-            as the refusal says.
-        aggregation: How several values in one bin combine: 'mean'
-            (default), 'median', 'max' or 'last'.
-        season_length_steps: Season in grid steps as the user states it,
-            required for 'seasonal_naive' (for example 24 when the user
-            says the pattern repeats daily at '1h') and never inferred;
-            omit it for 'naive'.
+        observed_at: ISO 8601 instants, one per value, each with 'Z' or a UTC offset,
+            strictly increasing; at most 2048. None before 1971 or more than one day
+            after the server clock. Omit a missing observation; never null, zero or
+            interpolated.
+        values: Measured values, one finite number per instant.
+        indicator: What the values measure ('velocity RMS').
+        unit: The unit recorded at the source ('mm/s', 'degC'); never inferred: ask the
+            user when it is unknown.
+        resolution: Grid step of at most 30 days: a whole number and s, min, h, d or w
+            ('10min', '1h'), aligned to the Unix epoch in UTC ('1w' starts on
+            Thursdays); the series may span at most 100000 bins.
+        horizon_steps: Steps to project, 1 to 256. A horizon longer than 30 days is
+            refused; one longer than the observed span returns insufficient_history with
+            the largest one supported.
+        backend: 'naive' (default; repeats the last observed bin), 'seasonal_naive'
+            (repeats the same phase of the declared season) or 'chronos2' (the optional
+            Chronos-2 model; available only where an operator has installed and
+            configured it, otherwise refused with a remedy). With 'chronos2' the history
+            needs at least 64 observed bins within its most recent 2,048 bins,
+            horizon_steps is at most 144, older bins are not used by the model, and the
+            result carries the reference backend's P10, P50 and P90 at the forecast's
+            anchor steps; season_length_steps, when given, selects the seasonal_naive
+            reference. The first 'chronos2' call in a server process may be refused
+            while the model loads; call again as the refusal says.
+        aggregation: 'mean' (default), 'median', 'max' or 'last' within a bin.
+        season_length_steps: The season in grid steps as the user states it, required
+            for 'seasonal_naive' and never inferred.
 
     Returns:
-        IndicatorForecastResult with status 'forecast' (quantiles per step,
-        anchor steps with absolute times, warnings, history counts,
-        provenance and fixed interpretation texts) or
-        'insufficient_history' (reason_code, available and required
-        amounts, max_supported_horizon_steps and a remedy). Quote
-        interpretation, method_note and interval_note when reporting a
-        projection. The history needs at least 10 difference pairs;
-        seasonal naive also needs two full seasons. With 'chronos2', a call
-        whose reference cannot be computed is refused rather than answered
-        without its reference anchors. A call whose band is too
-        narrow to report at the level of its values is refused, with a
-        remedy. A forecast result exceeding the server's conservative
-        32,000-byte serialized-output limit is refused. When possible, the
-        refusal suggests a shorter horizon that has been recomputed and
-        checked to fit.
+        IndicatorForecastResult with status 'forecast' (quantiles per step, anchors,
+            warnings, provenance and interpretation texts) or 'insufficient_history'
+            (with the amounts, max_supported_horizon_steps and a remedy). The history
+            needs at least 10 difference pairs; seasonal naive also needs two full
+            seasons. With 'chronos2', a call whose reference cannot be computed is
+            refused rather than answered without its reference anchors. A forecast
+            result exceeding the server's conservative 32,000-byte serialized-output
+            limit is refused. When possible, the refusal suggests a shorter horizon
+            checked to fit.
     """
     from .. import __version__  # lazy: the package imports this module
 
@@ -1080,21 +1117,23 @@ RESULT_METADATA_ALLOWANCE = 256
 RETRY_RESERVE = 512
 
 
+@lru_cache(maxsize=1)
+def _forecast_tool() -> Tool:
+    """The forecast tool as MCPServer registers it, for its result conversion."""
+    return Tool.from_function(forecast_asset_indicator)
+
+
 def call_tool_result_bytes(result: IndicatorForecastResult) -> int:
     """Bytes of the CallToolResult that MCPServer builds for this result.
 
-    Built the way mcp 2.0.0 to 2.3.0 build it: the structured content and its
-    indented JSON text copy in one CallToolResult, without null fields. The
-    SDK writes it in two encodings: pydantic's on stdio, SSE and the legacy
-    HTTP transport, and the standard library's on the modern HTTP transport,
-    which escapes every non-ASCII character and writes floats in Python's
-    form. The larger of the two is returned.
+    The installed SDK's own conversion builds it: the structured content and
+    a JSON text copy, indented up to mcp 2.3 and compact from 2.4.0. The SDK
+    then writes it, without null fields, in two encodings: pydantic's on
+    stdio, SSE and the legacy HTTP transport, and the standard library's on
+    the modern HTTP transport, which escapes every non-ASCII character and
+    writes floats in Python's form. The larger of the two is returned.
     """
-    text = pydantic_core.to_json(result, fallback=str, indent=2).decode()
-    call = types.CallToolResult(
-        content=[types.TextContent(type="text", text=text)],
-        structured_content=result.model_dump(mode="json", by_alias=True),
-    )
+    call = _forecast_tool().fn_metadata.convert_result(result)
     pydantic_form = call.model_dump_json(by_alias=True, exclude_none=True)
     stdlib_form = json.dumps(
         call.model_dump(mode="json", by_alias=True, exclude_none=True),

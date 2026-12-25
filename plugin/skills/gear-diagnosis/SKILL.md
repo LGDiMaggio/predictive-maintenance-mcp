@@ -51,6 +51,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -105,6 +110,12 @@ Inspect the spectrum for:
 | More broadband noise than in a comparable earlier recording | Wear, lubrication, load, or a source outside the gearbox |
 | Peaks that are not GMF harmonics | Not identified by this workflow |
 
+To judge "stronger than in an earlier recording", compare the `amplitude` of
+the peaks: `magnitude_db` is relative to the strongest peak of its own
+spectrum. When the field is not available in this server version, or is null
+because the peak is not read as a line of its own, say that the peak cannot be
+compared.
+
 (Values in angle brackets are placeholders, not your machine's values: take the
 speed (`rpm` in revolutions per minute) and the tooth count from the user or
 from what `get_signal_info` reports, and compute GMF from them.)
@@ -134,7 +145,8 @@ Pass the group and support type as the user states them; `assess_severity`
 does not read a declared measurement point. When they were not stated, leave
 them out and say that the zone uses the default group 2 / rigid.
 
-Report the zone (A/B/C/D) and urgency. The verdict requires a DECLARED signal
+Report the zone (A/B/C/D) with its `zone_description`, as returned. The
+verdict requires a DECLARED signal
 unit — if refused, confirm the unit with the user and re-load with
 `load_signal(filepath="<file>", signal_unit="mm/s", overwrite=True)`.
 
@@ -152,9 +164,10 @@ confirms or rules out a gear fault:
 - **No mesh pattern found**: no clear line at GMF or its harmonics. Check the
   speed, the tooth count and the frequency range
 
-Each conclusion MUST cite: tools used, specific peaks (frequency and
-magnitude), sideband spacing vs the expected shaft frequency, and supporting
-statistics.
+Each conclusion MUST cite: tools used, specific peaks (frequency, and
+the amplitude each peak's `note` states, with its unit and any limit the note
+gives), sideband spacing vs the expected shaft frequency, and supporting
+statistics. An older server leaves `note` empty: give `magnitude_db` instead.
 
 ### Step 8 — Report Generation
 

@@ -8,8 +8,10 @@ import numpy as np
 import pytest
 
 from _bearing_scenarios import AE5_RECORDINGS
+from test_anomaly_in_diagnosis import not_computed
 from test_anomaly_manifest import write_manifest
 from test_bearing_specificity import FIRST_MEASUREMENT
+from test_recommendations import APPROVED_ZONES
 from predictive_maintenance_mcp.decision_support import diagnosis_pipeline
 from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
     _bearing_check,
@@ -25,7 +27,11 @@ from predictive_maintenance_mcp.signal_processing.features import (
 from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_all_bearing_faults,
 )
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
 from predictive_maintenance_mcp.signal_validation import InvalidInputError
+
+#: The last entry of a diagnosis that names no anomaly model.
+OPTIONAL_MODEL = STATEMENTS["report_anomaly_absent_remedy"]
 
 
 @pytest.fixture
@@ -172,10 +178,6 @@ class TestDiagnoseVibration:
             result["overall_diagnosis"]
         )
         assert check["remedy"] in result["recommendations"]
-        assert (
-            "Continue routine monitoring per maintenance schedule."
-            not in result["recommendations"]
-        )
 
     def test_catalog_bearing_check_is_assessed(self, faulty_signal):
         signal, fs = faulty_signal
@@ -210,7 +212,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=1500,
             signal_id="no_unit",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso = result["iso_severity"]
         assert iso["status"] == "refused"
@@ -234,9 +236,7 @@ class TestISOSeverityRefusal:
         signal, fs = self._velocity_signal(rms_mm_s=4.0)
 
         # Without declared unit → refused, no verdict at all
-        result = diagnose_vibration(
-            signal, fs, rpm=3000, anomaly_model_name="nonexistent_model_u5"
-        )
+        result = diagnose_vibration(signal, fs, rpm=3000, anomaly_model_name=None)
         assert result["iso_severity"]["status"] == "refused"
 
         # With declared unit 'mm/s' → assessed without integration, zone C
@@ -246,7 +246,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=3000,
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso2 = result2["iso_severity"]
         assert iso2["status"] == "assessed"
@@ -274,7 +274,7 @@ class TestISOSeverityRefusal:
             fs,
             rpm=3000,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u5",
+            anomaly_model_name=None,
         )
         iso = result["iso_severity"]
         assert iso["status"] == "refused"
@@ -314,7 +314,7 @@ class TestNonFiniteInputRefused:
                 rpm=1797,
                 bearing_id="6205",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue82",
+                anomaly_model_name=None,
             )
 
     def test_infinite_sampling_rate_raises(self, healthy_signal):
@@ -325,7 +325,7 @@ class TestNonFiniteInputRefused:
                 np.inf,
                 rpm=1500,
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue82",
+                anomaly_model_name=None,
             )
 
 
@@ -361,7 +361,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=rpm,
                 bearing_id=bearing_id,
                 signal_unit=signal_unit,
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
     def test_speed_is_refused_before_the_catalog_miss_skip(self, healthy_signal):
@@ -373,7 +373,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=0.0,
                 bearing_id="NONEXISTENT_999",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
     def test_tiny_speed_refusal_is_not_turned_into_a_skipped_bearing_block(
@@ -390,7 +390,7 @@ class TestInvalidShaftSpeedRefused:
                 rpm=0.5,
                 bearing_id="6205",
                 signal_unit="g",
-                anomaly_model_name="nonexistent_model_issue83",
+                anomaly_model_name=None,
             )
 
 
@@ -449,7 +449,7 @@ class TestRecommendations:
             fs,
             rpm=1500,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "A"
         assert result["evidence_strength"] == "none"
@@ -465,24 +465,26 @@ class TestRecommendations:
             fs,
             rpm=rpm,
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "A"
         assert result["evidence_strength"] == "none"
 
 
 class TestAnomalyDetection:
-    def test_no_model_returns_none(self, healthy_signal):
-        """When no trained model exists, anomaly_detection should be None."""
+    def test_a_named_model_that_does_not_exist_is_not_computed(self, healthy_signal):
+        """A named model never gives None, not even a missing one."""
         signal, fs = healthy_signal
-        result = _run_anomaly_detection(signal, fs, model_name="nonexistent_model")
-        assert result is None
+        result = _run_anomaly_detection(
+            signal, fs, model_name="nonexistent_model", signal_unit="g"
+        )
+        assert result == not_computed("nonexistent_model", "not_found")
 
     def test_anomaly_in_diagnosis_result(self, healthy_signal):
-        """Diagnosis result should include anomaly_detection key."""
+        """Without a named model the result carries anomaly_detection as None."""
         signal, fs = healthy_signal
         result = diagnose_vibration(signal, fs, rpm=1500, signal_unit="g")
-        assert "anomaly_detection" in result
+        assert result["anomaly_detection"] is None
 
     def test_with_a_trained_model(self, healthy_signal, tmp_path, monkeypatch):
         """With a model on disk (built here, never the checkout's), the block
@@ -512,9 +514,12 @@ class TestAnomalyDetection:
         write_manifest(tmp_path, "sandbox_model", sampling_rates=(fs,))
         monkeypatch.setattr(diagnosis_pipeline, "MODELS_DIR", tmp_path)
 
-        result = _run_anomaly_detection(signal, fs, model_name="sandbox_model")
+        result = _run_anomaly_detection(
+            signal, fs, model_name="sandbox_model", signal_unit="g"
+        )
 
         assert result is not None
+        assert "status" not in result, result
         assert result["num_segments"] == 19
         assert result["anomaly_ratio"] == round(result["anomaly_count"] / 19, 4)
         assert result["overall_health"] in ("Healthy", "Suspicious", "Faulty")
@@ -561,12 +566,12 @@ class TestSynthesisEdgeCases:
         result = diagnose_vibration(signal, fs, rpm=3000, signal_unit="mm/s")
         assert result["iso_severity"]["zone"] == "B"
 
-    def test_zone_d_urgent_recommendation(self):
-        """Zone D should produce IMMEDIATE ACTION recommendation."""
+    def test_zone_d_puts_the_stop_to_the_responsible_person_first(self):
+        """Zone D raises the decision to stop; it gives no instruction."""
         signal, fs = self._make_signal(10.0, 50)
         result = diagnose_vibration(signal, fs, rpm=3000, signal_unit="mm/s")
         assert result["iso_severity"]["zone"] == "D"
-        assert any("IMMEDIATE" in r for r in result["recommendations"])
+        assert result["recommendations"][0] == APPROVED_ZONES["D"][0]
 
     def test_unknown_bearing_keeps_the_zone_d_action_and_adds_the_remedy(self):
         """Issue #84: the bearing check that did not run takes nothing away
@@ -578,20 +583,18 @@ class TestSynthesisEdgeCases:
             rpm=3000,
             bearing_id="9999",
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_84",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "D"
-        assert result["recommendations"][0] == (
-            "IMMEDIATE ACTION: Stop machine and inspect."
-        )
+        assert result["recommendations"][0] == APPROVED_ZONES["D"][0]
         assert result["recommendations"][1] == result["bearing_check"]["remedy"]
         assert result["evidence_strength"] == "moderate"  # zone D +2.0 only
 
     def test_zone_d_alone_not_strong_evidence(self):
         """Severity alone (even zone D) must never reach 'strong' evidence.
 
-        Elevated broadband vibration is one finding; 'strong' requires
-        corroboration from independent analyses.
+        Elevated broadband vibration is one finding, and no other analysis
+        adds a point.
         """
         signal, fs = self._make_signal(10.0, 70)  # 70 Hz ≠ 1x/2x of 50 Hz shaft
         result = diagnose_vibration(
@@ -599,7 +602,7 @@ class TestSynthesisEdgeCases:
             fs,
             rpm=3000,
             signal_unit="mm/s",
-            anomaly_model_name="nonexistent_model_u4",
+            anomaly_model_name=None,
         )
         assert result["iso_severity"]["zone"] == "D"
         assert result["evidence_strength"] != "strong"
@@ -624,7 +627,7 @@ class TestSynthesisEdgeCases:
                 fs,
                 rpm=3000,
                 signal_unit="mm/s",
-                anomaly_model_name="nonexistent_model_severity_alone",
+                anomaly_model_name=None,
             )
             assert result["bearing_faults"] is None
             assert result["anomaly_detection"] is None
@@ -649,7 +652,8 @@ class TestSynthesisEdgeCases:
         assert "possible unbalance" not in text
         assert result["evidence_strength"] == "none"
         assert result["recommendations"] == [
-            "Continue routine monitoring per maintenance schedule."
+            APPROVED_ZONES["A"][0],
+            OPTIONAL_MODEL,
         ]
 
     def test_2x_strongest_line_is_a_measurement_not_misalignment(self):
@@ -774,16 +778,14 @@ class TestUncheckedBearing:
         "remedy": "Bearing block not computed: ... check_bearing_faults(...)",
     }
 
-    def test_is_reported_in_the_text_and_replaces_the_routine_default(
-        self, healthy_signal
-    ):
+    def test_is_reported_in_the_text_and_adds_its_remedy(self, healthy_signal):
         signal, fs = healthy_signal
         result = diagnose_vibration(
             signal,
             fs,
             rpm=1797,  # the 25 Hz peak is neither 1x nor 2x: no shaft action
             signal_unit="g",
-            anomaly_model_name="nonexistent_model_84",
+            anomaly_model_name=None,
             unchecked_bearing=dict(self._CHECK),
         )
         # Not computed without a designation: a check was requested (by the
@@ -795,7 +797,11 @@ class TestUncheckedBearing:
         assert text.index("Bearing analysis") < text.index(
             "Combined evidence across the analyses that ran"
         )
-        assert result["recommendations"] == [self._CHECK["remedy"]]
+        assert result["recommendations"] == [
+            APPROVED_ZONES["A"][0],
+            self._CHECK["remedy"],
+            OPTIONAL_MODEL,
+        ]
 
     def test_is_ignored_when_a_bearing_is_given(self, faulty_signal):
         signal, fs = faulty_signal
@@ -815,7 +821,7 @@ class TestUncheckedBearing:
 BPFO_6205_1800 = 107.54
 
 #: No anomaly model: the bearing claim is the only bearing-related finding.
-NO_MODEL = "nonexistent_model_evidence"
+NO_MODEL = None
 
 #: The refused ISO block of a diagnosis without a declared unit.
 REFUSED_ISO = {
@@ -854,17 +860,16 @@ def _bearing_actions(result: dict) -> list[str]:
 
 
 class TestEvidenceStrengthUpperBranches:
-    """Exercise the weak, moderate (>=2.0) and strong (>=3.0) evidence
-    branches of _synthesize_diagnosis, which the other tests only touch at
-    the low end.
+    """What a bearing finding does to the grade of _synthesize_diagnosis:
+    nothing, alone or beside the other results.
 
     The diagnoses use an undeclared unit so the ISO block is REFUSED
-    (contributes NO points): the upper branches are reached by findings of
-    separate analyses, not by severity. A bearing finding counts once (+1.0),
-    whatever the legacy grade of its checks: the "high" grade no longer adds
-    2.0 (a deliberate change of T1 PR C). A strongest line at 1x or 2x of the
-    shaft speed counts nothing: it used to add 1.0, and the case that relied
-    on it is now weak.
+    (contributes NO points), except the last, which adds a zone C verdict. A
+    bearing finding and an anomaly label are reported, not counted, whatever
+    the legacy grade of the finding's checks: the finding used to add 1.0, and
+    before that a "high" grade 2.0. A strongest line at 1x or 2x of the shaft
+    speed counts nothing either: it used to add 1.0. The strong branch (>=3.0)
+    has no input that reaches it.
     """
 
     RPM = 1800  # shaft = 30 Hz
@@ -899,15 +904,16 @@ class TestEvidenceStrengthUpperBranches:
         )
         return strength
 
-    def test_a_bearing_finding_alone_is_weak(self):
+    def test_a_bearing_finding_alone_is_none(self):
         """The carrier dominates the FFT (no 1x/2x shaft match), the unit is
-        undeclared (ISO refused), and no anomaly model exists: the ONLY
-        contribution is the bearing claim, qualified on this 1 s record."""
+        undeclared (ISO refused), and no anomaly model exists: the ONLY finding
+        is the bearing claim, qualified on this 1 s record, and it is not
+        counted. It was graded 'weak' while the claim added a point."""
         result = diagnose_vibration(
             _bpfo_carrier(1.0),
             10000,
             rpm=self.RPM,
-            signal_id="weak_case",
+            signal_id="finding_alone",
             bearing_id="6205",
             anomaly_model_name=NO_MODEL,
         )
@@ -916,17 +922,18 @@ class TestEvidenceStrengthUpperBranches:
         bearing = result["bearing_faults"]
         assert "high" in {c["evidence_strength"] for c in bearing["fault_checks"]}
         assert bearing["claim"]["conditions"] == ["cage_comb_not_excluded"]
-        assert result["evidence_strength"] == "weak"
+        assert result["evidence_strength"] == "none"
 
-    def test_a_1x_line_beside_a_bearing_finding_stays_weak(self):
-        """The bearing finding (+1.0) is the only contribution: the strongest
-        line at 1x is reported as a measurement and counts nothing. This
-        record was graded 'moderate' while the line added a point."""
+    def test_a_1x_line_beside_a_bearing_finding_stays_none(self):
+        """Neither counts: the strongest line at 1x is reported as a
+        measurement, the bearing finding with its claim. This record was graded
+        'moderate' while both added a point, and 'weak' while the finding
+        did."""
         result = diagnose_vibration(
             self._with_shaft_line(),
             10000,
             rpm=self.RPM,
-            signal_id="weak_with_1x",
+            signal_id="finding_with_1x",
             bearing_id="6205",
             anomaly_model_name=NO_MODEL,
         )
@@ -935,11 +942,12 @@ class TestEvidenceStrengthUpperBranches:
         assert abs(result["fft_summary"]["peak_frequency_hz"] - 30.0) < 5
         assert "(within 10 % of 1x)" in result["overall_diagnosis"]
         assert result["bearing_faults"]["claim"]["level"] == "qualified"
-        assert result["evidence_strength"] == "weak"
+        assert result["evidence_strength"] == "none"
 
-    def test_two_findings_are_moderate(self):
-        """A bearing finding (+1.0) and an anomaly model that flags the
-        signal as faulty (+1.0), the ISO block still refused."""
+    def test_a_faulty_label_beside_a_bearing_finding_stays_none(self):
+        """A bearing finding and an anomaly model that flags the signal as
+        faulty, the ISO block still refused: both are reported, neither is
+        counted. The grade was 'weak' while the finding added a point."""
         blocks = self._bearing_blocks()
 
         assert blocks["iso_severity"]["status"] == "refused"
@@ -949,11 +957,12 @@ class TestEvidenceStrengthUpperBranches:
             {"overall_health": "Faulty", "anomaly_ratio": 0.5},
         )
 
-        assert strength == "moderate"
+        assert strength == "none"
 
-    def test_three_findings_are_strong(self):
-        """The two findings above and an ISO zone C verdict (+1.0) reach
-        'strong' (>=3.0): three separate analyses."""
+    def test_zone_c_beside_a_bearing_finding_and_a_faulty_label_is_weak(self):
+        """Only the ISO zone C verdict counts (+1.0): the bearing finding and
+        the faulty label add nothing. The grade was 'moderate' while the
+        finding added a point."""
         blocks = self._bearing_blocks()
         zone_c = {
             "status": "assessed",
@@ -966,12 +975,12 @@ class TestEvidenceStrengthUpperBranches:
             blocks, zone_c, {"overall_health": "Faulty", "anomaly_ratio": 0.5}
         )
 
-        assert strength == "strong"
+        assert strength == "weak"
 
 
 class TestBearingClaimInTheDiagnosis:
-    """The bearing sentence, the bearing actions and the bearing's evidence
-    point follow the check's claim; the aggregate counts findings."""
+    """The bearing sentence and the bearing actions follow the check's claim,
+    which adds no evidence point; the grade counts the ISO zone only."""
 
     @staticmethod
     def _synthesize(bearing_faults, iso=None, rpm=1800.0):
@@ -1013,9 +1022,14 @@ class TestBearingClaimInTheDiagnosis:
             "source" in text
         )
         assert (
-            "The line test assumes the record's background is random measurement "
-            "noise, which this single acquisition does not verify; the result is "
-            "not a confirmed fault."
+            "These lines show that a frequency is present. They do not show a fault: "
+            "a bearing or machine in good condition can have them too. Judging the "
+            "condition takes more than this record, such as a comparison with an "
+            "earlier measurement of the same point, taken when it was in good "
+            "condition and under comparable conditions, or other independent "
+            "evidence. The line test assumes the record's background is random "
+            "measurement noise, which this single acquisition does not verify; the "
+            "result is not a confirmed fault."
         ) in text
         assert _bearing_actions(result) == [
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "
@@ -1023,11 +1037,14 @@ class TestBearingClaimInTheDiagnosis:
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT
         ]
-        assert result["evidence_strength"] == "weak"  # +1, ISO refused
+        # The ISO block is refused and the claim is not counted (it was "weak").
+        assert result["evidence_strength"] == "none"
         assert text.endswith(
-            "Combined evidence across the analyses that ran: weak. It counts "
-            "findings, is not a probability, and does not identify or confirm a "
-            "fault type."
+            "Combined evidence across the analyses that ran: none. It counts "
+            "findings, and only the ISO severity zone counts as one: bearing lines "
+            "and anomaly labels are reported, not counted. It is not a probability "
+            "and does not identify or confirm a fault type, and 'none' does not "
+            "mean good condition."
         )
         for removed in (
             "Bearing faults detected:",
@@ -1101,6 +1118,7 @@ class TestBearingClaimInTheDiagnosis:
             REFUSED_ISO["remedy"],
             "Bearing check: repeat the measurement, or compare it with a "
             "comparable earlier measurement.",
+            OPTIONAL_MODEL,
         ]
 
     def test_no_indication_never_reads_as_healthy(self):
@@ -1148,12 +1166,14 @@ class TestBearingClaimInTheDiagnosis:
             in text
         )
         assert recommendations == [
-            "IMMEDIATE ACTION: Stop machine and inspect.",
+            APPROVED_ZONES["D"][0],
             "Bearing 6205: confirm the single-spectrum indication by comparison with a "
             "comparable earlier measurement or an independently established reference "
             "of the same point, or with other independent evidence. "
             + FIRST_MEASUREMENT,
+            OPTIONAL_MODEL,
         ]
-        assert strength == "strong"  # zone D +2.0, bearing +1.0
+        # Zone D +2.0; the bearing claim is not counted (it was "strong").
+        assert strength == "moderate"
         offending = re.compile(r"replace bearing|plan replacement", re.IGNORECASE)
         assert not [s for s in [text, *recommendations] if offending.search(s)]
