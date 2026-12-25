@@ -306,6 +306,123 @@ Fixture history:
   anomaly_detection description names the section that is not computed
   (status 'not_computed', a reason and a remedy).
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly model by name (2026-12-08): regenerated intentionally: two
+  descriptions only, no property, enum value or type changed. On
+  diagnose_vibration the anomaly_detection description says that a verdict
+  comes from the model named in anomaly_model_name and that None means no
+  model was named, and the iso_severity description says that a named anomaly
+  model also needs the declared unit.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Speed reference of an import (2026-12-23): regenerated intentionally:
+  ADDITIVE, two properties and one definition added, none removed and no type
+  changed. On get_signal_imports, ImportRecordView and ImportAttestationView
+  each gain speed_reference (an ImportSpeedReferenceView or null, not
+  required): rpm, source and accuracy_pct as the configuration states them.
+  The ImportRecordView description names the new property.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly label not counted (2026-12-11, 2026-12-13): regenerated
+  intentionally: two descriptions only, no property, enum value or type
+  changed. On diagnose_vibration the evidence_strength description says that
+  it counts ISO severity zone C or D and the bearing claim, and that an
+  anomaly-model verdict is reported, not counted; the anomaly_detection
+  description says that a verdict is reported, not counted in
+  evidence_strength.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Condition not assessed (2026-12-22): regenerated intentionally: ADDITIVE,
+  one property added, none removed and no type changed. BearingClaim gains
+  condition_evidence (always 'not_assessed', not required), listed after
+  policy_version, on check_bearing_faults and diagnose_vibration.
+  Descriptions extended on both, per check: supports_fault_type (a bearing in
+  good condition can have supported lines too), evidence_strength (it does
+  not grade the bearing's condition), line_amplitude and level_db (what they
+  grow with).
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Bearing line not counted (2026-12-24): regenerated intentionally: one
+  description only, no property, enum value or type changed. On
+  diagnose_vibration the evidence_strength description says that only ISO
+  severity zone C or D counts as a finding, and that bearing lines and
+  anomaly-model verdicts are reported, not counted.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Spectral peak descriptions (2026-12-24): regenerated intentionally: three
+  descriptions only, no property, enum value or type changed. SpectralPeak,
+  shared by analyze_fft, analyze_envelope and compute_power_spectral_density:
+  magnitude_db names the reference of each tool (it said "relative to max")
+  and note says what the text holds (it said "Optional annotation"). On
+  analyze_fft, top_peaks says that it lists up to 20 spectral lines sorted by
+  frequency (it said "sorted by magnitude").
+- Declared-speed and baseline blocks (2026-12-24): regenerated intentionally:
+  ADDITIVE, two properties added, none removed, no type and no description
+  changed. BearingFaultsSummary gains speed_check (a BearingSpeedCheck or
+  null, not required) and, after it, baseline_comparison (a
+  BearingBaselineComparison or null, not required), both listed after claim,
+  on check_bearing_faults and, through the shared model, on
+  diagnose_vibration (where baseline_comparison is always null). Four new
+  definitions, every field of each required: BearingSpeedCheck (status,
+  declared_rpm, declared_source, estimated_rpm, deviation_pct,
+  resolution_pct, search_tolerance_pct, confirming_harmonics and statement;
+  estimated_rpm and deviation_pct a number or null),
+  BearingBaselineComparison, BearingBaselineLine and BearingBaselineReason.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Anomaly label (2026-12-24): regenerated intentionally: one description only,
+  no property, enum value or type changed. On predict_anomalies the
+  overall_health description says that the value labels the anomaly ratio at
+  fixed, uncalibrated cut-offs and does not identify a fault.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Typed line amplitudes (2026-12-24): regenerated intentionally: ADDITIVE,
+  nine properties added, none removed and no type changed. SpectralPeak,
+  shared by analyze_fft, analyze_envelope and compute_power_spectral_density,
+  gains amplitude and interpolated_frequency_hz (a number or null) and
+  amplitude_reading ('interpolated', 'lower_bound', 'unresolved', 'sidelobe'
+  or null), none required, listed after note. FFTResult and EnvelopeResult
+  each gain amplitude_unit (a string or null, not required), listed last, on
+  analyze_fft and analyze_envelope. BearingFaultCheckResult gains
+  envelope_line_amplitude (a number or null), envelope_line_reading
+  ('interpolated', 'lower_bound' or null) and envelope_modulation_depth (a
+  number or null), not required, listed after shared_with, and
+  BearingFaultsSummary gains amplitude_unit (a string or
+  null, not required), listed after baseline_comparison, on
+  check_bearing_faults and diagnose_vibration. Three descriptions of existing
+  fields changed on both: per check, magnitude and line_amplitude say that the
+  value is one bin of the windowed envelope spectrum and name
+  envelope_line_amplitude; per line of the baseline comparison, reading_now
+  says that the largest bin can be up to 15 % below a single line.
+- Asset history block (2026-12-24): regenerated intentionally: ADDITIVE, one
+  property added, none removed and no type changed. On diagnose_vibration,
+  DiagnosisResult gains asset_history (a DiagnosisAssetHistory or null, not
+  required), listed after parameter_sources: the change assessment of the
+  signal's measurement point from the asset history, or why none was made.
+  Eight new definitions, every field of each required: DiagnosisAssetHistory
+  (status, asset_id, measurement_point_id, statement, provisional, reference,
+  lineage, this_record, classification, direction, sudden, criterion,
+  indicators_driving, indicators, bearing_lines, comparability,
+  assessment_parameters, suggested_verification, remedy, available, required
+  and limitation), DiagnosisHistoryReference, DiagnosisHistoryLineage
+  (is_current, stale_context, covered and algorithm_version),
+  DiagnosisHistoryIndicator, DiagnosisHistoryBearingLine (label, basis,
+  classification, reference_present, reference_tested, reference_count,
+  present_in_last_k, tested_in_last_k, k, relative_present_in_last_k,
+  relative_k, latest_relative_present, envelope_classification, criterion
+  and pattern, whose words are stable, emerging, increasing, unconfirmed,
+  absent, not_assessed and not_classified), DiagnosisHistoryComparability,
+  DiagnosisHistoryQualification and DiagnosisHistoryParameters. remedy holds
+  the asset history's remedy, or its suggestion for not_found. One
+  description changed on assess_asset_change, no property, enum value or
+  type: observed names tested_in_last_k and reference_tested of
+  evidence_presence, the acquisitions whose snapshot tested the label's
+  line.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Envelope reading of the asset history (2026-12-24): regenerated
+  intentionally: ADDITIVE, one property added, none removed, no type changed
+  and one description changed. On diagnose_vibration, DiagnosisAssetHistory
+  gains envelope_quantity (a DiagnosisHistoryEnvelopeQuantity or null,
+  required), listed after indicators: which stored reading of the envelope the
+  envelope indicators and the bearing evidence hold. One new definition, every
+  field of it required: DiagnosisHistoryEnvelopeQuantity (used,
+  slots_with_line_amplitude, slots_with_bearing_labels, slots_evaluated and
+  slots_not_interpolated; used 'line_amplitude', 'spectrum_bin' or null,
+  slots_not_interpolated an object or null). On assess_asset_change the
+  observed description names envelope_quantity.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations
@@ -318,6 +435,7 @@ from typing import Any, NamedTuple
 
 import anyio
 import pytest
+from _schema_titles import without_generated_titles
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
@@ -501,6 +619,21 @@ def output_schemas(tools: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {tool["name"]: tool.get("outputSchema") for tool in tools}
 
 
+def comparable_schemas(schemas: Mapping[str, Any]) -> dict[str, Any]:
+    """The schemas without generated titles, which mcp 2.4.0 leaves out."""
+    return {
+        tool: without_generated_titles(schema, tool) for tool, schema in schemas.items()
+    }
+
+
+def frozen_schemas(fixture: Path) -> dict[str, Any]:
+    """Tool name -> frozen schema, from either fixture."""
+    stored = json.loads(fixture.read_text(encoding="utf-8"))
+    if fixture == INVENTORY:
+        return {name: tool["parameters"] for name, tool in stored["tools"].items()}
+    return stored
+
+
 def canonical_json(value: Any) -> str:
     """Sorted keys, indent 2, ASCII, trailing newline."""
     return json.dumps(value, indent=2, sort_keys=True) + "\n"
@@ -563,8 +696,8 @@ class TestRealSurface:
         assert violations == [], "invalid tool schemas:\n" + _report(violations)
 
     def test_output_schemas_match_the_fixture(self, listing, frozen):
-        listed = output_schemas(listing)
-        drifts = diff_output_schemas(listed, frozen)
+        listed = comparable_schemas(output_schemas(listing))
+        drifts = diff_output_schemas(listed, comparable_schemas(frozen))
         assert drifts == [], (
             "output schemas drifted from tests/fixtures/tool_output_schemas.json "
             "(regenerate on purpose, see the module docstring):\n"
@@ -642,6 +775,103 @@ class TestOutputSchemaDiff:
         drifts = diff_output_schemas(listed, frozen)
 
         assert [(d.tool, d.path) for d in drifts] == [(tool, "")]
+
+
+class TestGeneratedTitles:
+    """Comparing without generated titles hides no other difference."""
+
+    def test_titles_derived_from_field_names_are_left_out_at_every_depth(self):
+        schema = {
+            "$defs": {
+                "Peak": {
+                    "properties": {"freq_hz": {"title": "Freq Hz", "type": "number"}},
+                    "title": "Peak",
+                    "type": "object",
+                }
+            },
+            "properties": {
+                "peaks": {
+                    "items": {"$ref": "#/$defs/Peak"},
+                    "title": "Peaks",
+                    "type": "array",
+                },
+            },
+            "title": "SpectrumResult",
+            "type": "object",
+        }
+
+        assert without_generated_titles(schema, "analyze_fft") == {
+            "$defs": {
+                "Peak": {
+                    "properties": {"freq_hz": {"type": "number"}},
+                    "title": "Peak",
+                    "type": "object",
+                }
+            },
+            "properties": {
+                "peaks": {"items": {"$ref": "#/$defs/Peak"}, "type": "array"},
+            },
+            "title": "SpectrumResult",
+            "type": "object",
+        }
+
+    @pytest.mark.parametrize("suffix", ["Arguments", "Output", "DictOutput"])
+    def test_the_title_of_a_model_the_sdk_builds_is_left_out(self, suffix):
+        schema = {"title": f"analyze_fft{suffix}", "type": "object"}
+
+        assert without_generated_titles(schema, "analyze_fft") == {"type": "object"}
+        assert without_generated_titles(schema, "analyze_envelope") == schema
+
+    def test_a_written_title_and_a_property_named_title_are_kept(self):
+        schema = {
+            "properties": {
+                "rpm": {"title": "Shaft speed", "type": "number"},
+                "title": {"type": "string"},
+            },
+            "type": "object",
+        }
+
+        assert without_generated_titles(schema, "plot_signal") == schema
+
+    def test_a_tool_without_an_output_schema_stays_without_one(self):
+        assert without_generated_titles(None, "plot_signal") is None
+
+    @pytest.mark.parametrize("keyword", ["description", "type", "title", "default"])
+    @pytest.mark.parametrize("fixture", [FIXTURE, INVENTORY], ids=["output", "input"])
+    def test_a_change_to_any_frozen_property_is_still_reported(self, fixture, keyword):
+        checked = 0
+        for tool, schema in frozen_schemas(fixture).items():
+            for name in schema.get("properties", {}):
+                mutated = copy.deepcopy(schema)
+                mutated["properties"][name][keyword] = "a value nobody wrote"
+
+                drifts = diff_output_schemas(
+                    comparable_schemas({tool: mutated}),
+                    comparable_schemas({tool: schema}),
+                )
+
+                assert [d.path for d in drifts] == [
+                    f"/properties/{_pointer_token(name)}/{keyword}"
+                ]
+                checked += 1
+        assert checked >= MIN_TOOLS
+
+    @pytest.mark.parametrize("fixture", [FIXTURE, INVENTORY], ids=["output", "input"])
+    def test_a_field_no_longer_required_is_still_reported(self, fixture):
+        checked = 0
+        for tool, schema in frozen_schemas(fixture).items():
+            if not schema.get("required"):
+                continue
+            mutated = copy.deepcopy(schema)
+            mutated["required"].pop()
+
+            drifts = diff_output_schemas(
+                comparable_schemas({tool: mutated}), comparable_schemas({tool: schema})
+            )
+
+            assert [d.path for d in drifts] == [f"/required/{len(mutated['required'])}"]
+            checked += 1
+        assert checked >= MIN_TOOLS
 
 
 class TestNameParity:

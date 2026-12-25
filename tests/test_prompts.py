@@ -92,11 +92,50 @@ class TestDiagnoseBearingPrompt:
         assert "claim.level" in flat
         assert "single_spectrum_evidence" in flat
         assert "never request bearing replacement" in flat
-        assert 'generate_maintenance_recommendations(severity_zone="A")' in result
         assert (
-            "Do NOT pass fault_types taken from an envelope indication of "
-            "check_bearing_faults or diagnose_vibration"
+            "generate_maintenance_recommendations("
+            'severity_zone="<the zone of STEP 1>")'
+        ) in result
+        assert (
+            "Do NOT pass fault_types to generate_maintenance_recommendations: the "
+            "tool does not verify them. A current server returns no maintenance "
+            "action for outer_race, inner_race, ball or cage, and an older one "
+            "returns a replacement that the evidence does not support."
         ) in flat
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{}, {"rpm": 1797.0, "bpfo": 107.4, "bpfi": 162.2, "bsf": 70.6, "ftf": 14.3}],
+        ids=["minimal", "full"],
+    )
+    def test_step_6_relays_the_zone_entries_of_the_server(self, prompts, kwargs):
+        """The prompt holds no zone advice of its own: it sends the model to the
+        one table and has it relay the entries, with no deadline and no stop."""
+        result = prompts["diagnose_bearing"](signal_id="test_signal", **kwargs)
+        step_6 = result[result.index("STEP 6") : result.index("OUTPUT FORMATTING")]
+        flat = " ".join(step_6.split())
+
+        assert (
+            "Zone action → Call: generate_maintenance_recommendations(severity_zone="
+            '"<the zone of STEP 1>") and relay its entries verbatim, with their '
+            "urgency and description: they are the server's zone entries, the same as "
+            "in diagnose_vibration and the report. Write no zone action of your own, "
+            "and never a deadline or an instruction to stop the machine. If STEP 1 "
+            "refused the severity verdict, relay its remedy and give no zone action"
+        ) in flat
+        assert (
+            "Withheld claim (any zone) → bearing and non-bearing sources (such as "
+            "alignment, balance, looseness or foundation) both remain possible; a "
+            "zone A or B entry is not evidence that the bearing is free of defects"
+        ) in flat
+        for gone in (
+            "Zone C/D →",
+            "Withheld claim + Zone",
+            "continue routine monitoring",
+            "Optionally formalize",
+            "established fault",
+        ):
+            assert gone not in flat, gone
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -193,6 +232,20 @@ class TestPluginRecommendationCalls:
             if "fault_types" in args
         ]
         assert offending == [], "\n".join(offending)
+
+    def test_the_pipeline_agent_never_passes_a_bearing_fault_type(self):
+        """Also on an older server, whose table answers a bearing fault type
+        with a replacement."""
+        agent = REPO_ROOT / "plugin" / "agents" / "diagnostic-pipeline.md"
+        flat = " ".join(agent.read_text(encoding="utf-8").split())
+        assert (
+            "the tool does not verify fault types. Never pass outer_race, "
+            "inner_race, ball or cage: a current server returns no maintenance "
+            "action for them, and an older one returns a replacement that its "
+            "evidence does not support. Pass misalignment, unbalance or looseness "
+            "only when the user states an independently established fault (for "
+            "example by inspection)"
+        ) in flat
 
     def test_a_workflow_that_checks_with_a_speed_reports_with_it(self):
         """Without a speed the envelope report's shaft-order and sideband

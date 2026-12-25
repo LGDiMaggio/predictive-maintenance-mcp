@@ -16,10 +16,52 @@ tools in a precise diagnostic sequence (ISO 13374 blocks 1-4) with decision
 gates at each step. This workflow supports the judgment of a qualified
 vibration engineer — it never replaces it.
 
-**Prerequisite**: The `predictive-maintenance-mcp` MCP server must be connected.
-
 **Never infer a fault from a signal id or filename** — "OuterRaceFault" in an
 id is not evidence. Base every conclusion exclusively on tool outputs.
+
+## Check the tools first
+
+Do this once per session for each workflow listed here, before its first step.
+Compare the tools it needs with the tool names you already have, including
+names listed for loading on request. Make no call for the check and do not
+repeat it before later calls. All the tools must come from the same server; the
+part of a name before the last double underscore can differ between
+installations.
+
+Needed:
+
+- Bearing diagnosis: `list_signals`, `load_signal`, `get_signal_info`,
+  `check_bearing_faults`
+
+Every other tool this skill calls is extra.
+
+If something is missing or a tool answers unexpectedly, use these sentences
+and fill in the names:
+
+- **No tool of the server is there:** "I can't find the predictive-maintenance
+  server, so I can't run this. Check that it is installed, registered and
+  connected:
+  https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md"
+  Then stop.
+- **A needed tool is missing:** "I can't run [workflow], because [tool] is not
+  available here. The connected server may not include this tool, or a
+  permission setting may block it." Do not start the workflow.
+- **An extra tool is missing:** "I skipped [step], because [tool] is not
+  available here." Run the rest.
+- **A tool answers in a form this workflow does not expect** (a field it reads
+  is missing, or a parameter it passes is unknown to the server): "[tool]
+  answered in a form this workflow does not expect, so I did not use that
+  result. The connected server may be a different version." Where this file
+  says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
+
+Never work out, estimate or imitate what a missing tool would have returned,
+and never use a tool of another server in its place, even one with the same
+name.
 
 ## Workflow
 
@@ -126,9 +168,61 @@ Report the result in the server's words:
 - Never report `no_indication` as "healthy" or "no fault": quote its
   `overall_assessment` verbatim; `no_indication` is not evidence that the
   bearing is free of defects.
+- A supported line is not a sign of a fault by itself: a bearing in good
+  condition can show it too. The bearing evidence is experimental. Say so
+  whenever you report one, because older servers do not. Judging the condition
+  takes more than one record, such as a comparison with a measurement of the
+  same point taken in good condition, or other independent evidence. When the
+  result says that the bearing's condition was not assessed, say that too.
 - Each check's `evidence_strength` (`none`, `low`, `moderate`, `high`) grades
   lines of one envelope spectrum: it is not a probability. Statistics and
   harmonics you read elsewhere never raise the claim.
+- Quote the `statement` of `speed_check`, also in the `bearing_faults` block of
+  `diagnose_vibration`. A speed it gives is an estimate, never a measured
+  speed, and the result stays computed for the declared speed: do not run the
+  check again with the estimate.
+- Pass `baseline_signal_id="<baseline id>"` only when the user names an earlier
+  recording of the same machine and the connected server's schema for this
+  tool lists the parameter. From `baseline_comparison`, quote the `statement`
+  of each of its `lines` and its `limitation`, or its `reasons` when its
+  `status` is `not_comparable`; a ratio is not evidence of the bearing's
+  condition.
+- An older server returns neither block: use the rest of its result as before,
+  and when the user named an earlier recording, say that this server cannot
+  compare the two.
+- For the size of a bearing line, quote `envelope_line_amplitude` with the
+  result's `amplitude_unit`; when that is null, say that no unit was declared.
+  When `envelope_line_reading` is `lower_bound`, say that the line can be
+  larger. Compare recordings by this amplitude only, and only when both
+  readings are `interpolated` and in the same unit: `line_amplitude` and
+  `level_db` come from one spectrum bin and grow with the record length. A
+  line whose frequency wanders reads lower in a longer record.
+- `envelope_modulation_depth` is that amplitude divided by the mean of the
+  envelope. Quote it as a ratio without a unit, and do not rate it or set a
+  limit for it: a small value does not establish that the machine is healthy,
+  a large one is not evidence of damage, and a value above 1 is not a depth.
+  Null in these fields means that no value is available, never 0.
+- In a `diagnose_vibration` result, read the `status` of `asset_history` first:
+  the block says how the declared measurement point changed over its recorded
+  acquisitions. Quote its `statement` and claim no more than it says, with its
+  `remedy` when there is one. Unless the `status` is `assessed`, no history was
+  assessed, which does not establish that the machine is healthy or unchanged.
+  When `provisional` is true, say that the classification is provisional.
+- Give each `pattern` in its `bearing_lines` as returned; none names a fault or
+  the condition of the bearing. `absent`: every one of the last acquisitions
+  tested the line and none supports it, which is not evidence that the bearing
+  is free of defects. `not_assessed`: at least one of them did not test it,
+  which is not a negative result. Say that an `emerging` or `increasing` line
+  is above its reference in the latest assessed acquisition only when
+  `latest_relative_present` is true; that acquisition is the diagnosed record
+  only when `this_record` is `latest`.
+- The history changes neither the evidence strength nor the recommendations:
+  give its `suggested_verification` beside them when there is one.
+- `envelope_quantity` says in `used` what the history's envelope values are:
+  `line_amplitude` there means a reading like `envelope_line_amplitude`, and
+  `spectrum_bin` one like the row's own `line_amplitude`. Never put the two in
+  one series or comparison.
+- An older server returns none of these fields: leave them out.
 - If a `check_bearing_faults` result, or a non-null `bearing_faults` block of
   a `diagnose_vibration` result, has no `claim` field, the server predates
   the bearing claim: infer or relay no bearing fault type or bearing
@@ -188,8 +282,8 @@ Its `overall_diagnosis` contains the claim's sentence
 ("Bearing analysis: ..."), and the "Bearing" entries of its `recommendations`
 are the claim's actions: quote them when its `bearing_faults` block carries a
 `claim`. Its `evidence_strength` (`none`, `weak`, `moderate`, `strong`)
-counts the findings of every analysis that ran, the ISO zone among them: it
-is not a probability and not the strength of a bearing finding.
+counts the ISO zone only, not bearing lines or anomaly labels (older servers
+count them): it is not a probability and not the strength of a bearing finding.
 
 The rule of Step 5 for a result without a `claim` field applies to this
 result too.

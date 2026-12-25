@@ -14,9 +14,67 @@ class SpectralPeak(BaseModel):
 
     frequency_hz: float = Field(description="Peak frequency in Hz")
     magnitude: float = Field(description="Peak magnitude (linear)")
-    magnitude_db: float = Field(description="Peak magnitude in dB (relative to max)")
+    magnitude_db: float = Field(
+        description=(
+            "Peak level in dB relative to the tool's reference: the strongest "
+            "listed peak in analyze_fft, the largest value of the spectrum in "
+            "analyze_envelope and compute_power_spectral_density"
+        )
+    )
     note: str = Field(
-        default="", description="Optional annotation (e.g. harmonic label)"
+        default="",
+        description=(
+            "Text about the peak. In analyze_fft and analyze_envelope: the "
+            "amplitude of the line in the unit of the signal and its "
+            "frequency, or what limits that reading. Empty in "
+            "compute_power_spectral_density"
+        ),
+    )
+    amplitude: Optional[float] = Field(
+        default=None,
+        description=(
+            "Amplitude of the spectral line in the unit of the signal (see "
+            "amplitude_unit of the result), the number the note states: in "
+            "analyze_fft the amplitude of the sine, in analyze_envelope the "
+            "amplitude of that oscillation of the envelope. For a stationary line "
+            "it is the same for any record length, and it does not depend on where "
+            "the line falls between two frequency bins; magnitude is the value of "
+            "the peak bin on the tool's own scale, which in analyze_envelope grows "
+            "with the number of samples. With amplitude_reading `interpolated` it "
+            "is interpolated between frequency bins; with `lower_bound` it is the "
+            "largest bin corrected for the window gain, which for a single line can "
+            "be up to 18 % below the line in analyze_fft and 15 % in "
+            "analyze_envelope. "
+            "None when the peak is not read as a line of its own "
+            "(amplitude_reading `unresolved` or `sidelobe`) and in "
+            "compute_power_spectral_density"
+        ),
+    )
+    interpolated_frequency_hz: Optional[float] = Field(
+        default=None,
+        description=(
+            "Frequency of the line (Hz), interpolated between frequency bins. "
+            "None unless amplitude_reading is `interpolated`: frequency_hz is "
+            "the frequency of the peak bin"
+        ),
+    )
+    amplitude_reading: Optional[
+        Literal["interpolated", "lower_bound", "unresolved", "sidelobe"]
+    ] = Field(
+        default=None,
+        description=(
+            "How the peak was read as a line. `interpolated`: amplitude and "
+            "interpolated_frequency_hz estimate the line. The note can add that the "
+            "sidelobes of a stronger line put up to a stated amount in these bins; "
+            "that bound has no typed field, so read the note before comparing a "
+            "weak peak. `lower_bound`: the estimate does not hold (the note says "
+            "why) and amplitude is the largest bin corrected for the window gain, "
+            "for a single line a lower bound. `unresolved`: the peak is within "
+            "two bins of a stronger line and includes part of it; no amplitude. "
+            "`sidelobe`: the peak is within the window sidelobes of a stronger "
+            "line and is not a separate line; no amplitude. None in "
+            "compute_power_spectral_density"
+        ),
     )
 
 
@@ -27,7 +85,10 @@ class FFTResult(BaseModel):
     Use generate_fft_report() for visual inspection."""
 
     top_peaks: list[SpectralPeak] = Field(
-        description="Top spectral peaks sorted by magnitude"
+        description=(
+            "Up to 20 spectral lines of the analyzed range (local maxima), "
+            "sorted by frequency"
+        )
     )
     peak_frequency: float = Field(description="Dominant peak frequency (Hz)")
     peak_magnitude: float = Field(description="Dominant peak magnitude")
@@ -39,6 +100,14 @@ class FFTResult(BaseModel):
     sampling_rate: float = Field(description="Sampling frequency (Hz)")
     num_samples: int = Field(description="Number of analyzed samples")
     frequency_resolution: float = Field(description="Frequency resolution (Hz)")
+    amplitude_unit: Optional[str] = Field(
+        default=None,
+        description=(
+            "Unit of each peak's amplitude: the declared unit of the signal ('g', "
+            "'m/s2', 'mm/s' or 'm/s'). None when no unit is declared: the "
+            "amplitudes are then in the stored signal's own numbers"
+        ),
+    )
 
 
 class EnvelopeResult(BaseModel):
@@ -65,6 +134,14 @@ class EnvelopeResult(BaseModel):
             "frequencies are assumed — compare against frequencies computed "
             "for the actual bearing and shaft speed."
         )
+    )
+    amplitude_unit: Optional[str] = Field(
+        default=None,
+        description=(
+            "Unit of each peak's amplitude: the declared unit of the signal ('g', "
+            "'m/s2', 'mm/s' or 'm/s'). None when no unit is declared: the "
+            "amplitudes are then in the stored signal's own numbers"
+        ),
     )
 
 
@@ -182,7 +259,15 @@ class AnomalyPredictionResult(BaseModel):
         ),
     )
     overall_health: str = Field(
-        description="Overall health status: 'Healthy', 'Suspicious', 'Faulty' (thresholded on anomaly_ratio: <0.1, <0.3, >=0.3)"
+        description=(
+            "A label of anomaly_ratio, the share of segments outside the pattern the "
+            "model learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' "
+            "from 0.3. The cut-offs are fixed, not calibrated to this model. The "
+            "label does not identify a fault: a sound machine can get 'Suspicious' or "
+            "'Faulty' too, for example after a change of speed, load or sensor "
+            "mounting, or with a model trained on another machine. 'Healthy' does not "
+            "show that the machine is free of faults."
+        )
     )
     library_version_differences: Optional[dict[str, dict[str, str]]] = Field(
         None,
@@ -734,6 +819,15 @@ class BearingClaim(BaseModel):
     policy_version: int = Field(
         description="Version of the rules that map the evidence to a claim"
     )
+    condition_evidence: Literal["not_assessed"] = Field(
+        "not_assessed",
+        description=(
+            "What this result says about the bearing's condition. 'not_assessed', the "
+            "only value today: the check reports which lines are present, and a "
+            "bearing in good condition can show them too. The bearing evidence is "
+            "experimental. Other values may be added."
+        ),
+    )
 
 
 class BearingFaultCheckResult(BaseModel):
@@ -779,6 +873,7 @@ class BearingFaultCheckResult(BaseModel):
             "controlled_union_v1 rule only, that rule's combined test accepts its "
             "further lines). It is line evidence on one envelope spectrum, not a "
             "named fault: claim.level decides what may be said about a fault type."
+            " A bearing in good condition can have supported lines too."
         )
     )
     detected_frequency_hz: Optional[float] = Field(
@@ -792,7 +887,9 @@ class BearingFaultCheckResult(BaseModel):
         None,
         description=(
             "Envelope amplitude of the detected line (the same value as "
-            "line_amplitude); None when detected is false"
+            "line_amplitude); None when detected is false. It is the value of one "
+            "bin of the windowed envelope spectrum and grows with the record "
+            "length: envelope_line_amplitude does not"
         ),
     )
     deviation_pct: Optional[float] = Field(
@@ -824,8 +921,9 @@ class BearingFaultCheckResult(BaseModel):
             "supported by that rule's combined test with no line counted: state "
             "supported, aggregate_corroboration.basis combined), 'moderate' "
             "(supported, one counted corroborating line), 'high' (supported, two "
-            "or more). It counts lines of one envelope spectrum: it is not a "
-            "probability, and it does not confirm a fault."
+            "or more). "
+            "It counts lines of one envelope spectrum: it does not grade the bearing's "
+            "condition, it is not a probability, and it does not confirm a fault."
             " Each grade describes this hypothesis's own line test only and does not "
             "rank one hypothesis against another: in several_types, a higher grade "
             "does not make one type more likely than another."
@@ -868,7 +966,14 @@ class BearingFaultCheckResult(BaseModel):
         ),
     )
     line_amplitude: Optional[float] = Field(
-        None, description="Envelope amplitude at line_peak_hz; None when not testable"
+        None,
+        description=(
+            "Envelope amplitude at line_peak_hz; None when not testable. "
+            "It grows with the record length and the sampling rate: compare it only "
+            "between recordings that share both. It is the value of one bin of the "
+            "windowed envelope spectrum: envelope_line_amplitude gives the line in "
+            "the unit of the signal."
+        ),
     )
     level_db: Optional[float] = Field(
         None,
@@ -877,7 +982,8 @@ class BearingFaultCheckResult(BaseModel):
             "whether or not the line is significant: compare it with threshold_db. "
             "It can exceed threshold_db while state is absent when the strongest "
             "bin lies on the edge of the search window, where a line outside the "
-            "window leaks in. None when not testable."
+            "window leaks in. None when not testable. "
+            "It also grows with the record length."
         ),
     )
     threshold_db: Optional[float] = Field(
@@ -913,6 +1019,54 @@ class BearingFaultCheckResult(BaseModel):
             "this hypothesis's detected line"
         ),
     )
+    envelope_line_amplitude: Optional[float] = Field(
+        None,
+        description=(
+            "Amplitude of the envelope line at line_peak_hz, read on the whole "
+            "record, in the unit of the signal (amplitude_unit of the summary): "
+            "the amplitude of that oscillation of the envelope. For a stationary "
+            "line it does not grow with the record length, unlike magnitude and "
+            "line_amplitude; a line whose frequency wanders over the record "
+            "(bearing slip, speed drift) reads lower as the record grows. Given "
+            "when state is supported, unconfirmed or shared, the states in which "
+            "the check read a significant line; None when state is absent or "
+            "not_testable. It is the amplitude of one line of one envelope "
+            "spectrum: no state, outcome or claim depends on it, no threshold "
+            "applies to it, and it does not grade the bearing's condition."
+        ),
+    )
+    envelope_line_reading: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        None,
+        description=(
+            "`interpolated` when envelope_line_amplitude was interpolated between "
+            "frequency bins; `lower_bound` when it could not be and the value is "
+            "the largest bin corrected for the window gain, which for a single line "
+            "can be up to 15 % below the line; None without "
+            "envelope_line_amplitude."
+        ),
+    )
+    envelope_modulation_depth: Optional[float] = Field(
+        None,
+        description=(
+            "envelope_line_amplitude divided by the mean of the envelope of the "
+            "record, both read on the band-pass filtered record of this check (its "
+            "envelope analysis band): a ratio with no unit, which the unit and the "
+            "gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f "
+            "t)) with both sidebands inside the band it is the modulation depth m; "
+            "with one sideband outside the band it is about half of m. The envelope "
+            "of a train of short impacts is not sinusoidal and its lines can exceed "
+            "the mean (up to about twice it): a value above 1 is not a depth. The "
+            "mean is that of everything the band holds, so noise and other "
+            "components in the band lower the value. Given only when "
+            "envelope_line_reading is `interpolated`; None in every other case "
+            "(state absent or not_testable, or an amplitude that is a lower bound), "
+            "never 0 for a value that was not read. A small value is not evidence "
+            "that the bearing is healthy and a large value is not evidence of "
+            "damage: no state, outcome, claim or recommendation depends on it, no "
+            "threshold or level applies to it, and it does not grade the bearing's "
+            "condition."
+        ),
+    )
 
 
 class BearingGeometry(BaseModel):
@@ -921,6 +1075,272 @@ class BearingGeometry(BaseModel):
     pitch_diameter_mm: float
     contact_angle_deg: float
     provenance: Literal["catalog", "explicit_geometry"]
+
+
+# The declared-speed block of a bearing summary: the result of
+# diagnostics.speed_check.check_declared_speed. Each description is the text of
+# that module's FIELD_DESCRIPTIONS, word for word (tests/
+# test_bearing_check_speed_block.py compares them); this module imports nothing
+# from the package, so the texts are repeated here.
+class BearingSpeedCheck(BaseModel):
+    status: Literal[
+        "consistent", "deviates", "not_observed", "ambiguous", "unconfirmed"
+    ] = Field(
+        description=(
+            "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: "
+            "what this recording's own spectrum says about the declared shaft speed."
+        )
+    )
+    declared_rpm: float = Field(
+        description=(
+            "The shaft speed this check was given. Every frequency in this result "
+            "was computed for it."
+        )
+    )
+    declared_source: Literal["measured", "nominal", "estimated", "not_stated"] = Field(
+        description=(
+            "How the declared speed was obtained, as stated with the measurement or "
+            "the measurement point: `measured`, `nominal`, `estimated` or "
+            "`not_stated`. The server never guesses it."
+        )
+    )
+    estimated_rpm: Optional[float] = Field(
+        description=(
+            "A speed estimated from this recording: the single line found near the "
+            "declared shaft frequency that also has a line at twice or three times "
+            "its frequency. An estimate supported by spectral evidence, not a "
+            "measured speed. Null when no such line was found."
+        )
+    )
+    deviation_pct: Optional[float] = Field(
+        description=(
+            "The estimate against the declared speed, in percent, signed. Null "
+            "without an estimate."
+        )
+    )
+    resolution_pct: float = Field(
+        description=(
+            "One frequency bin of this recording's spectrum, as a percentage of the "
+            "shaft frequency: the finest difference the estimate can show."
+        )
+    )
+    search_tolerance_pct: float = Field(
+        description=(
+            "Half-width of the search around the declared shaft frequency, in percent."
+        )
+    )
+    confirming_harmonics: list[int] = Field(
+        description="Which of 2 and 3 confirmed the line."
+    )
+    statement: str = Field(description="One sentence that says the above in words.")
+
+
+# The baseline block of a bearing summary: the result of
+# diagnostics.baseline_lines.compare_with_baseline. Each description is the
+# text of that module's REASON_FIELD_DESCRIPTIONS, LINE_FIELD_DESCRIPTIONS and
+# FIELD_DESCRIPTIONS, word for word (tests/
+# test_bearing_check_baseline_block.py compares them); this module imports
+# nothing from the package, so the texts are repeated here.
+class BearingBaselineReason(BaseModel):
+    record: Literal["current", "baseline"] = Field(
+        description=(
+            "`current`: found on the current record, graded against the baseline or "
+            "read over the compared duration; every difference between the two "
+            "records is given here, an asset_id or a measurement_point_id that "
+            "differs included. `baseline`: something the baseline itself does not "
+            "declare, or found on it over the compared duration."
+        )
+    )
+    code: str = Field(
+        description=(
+            "The code the comparability rules give this reason, or one of "
+            "`asset_id_differs`, `measurement_point_id_differs` and "
+            "`compared_duration_too_short`."
+        )
+    )
+    detail: str = Field(
+        description=(
+            "The rules' own text for it, with the values compared; for "
+            "`asset_id_differs` and `measurement_point_id_differs`, a sentence that "
+            "names the two values stated; for `compared_duration_too_short`, a "
+            "sentence that names the duration."
+        )
+    )
+
+
+class BearingBaselineLine(BaseModel):
+    label: str = Field(
+        description=("Label of the tested frequency, as the check names it.")
+    )
+    status: Literal[
+        "line_in_both", "line_only_now", "line_only_in_baseline", "no_line_in_either"
+    ] = Field(
+        description=(
+            "`line_in_both`, `line_only_now`, `line_only_in_baseline` or "
+            "`no_line_in_either`. A record has a line when the check's own state for "
+            "this label on the compared part of that record is `supported`; in every "
+            "other state (`unconfirmed`, `shared`, `absent`, or a line the record "
+            "cannot test) it has none here. The status states where a line was read "
+            "and nothing about the machine."
+        )
+    )
+    line_frequency_now_hz: float = Field(
+        description=(
+            "Frequency of the line tested in the current record (Hz), computed for "
+            "its own speed: the expected frequency, or twice the ball spin frequency "
+            "for the rolling element."
+        )
+    )
+    line_frequency_in_baseline_hz: float = Field(
+        description=(
+            "Frequency of the line tested in the baseline record (Hz), computed for "
+            "the baseline's own speed. On the explicit-frequencies route it is the "
+            "frequency given, scaled by the ratio of the two speeds."
+        )
+    )
+    compared_state_now: BearingEvidenceState = Field(
+        description=(
+            "The check's state for this label on the compared part of the current "
+            "record. When the current record is longer than the baseline, that part "
+            "is its first compared_duration_s seconds, and this state can differ "
+            "from the state in the check's own row, which describes the whole record."
+        )
+    )
+    compared_state_in_baseline: BearingEvidenceState = Field(
+        description=(
+            "The state the same check gives this label on the compared part of the "
+            "baseline record, at the baseline's own speed."
+        )
+    )
+    amplitude_now: Optional[float] = Field(
+        description=(
+            "Amplitude of the envelope line in the compared part of the current "
+            "record, in the unit of that record; null without a line. It does not "
+            "grow with the record length, unlike line_amplitude."
+        )
+    )
+    amplitude_in_baseline: Optional[float] = Field(
+        description=(
+            "Amplitude of the envelope line in the compared part of the baseline "
+            "record, in the unit of that record; null without a line."
+        )
+    )
+    reading_now: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        description=(
+            "`interpolated` when the amplitude was interpolated between frequency "
+            "bins; `lower_bound` when it could not be and the value is the largest "
+            "bin, which for a single line can be up to 15 % below the line; null "
+            "without a line."
+        )
+    )
+    reading_in_baseline: Optional[Literal["interpolated", "lower_bound"]] = Field(
+        description=("The same for the baseline record.")
+    )
+    ratio_db: Optional[float] = Field(
+        description=(
+            "20 log10 of the current amplitude over the baseline amplitude, both in "
+            "the unit of the baseline; null unless both records have a line and both "
+            "amplitudes were interpolated. No threshold applies to it. Repeated "
+            "recordings of a machine in which nothing has changed also give ratios "
+            "that differ from 0 dB."
+        )
+    )
+    statement: str = Field(
+        description=("One sentence that restates the numbers of this row.")
+    )
+
+
+class BearingBaselineComparison(BaseModel):
+    baseline_signal_id: str = Field(
+        description=("The stored signal the current record was compared with.")
+    )
+    status: Literal["compared", "not_comparable"] = Field(
+        description=(
+            "`compared` when the two records do not state different asset_id or "
+            "measurement_point_id values, the comparability rules of the asset "
+            "history grade the current record against the baseline, and the baseline "
+            "itself, as comparable, and the compared duration lets the check test at "
+            "least one frequency; otherwise `not_comparable`, with the reasons and "
+            "with no line, no amplitude and no ratio."
+        )
+    )
+    rpm_now: float = Field(
+        description=(
+            "The shaft speed of the current record: the rpm this check was given."
+        )
+    )
+    rpm_in_baseline: Optional[float] = Field(
+        description=(
+            "The shaft speed stored with the baseline record; null when it stores "
+            "none. The speed of the current record is never used in its place."
+        )
+    )
+    length_now_s: float = Field(
+        description=("Length of the current record, in seconds.")
+    )
+    length_in_baseline_s: float = Field(
+        description=("Length of the baseline record, in seconds.")
+    )
+    compared_duration_s: Optional[float] = Field(
+        description=(
+            "The duration both records were read over, in seconds: the length of the "
+            "shorter one. Each record is read over its first compared_duration_s "
+            "seconds (its compared part), because a line whose frequency wanders "
+            "over the record reads lower on a longer record. Null when a different "
+            "asset_id or measurement_point_id, or the comparability rules, stopped "
+            "the comparison."
+        )
+    )
+    compared_duration_statement: Optional[str] = Field(
+        description=(
+            "One sentence saying that both records were read over their first "
+            "compared_duration_s seconds and which record was shortened to that "
+            "duration, given only when their lengths differ; null otherwise."
+        )
+    )
+    unit_now: Optional[str] = Field(
+        description=("Declared unit of the current record; null when not declared.")
+    )
+    unit_in_baseline: Optional[str] = Field(
+        description=("Declared unit of the baseline record; null when not declared.")
+    )
+    amplitude_conversion_factor: Optional[float] = Field(
+        description=(
+            "Factor from the unit of the current record to the unit of the baseline, "
+            "applied to the current amplitude inside each ratio; null when both "
+            "records declare the same unit or the records are not comparable."
+        )
+    )
+    reasons: list[BearingBaselineReason] = Field(
+        description=(
+            "Why the records are not comparable: an asset_id or a "
+            "measurement_point_id that the two records state with different values, "
+            "every qualification the comparability rules give, in their words, or "
+            "that the compared duration is too short for the check. Empty when "
+            "compared."
+        )
+    )
+    not_compared: list[str] = Field(
+        description=(
+            "Declarations that were not compared because one record or both do not "
+            "state them (asset_id, measurement_point_id, sensor_id, operating_state, "
+            "load). That is not counted as a difference, and nothing here checked "
+            "it. With asset_id or measurement_point_id in the list, that both "
+            "records come from the same machine, or from the same measurement point, "
+            "is the caller's statement only."
+        )
+    )
+    lines: list[BearingBaselineLine] = Field(
+        description=(
+            "One row per frequency the check tests, in the order of the check. Empty "
+            "when the records are not comparable."
+        )
+    )
+    limitation: str = Field(
+        description=(
+            "What one baseline recording cannot show. The same sentence always."
+        )
+    )
 
 
 class BearingFaultsSummary(BaseModel):
@@ -1039,6 +1459,39 @@ class BearingFaultsSummary(BaseModel):
             "level, conditions, limitations and the acquisition eligibility the "
             "signal's own metadata declares. most_likely_fault, "
             "most_likely_fault_canonical and overall_assessment follow it."
+        ),
+    )
+    speed_check: Optional[BearingSpeedCheck] = Field(
+        None,
+        description=(
+            "What this recording's own spectrum says about the declared shaft speed "
+            "(rpm). A report only: no other field of this result depends on it, and "
+            "every frequency is computed for the declared speed. None when the record "
+            "cannot be given to this check."
+        ),
+    )
+    baseline_comparison: Optional[BearingBaselineComparison] = Field(
+        None,
+        description=(
+            "Only with baseline_signal_id: the envelope line at each tested "
+            "frequency in this record and in one baseline record of the same "
+            "machine, each read at that record's own speed and both over the "
+            "duration of the shorter record, as amplitudes in the unit of the "
+            "signal and their ratio in dB. Numbers only: no other "
+            "field of this result depends on it, no threshold applies, and a "
+            "ratio says nothing about why two records differ. Given only when the "
+            "two records do not state different machines or measurement points and "
+            "the comparability rules of the asset history allow them to be "
+            "compared; otherwise it names the reasons. None without "
+            "baseline_signal_id."
+        ),
+    )
+    amplitude_unit: Optional[str] = Field(
+        None,
+        description=(
+            "Unit of envelope_line_amplitude in fault_checks: the declared unit of "
+            "the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is "
+            "declared: the amplitudes are then in the stored signal's own numbers."
         ),
     )
 
@@ -1252,6 +1705,549 @@ class BearingCheckOutcome(BaseModel):
     )
 
 
+AssetHistoryClassification = Literal[
+    "no_change",
+    "isolated_episode",
+    "unconfirmed_single_acquisition",
+    "persistent_change",
+]
+
+
+class DiagnosisHistoryReference(BaseModel):
+    """The reference the asset history compared against, as the ledger gives it."""
+
+    kind: Literal["automatic_window", "declared_baseline"] = Field(
+        description=(
+            "`declared_baseline`: the measurements somebody declared as the healthy "
+            "reference of the point (declare_healthy_baseline). `automatic_window`: "
+            "the first comparable acquisitions of the point, which nobody declared "
+            "healthy."
+        )
+    )
+    health_declared: bool = Field(
+        description=(
+            "True only for a declared baseline. When False, the reference shows what "
+            "the point looked like in its first comparable acquisitions and nothing "
+            "about its condition then: no change means unchanged against those "
+            "recordings."
+        )
+    )
+    count: int = Field(description="Acquisitions in the reference.")
+    acquired_from: Optional[str] = Field(
+        description="acquired_at of the first reference acquisition; null without one."
+    )
+    acquired_to: Optional[str] = Field(
+        description="acquired_at of the last reference acquisition; null without one."
+    )
+    provisional: bool = Field(
+        description=(
+            "True when the point has fewer usable acquisitions than the automatic "
+            "window asks for plus one, so the reference is every usable acquisition "
+            "but the latest."
+        )
+    )
+    statistics_quality: Optional[Literal["relative_only", "provisional", "full"]] = (
+        Field(
+            description=(
+                "The ledger's label for the size of the reference: `relative_only` "
+                "(fewer than 6 acquisitions), `provisional` (6 to 9) or `full` (10 or "
+                "more); null for an empty reference."
+            )
+        )
+    )
+
+
+class DiagnosisHistoryLineage(BaseModel):
+    """Which stored snapshots the asset history scored, as the ledger gives it."""
+
+    is_current: bool = Field(
+        description=(
+            "False when the assessment was made on a processing lineage of the "
+            "stored snapshots other than the current one. The amplitude indicators "
+            "are then classified as recorded and the bearing evidence is not "
+            "classified (basis `legacy`)."
+        )
+    )
+    stale_context: int = Field(
+        description=(
+            "Evaluated acquisitions scored from a snapshot computed under a "
+            "previous declaration of the point or the measurement; 0 when every "
+            "one was scored under its current declaration."
+        )
+    )
+    covered: int = Field(
+        description=(
+            "Evaluated acquisitions (the reference plus the later ones) that "
+            "stale_context is counted out of."
+        )
+    )
+    algorithm_version: Optional[int] = Field(
+        description=(
+            "Algorithm version the snapshots of the lineage assessed record; null "
+            "when they record none."
+        )
+    )
+
+
+class DiagnosisHistoryIndicator(BaseModel):
+    """One amplitude indicator of the asset history: the ledger's numbers."""
+
+    name: str = Field(
+        description=(
+            "`rms`, `peak`, `one_x`, `iso_velocity`, or `envelope_<label>` for the "
+            "envelope amplitude at the tested line of a bearing label."
+        )
+    )
+    available: bool = Field(
+        description=(
+            "False when the ledger could not compare the indicator: it needs a "
+            "usable value in every evaluated acquisition. Then the numbers are null "
+            "and unavailable_reason, missing_in and evaluated say why."
+        )
+    )
+    unit: Optional[str] = Field(
+        description="Unit of the values below; null when not declared or unavailable."
+    )
+    reference_mean: Optional[float] = Field(
+        description="Mean of the reference acquisitions."
+    )
+    reference_std: Optional[float] = Field(
+        description="Standard deviation of the reference acquisitions."
+    )
+    reference_n: Optional[int] = Field(
+        description="Reference acquisitions the mean was taken over."
+    )
+    band_low: Optional[float] = Field(
+        description="Lower edge of the ledger's reference band for this indicator."
+    )
+    band_high: Optional[float] = Field(
+        description="Upper edge of the ledger's reference band for this indicator."
+    )
+    latest: Optional[float] = Field(
+        description=(
+            "Value in the latest assessed acquisition of the point, which is the "
+            "diagnosed record only when this_record is `latest`."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of this indicator against its band. An "
+            "`envelope_<label>` indicator is context: it never drives the overall "
+            "classification, and an envelope amplitude at a fault frequency is not "
+            "bearing evidence on its own."
+        )
+    )
+    unavailable_reason: Optional[str] = Field(
+        description=(
+            "Why the indicator is unavailable, in the ledger's words; null when it is "
+            "available, or when the ledger records no reason."
+        )
+    )
+    missing_in: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions without a usable value of an unavailable "
+            "indicator; null when it is available."
+        )
+    )
+    evaluated: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions (reference plus later ones) missing_in is counted "
+            "out of; null when the indicator is available."
+        )
+    )
+
+
+class DiagnosisHistoryEnvelopeQuantity(BaseModel):
+    """Which stored reading of the envelope one assessment of the asset history
+    uses, the same for every acquisition, and the counts behind it."""
+
+    used: Optional[Literal["line_amplitude", "spectrum_bin"]] = Field(
+        description=(
+            "Which stored reading the `envelope_<label>` indicators and the bearing "
+            "evidence of this assessment hold. `line_amplitude`: the amplitude of "
+            "the envelope oscillation in the unit of the point, used only when every "
+            "evaluated acquisition with bearing labels holds it. `spectrum_bin`: the "
+            "largest bin of the envelope spectrum, which grows with the record "
+            "length. Null when no evaluated acquisition has bearing labels."
+        )
+    )
+    slots_with_line_amplitude: int = Field(
+        description="Evaluated acquisitions that hold the line amplitude."
+    )
+    slots_with_bearing_labels: int = Field(
+        description="Evaluated acquisitions that have bearing labels."
+    )
+    slots_evaluated: int = Field(
+        description="Evaluated acquisitions (reference plus later ones)."
+    )
+    slots_not_interpolated: Optional[dict[str, int]] = Field(
+        description=(
+            "Per label, the evaluated acquisitions whose line amplitude was not "
+            "interpolated: it is the amplitude of the largest bin, which for a "
+            "single line can be up to 15 percent below the line, or the tested "
+            "window holds no bin (amplitude 0, no reading). Null unless used is "
+            "`line_amplitude`."
+        )
+    )
+
+
+class DiagnosisHistoryBearingLine(BaseModel):
+    """The ledger's evidence facts for one bearing label, and one word for them."""
+
+    label: str = Field(description="The bearing label, as the ledger names it.")
+    basis: Literal["reference_relative", "legacy", "unavailable"] = Field(
+        description=(
+            "`reference_relative`: classified against the reference band. `legacy`: "
+            "recorded by an earlier algorithm version and not classified. "
+            "`unavailable`: not classifiable; the criterion says why. Neither legacy "
+            "nor unavailable is a negative result."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of the label; null unless the basis is "
+            "`reference_relative`. `no_change` is not evidence that the bearing is "
+            "free of defects, and `persistent_change` is supported bearing evidence "
+            "above the reference band in the acquisitions the criterion counts, not "
+            "a confirmed fault."
+        )
+    )
+    reference_present: Optional[int] = Field(
+        description=(
+            "Reference acquisitions in which the snapshots record the line as "
+            "supported, out of reference_count; null on the legacy basis."
+        )
+    )
+    reference_tested: Optional[int] = Field(
+        description=(
+            "Reference acquisitions whose snapshot tested the line, out of "
+            "reference_count; null on the legacy basis. A snapshot tested the line "
+            "when it holds a bearing block for the label and does not record the "
+            "line as not testable. An acquisition that did not test the line says "
+            "nothing about it. When it is below reference_count, the line was not "
+            "looked for in every reference acquisition."
+        )
+    )
+    reference_count: int = Field(description="Acquisitions in the reference.")
+    present_in_last_k: int = Field(
+        description=(
+            "Of the last k acquisitions, those in which the snapshots record the "
+            "line as supported: a raw count, not the classification."
+        )
+    )
+    tested_in_last_k: int = Field(
+        description=(
+            "Of the last k acquisitions, those whose snapshot tested the line (see "
+            "reference_tested). When it is below k, the line was not looked for in "
+            "every one of the last acquisitions."
+        )
+    )
+    k: int = Field(description="The last acquisitions scanned for this label.")
+    relative_present_in_last_k: Optional[int] = Field(
+        description=(
+            "Of the relative_k acquisitions compared, those in which the line is "
+            "supported and its envelope amplitude is above the reference band; null "
+            "unless the basis is `reference_relative`."
+        )
+    )
+    relative_k: Optional[int] = Field(
+        description=(
+            "Acquisitions among the last k that were compared with the reference; "
+            "one that was not compared is unknown, never counted as absent. Null "
+            "unless the basis is `reference_relative`."
+        )
+    )
+    latest_relative_present: Optional[bool] = Field(
+        description=(
+            "Whether, in the latest assessed acquisition, the line is supported and "
+            "its envelope amplitude is above the reference band. Null when that "
+            "acquisition was not compared with the reference, or the basis is not "
+            "`reference_relative`; null is unknown, never absent."
+        )
+    )
+    envelope_classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The ledger's classification of the indicator `envelope_<label>` (the "
+            "same value as in indicators); null when the ledger classified none. "
+            "An envelope amplitude at a fault frequency is not bearing evidence on "
+            "its own."
+        )
+    )
+    criterion: str = Field(description="The ledger's criterion for this label.")
+    pattern: Literal[
+        "stable",
+        "emerging",
+        "increasing",
+        "unconfirmed",
+        "absent",
+        "not_assessed",
+        "not_classified",
+    ] = Field(
+        description=(
+            "One word for the combination of the facts of this row; it adds no "
+            "threshold and is derived from these fields alone: basis, "
+            "classification, reference_present, reference_tested, reference_count, "
+            "present_in_last_k, tested_in_last_k, k and envelope_classification "
+            "(present means a count above zero). "
+            "`not_classified`: the basis is `legacy` or `unavailable`. `increasing`: "
+            "classified `persistent_change`, present in the reference. `emerging`: "
+            "classified `persistent_change`, present in no reference acquisition, "
+            "with a reference in which every acquisition tested the line. "
+            "`unconfirmed`: classified `unconfirmed_single_acquisition` or "
+            "`isolated_episode`; classified `persistent_change`, present in no "
+            "reference acquisition, with a reference in which at least one "
+            "acquisition did not test the line; or "
+            "classified `no_change` while present in the last acquisitions, unless "
+            "the row is `stable`. `stable`: classified `no_change`, present in the "
+            "reference and in the last acquisitions, with envelope_classification "
+            "`no_change`: a component this measurement point already showed in its "
+            "reference. `absent`: classified `no_change`, tested in every one of the "
+            "last k acquisitions and supported in none; this is not evidence that "
+            "the bearing is free of defects. `not_assessed`: classified `no_change`, "
+            "supported in none of the last k acquisitions, at least one of which did "
+            "not test the line. Neither `emerging` nor `increasing` says that the "
+            "latest acquisition is above the reference band: a persistent change is "
+            "a run of consecutive acquisitions among the last k, and "
+            "latest_relative_present says what the latest one holds. `not_assessed` "
+            "and `not_classified` are never a negative result and say nothing about "
+            "the machine. No word names a fault or a condition of the bearing."
+        )
+    )
+
+
+class DiagnosisHistoryQualification(BaseModel):
+    """One comparability qualification code and how many acquisitions carry it."""
+
+    code: str = Field(description="The comparability rules' code.")
+    count: int = Field(description="Acquisitions of the point that carry the code.")
+
+
+class DiagnosisHistoryComparability(BaseModel):
+    """How comparable the point's acquisitions are, as counts."""
+
+    comparable: int = Field(description="Acquisitions graded comparable.")
+    qualified: int = Field(
+        description="Acquisitions used with a qualification (see qualifications)."
+    )
+    non_comparable: int = Field(
+        description="Acquisitions the ledger left out of the assessment."
+    )
+    qualifications: list[DiagnosisHistoryQualification] = Field(
+        description="Each qualification code with its count."
+    )
+    capture_left_out: Optional[int] = Field(
+        description=(
+            "Evaluated acquisitions whose sampling rate or capture duration differs "
+            "from the reference, or is not recorded: the bearing evidence does not "
+            "compare them. Null unless the status is `assessed`."
+        )
+    )
+    capture_reasons: Optional[dict[str, int]] = Field(
+        description=(
+            "Those acquisitions by reason (`sampling_rate_differs`, "
+            "`capture_duration_differs`, `capture_not_recorded`); one acquisition "
+            "can carry two. Null unless the status is `assessed`."
+        )
+    )
+    capture_list_truncated: Optional[bool] = Field(
+        description=(
+            "True when the ledger lists fewer such acquisitions than it found, so "
+            "capture_left_out and capture_reasons count the listed ones only. Null "
+            "unless the status is `assessed`."
+        )
+    )
+
+
+class DiagnosisHistoryParameters(BaseModel):
+    """The two assessment settings the diagnosis used, the defaults of
+    assess_asset_change."""
+
+    reference_measurements: int = Field(
+        description="Size of the automatic reference window."
+    )
+    last_k: int = Field(
+        description="Latest acquisitions listed and scanned for bearing evidence."
+    )
+
+
+class DiagnosisAssetHistory(BaseModel):
+    """The change assessment of the signal's measurement point, from the asset
+    history, or why none was made.
+
+    The asset history compares the recorded acquisitions of one measurement
+    point with a reference (assess_asset_change). This block is that
+    assessment in compact form, for the point the diagnosed signal declares.
+    It is a report: no other field of the diagnosis depends on it.
+    """
+
+    status: Literal[
+        "assessed",
+        "insufficient_history",
+        "processing_not_homogeneous",
+        "not_found",
+        "no_measurement_point",
+        "unavailable",
+    ] = Field(
+        description=(
+            "`assessed`: the asset history classified the change of the point. "
+            "`insufficient_history`: too few usable acquisitions (available, "
+            "required, remedy). `processing_not_homogeneous`: no processing lineage "
+            "covers every evaluated acquisition (remedy). `not_found`: the asset "
+            "history has no such asset or point (remedy). `no_measurement_point`: "
+            "the signal declares no asset_id and measurement_point_id (remedy). "
+            "`unavailable`: the asset history could not be read or assessed. Only "
+            "`assessed` holds an assessment; every other status says nothing about "
+            "the machine."
+        )
+    )
+    asset_id: Optional[str] = Field(
+        description="The asset the signal declares; null when it declares none."
+    )
+    measurement_point_id: Optional[str] = Field(
+        description=(
+            "The measurement point the signal declares; null when it declares none."
+        )
+    )
+    statement: str = Field(
+        description=(
+            "Server sentences: quote them, never restate them more strongly. For "
+            "`assessed`: the classification with its counts, one sentence for each "
+            "reason that makes it provisional (see provisional), what the reference "
+            "is and, when this record is not the latest assessed acquisition, that "
+            "the history describes the point up to its latest assessed acquisition. "
+            "For every other status: that no historical evidence was assessed, why, "
+            "and that this says nothing about the condition of the machine."
+        )
+    )
+    provisional: Optional[bool] = Field(
+        description=(
+            "True when the classification is provisional because of the snapshots "
+            "it was scored from: lineage.stale_context is above 0 (some evaluated "
+            "acquisitions were scored from snapshots computed under a previous "
+            "declaration, so the classification does not reflect the current "
+            "declaration yet) or lineage.is_current is false. The statement then "
+            "says so, and assess_asset_change says what re-processing needs. False "
+            "otherwise; null unless the status is `assessed`. It is not "
+            "reference.provisional, which is about the size of the reference."
+        )
+    )
+    reference: Optional[DiagnosisHistoryReference] = Field(
+        description=(
+            "The reference the history compared against; null for `not_found`, "
+            "`no_measurement_point` and `unavailable`."
+        )
+    )
+    lineage: Optional[DiagnosisHistoryLineage] = Field(
+        description=(
+            "Which stored snapshots the assessment scored, as the asset history "
+            "gives it; null unless the status is `assessed`."
+        )
+    )
+    this_record: Optional[
+        Literal["latest", "earlier", "not_among_assessed", "not_identified"]
+    ] = Field(
+        description=(
+            "Where the diagnosed record stands in the history, by its measurement "
+            "id: `latest` (the latest assessed acquisition), `earlier` (one of the "
+            "last acquisitions the assessment lists, not the latest), "
+            "`not_among_assessed` (not among them: a reference acquisition, an older "
+            "one, one left out, or a record the history does not hold) or "
+            "`not_identified` (the signal carries no measurement id). Unless it is "
+            "`latest`, the assessment describes the point up to its latest assessed "
+            "acquisition, not this record. Null unless the status is `assessed`."
+        )
+    )
+    classification: Optional[AssetHistoryClassification] = Field(
+        description=(
+            "The asset history's overall classification, unchanged; null unless the "
+            "status is `assessed`. `no_change` is not evidence that the machine is "
+            "free of defects."
+        )
+    )
+    direction: Optional[str] = Field(
+        description=(
+            "`increase` or `decrease` of the driving amplitude indicator; null "
+            "without one."
+        )
+    )
+    sudden: Optional[bool] = Field(
+        description=(
+            "Whether a driving amplitude indicator stepped by more than twice its "
+            "band half-width between consecutive acquisitions; null unless the "
+            "status is `assessed`."
+        )
+    )
+    criterion: Optional[str] = Field(
+        description=(
+            "The asset history's criterion for the classification, in its words; "
+            "null unless the status is `assessed`."
+        )
+    )
+    indicators_driving: list[str] = Field(
+        description=(
+            "The indicators that give the classification (`evidence_<label>` for "
+            "bearing evidence); empty for `no_change` and for every other status."
+        )
+    )
+    indicators: list[DiagnosisHistoryIndicator] = Field(
+        description=(
+            "Each amplitude indicator the asset history reports, with its reference "
+            "statistics, band and latest value, or why it is unavailable. Empty "
+            "unless the status is `assessed`."
+        )
+    )
+    envelope_quantity: Optional[DiagnosisHistoryEnvelopeQuantity] = Field(
+        description=(
+            "Which stored reading of the envelope the `envelope_<label>` indicators "
+            "above and the bearing evidence below hold, as the asset history reports "
+            "it; null unless the status is `assessed`."
+        )
+    )
+    bearing_lines: list[DiagnosisHistoryBearingLine] = Field(
+        description=(
+            "The asset history's bearing evidence per label. Empty when the "
+            "snapshots hold no bearing block or the status is not `assessed`."
+        )
+    )
+    comparability: Optional[DiagnosisHistoryComparability] = Field(
+        description=(
+            "Counts of the point's acquisitions per comparability grade and "
+            "qualification code; null for `not_found`, `no_measurement_point` and "
+            "`unavailable`."
+        )
+    )
+    assessment_parameters: Optional[DiagnosisHistoryParameters] = Field(
+        description=(
+            "The settings the asset history was read with; null when it was not "
+            "read (`no_measurement_point`, `unavailable`)."
+        )
+    )
+    suggested_verification: Optional[str] = Field(
+        description=(
+            "At most one verification sentence the asset history calls for. It "
+            "belongs to this block and is not one of the recommendations of the "
+            "diagnosis. Null when none is called for or nothing was assessed."
+        )
+    )
+    remedy: Optional[str] = Field(
+        description=(
+            "How to get an assessment: the asset history's own remedy for "
+            "`insufficient_history` and `processing_not_homogeneous`, its suggestion "
+            "for `not_found`, and the steps that give a signal a history for "
+            "`no_measurement_point`; null otherwise."
+        )
+    )
+    available: Optional[int] = Field(
+        description="Usable acquisitions available (`insufficient_history` only)."
+    )
+    required: Optional[int] = Field(
+        description="Usable acquisitions required (`insufficient_history` only)."
+    )
+    limitation: str = Field(
+        description="What this block is and is not. The same sentence always."
+    )
+
+
 class DiagnosisResult(BaseModel):
     """Full integrated diagnosis pipeline result."""
 
@@ -1295,33 +2291,33 @@ class DiagnosisResult(BaseModel):
             "ISO severity assessment, or a structured refusal "
             "(status='refused' with reason + remedy) when the verdict cannot "
             "be produced honestly — e.g. undeclared signal unit or Nyquist "
-            "below the ISO evaluation band. The other diagnosis blocks "
-            "(spectral, bearing, anomaly) still run."
+            "below the ISO evaluation band. "
+            "The spectral and bearing blocks still run; a named anomaly model also "
+            "needs the declared unit."
         )
     )
     anomaly_detection: Optional[dict[str, Any]] = Field(
         None,
         description=(
-            "Anomaly detection results (health, ratio, score) when a model gave a "
-            "verdict; with status 'not_computed', a reason and a remedy when it could "
-            "not; None when no model was found. A section that is not computed adds no "
-            "evidence."
+            "Anomaly detection results (health, ratio, score) when the model named in "
+            "anomaly_model_name gave a verdict; with status 'not_computed', a reason "
+            "and a remedy when it could not; None when no model was named. A verdict "
+            "is reported, not counted in evidence_strength; neither None nor "
+            "'not_computed' says anything about the machine's condition."
         ),
     )
     overall_diagnosis: str = Field(description="Combined diagnostic text")
     evidence_strength: str = Field(
         description=(
             "Combined evidence across the analyses that ran: 'none', 'weak', "
-            "'moderate', or 'strong'. It counts findings (ISO severity zone C or "
-            "D, the bearing claim, the anomaly model). Severity alone grades it "
-            "'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest "
-            "spectral line at 1x or 2x shaft speed "
-            "is reported in overall_diagnosis as a measurement and is not "
-            "counted. It is not a probability and "
-            "does not identify or confirm a fault type. A bearing finding counts "
-            "once: at claim level single_spectrum_evidence, or qualified from an "
-            "indicated or several_types outcome; a withheld claim and one held "
-            "back as inconclusive count nothing. 'none' means the analyses that "
+            "'moderate', or 'strong'. It counts findings, and only ISO severity "
+            "zone C or D counts as one. Bearing lines and anomaly-model verdicts "
+            "are reported, not counted. "
+            "Severity alone grades it 'weak' (zone C) or 'moderate' "
+            "(zone D), never 'strong'. A strongest spectral line at 1x or 2x "
+            "shaft speed is reported in overall_diagnosis as a measurement and is "
+            "not counted. It is not a probability and "
+            "does not identify or confirm a fault type. 'none' means the analyses that "
             "ran found nothing to count, which does not establish that the "
             "machine is healthy; a bearing check that was not computed "
             "(bearing_check.status 'not_computed') adds nothing and says "
@@ -1347,6 +2343,16 @@ class DiagnosisResult(BaseModel):
             "block was not computed because frequency sets are not "
             "supported by diagnose_vibration in this stage; use "
             "check_bearing_faults(frequencies=...))."
+        ),
+    )
+    asset_history: Optional[DiagnosisAssetHistory] = Field(
+        None,
+        description=(
+            "The change assessment of the signal's measurement point from the asset "
+            "history (the assessment assess_asset_change makes, in compact form), or "
+            "why none was made; diagnose_vibration always sets it. A report only: no "
+            "other field of this result depends on it, and a history that was not "
+            "assessed says nothing about the machine."
         ),
     )
 
@@ -2232,11 +3238,30 @@ class AssetChangeAssessment(BaseModel):
             "label's basis in assessed.evidence is reference_relative; "
             "reference_present, the reference acquisitions with raw presence "
             "out of reference.count, null on a lineage other than the "
-            "current one), capture_comparison (the "
+            "current one; tested_in_last_k and reference_tested, the last K "
+            "and the reference acquisitions whose snapshot tested the label's "
+            "line, that is, holds the label's bearing block and does not "
+            "record the line as not testable, reference_tested null where "
+            "reference_present is; an acquisition that did not test the line "
+            "is unknown, never absent), capture_comparison (the "
             "reference median sampling rate and capture duration, the "
             "tolerance in percent, and the acquisitions whose capture differs "
             "or is not recorded, with their reasons: sampling_rate_differs, "
             "capture_duration_differs, capture_not_recorded), "
+            "envelope_quantity (which stored reading of the envelope the "
+            "envelope indicators and the bearing evidence of this assessment "
+            "use, the same for every acquisition: used is 'line_amplitude', "
+            "the amplitude of the envelope oscillation in the unit of the "
+            "point, 'spectrum_bin', the largest bin of the envelope spectrum, "
+            "which grows with the record length, or null when no evaluated "
+            "acquisition has bearing labels; the line amplitude is used only "
+            "when every evaluated acquisition with bearing labels holds it: "
+            "slots_with_line_amplitude of slots_with_bearing_labels, out of "
+            "slots_evaluated; slots_not_interpolated, per label the evaluated "
+            "acquisitions whose line amplitude was not interpolated: the "
+            "amplitude of the largest bin, which for a single line can be up "
+            "to 15 percent below the line, or a tested window that holds no "
+            "bin (amplitude 0, no reading); null for 'spectrum_bin'), "
             "indicators_unavailable with reasons (an envelope indicator needs "
             "a usable value in every evaluated acquisition: one missing, or "
             "listed in capture_comparison, makes it unavailable while it "

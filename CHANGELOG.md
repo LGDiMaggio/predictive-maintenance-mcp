@@ -8,6 +8,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The asset history stores the amplitude of each envelope line.** New snapshots hold
+  `envelope_line_amplitude` and `envelope_line_reading` beside `envelope_amplitude`, which
+  keeps its value. For a stationary line the new amplitude does not grow with the record
+  length. `assess_asset_change` uses it only when every evaluated acquisition holds it, and
+  the earlier reading otherwise, never both; `observed.envelope_quantity` names the reading
+  used. An existing history is assessed as before until then.
+- **Asset history in the diagnosis.** For a signal that declares a measurement point,
+  `diagnose_vibration` returns the change assessment of `assess_asset_change` in a new block,
+  `asset_history`, and `generate_diagnostic_report` shows it. A missing history is stated as
+  missing and says nothing about the machine. A bearing line is called `absent` only if all of
+  the last acquisitions tested it and none supports it. The block only reads the history, and
+  no other part of the diagnosis depends on it. `assess_asset_change` also returns
+  `tested_in_last_k` and `reference_tested` for each bearing label.
+- **Line amplitudes as numbers.** Each peak of `analyze_fft` and `analyze_envelope` gains
+  `amplitude`, `interpolated_frequency_hz` and `amplitude_reading`, and each result names the
+  unit in `amplitude_unit`. Each row of `check_bearing_faults`, and of the bearing block of
+  `diagnose_vibration`, gains `envelope_line_amplitude`, `envelope_line_reading` and
+  `envelope_modulation_depth`, the ratio of that amplitude to the mean of the envelope. A
+  value that could not be read is null, never 0. A small modulation depth is not evidence of
+  a healthy bearing, and a large one is not evidence of damage. No existing value, state or
+  recommendation changes.
+- `check_bearing_faults` returns two new report-only blocks. No other field of
+  the result depends on either, and neither is computed for the snapshots of
+  the asset history or for the reports.
+  `speed_check`, also in the bearing block of `diagnose_vibration`: what the
+  recording's own spectrum shows near the declared shaft frequency
+  (`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`),
+  with the declared speed, its stated source and one sentence in words. The
+  speed it may give is an estimate supported by spectral evidence, not a
+  measured speed. The source is `nominal` for the nominal speed of a
+  measurement point, the source an import states for exactly the speed used,
+  and `not_stated` otherwise, which includes a speed passed as an argument or
+  declared in a companion file. Every result is still computed for the
+  declared speed.
+  `baseline_comparison`, only with the new optional `baseline_signal_id`, one
+  stored baseline record of the same machine: for each tested frequency, the
+  amplitude of the envelope line in the checked record and in the baseline, in
+  the unit of the signal, and their ratio in dB, each record read at its own
+  shaft speed. Records of different length are both read over the duration of
+  the shorter one, each over its first seconds, and the block says so. The two
+  records are compared only when the comparability rules of the asset history
+  (unit, direction, sensor, speed, operating condition, sampling rate) grade
+  them comparable and that duration is long enough for the check; otherwise
+  the block names the reasons and holds no amplitude and no ratio. A baseline
+  that stores no speed is not compared. Two records that state different
+  machines (`asset_id`) or measurement points (`measurement_point_id`) are
+  not compared; when one record or both state none, the block lists the
+  identifier under `not_compared` and nothing checked that both records come
+  from the same machine. The block reports numbers only and applies no
+  threshold. One baseline recording does not show how much a machine varies
+  when nothing has changed.
 - `diagnose_vibration` accepts a bearing's geometry: the optional `num_balls`,
   `ball_diameter_mm`, `pitch_diameter_mm` and `contact_angle_deg` run the same
   geometry check as `check_bearing_faults`, and an explicit geometry takes
@@ -413,9 +464,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_bearing_faults` and `diagnose_vibration` gain
   `evidence_policy.corroboration_rule` and a per-check
   `aggregate_corroboration`, both null under the default rule.
+- A signal import can state where its shaft speed comes from: the optional
+  `attestation.speed_reference` names a `source` (`measured`, `nominal` or
+  `estimated`) for `defaults.rpm` and, optionally, an `accuracy_pct`, the
+  stated uncertainty of the speed as plus or minus a percentage of its value.
+  `get_signal_info`, `list_signals` and `get_signal_imports` show the
+  statement with the speed it describes. The server records it as given and
+  does not verify it, and no analysis result depends on it.
 - INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 
 ### Changed
+- **`analyze_fft` lists spectral lines instead of the 20 largest bins.**
+  `top_peaks` held the 20 largest bins of the spectrum, so one line filled
+  several entries with its adjacent bins. It now holds up to 20 local maxima:
+  a bin above both its neighbours, both inside the analyzed range. The first
+  and the last bin are never listed, so the skirt of a constant offset next to
+  0 Hz and the skirt of a line above `max_frequency` are not peaks, and a local
+  maximum that the window sidelobes of a stronger line account for is not
+  listed. The list can hold fewer than 20 entries, or none. `magnitude_db` is
+  relative to the strongest listed peak; it was relative to the largest bin.
+  The two differ when the largest bin is not a listed peak: a bin at an end of
+  the range, or a local maximum attributed to the sidelobes of a stronger line.
+  `peak_frequency`, `peak_magnitude`, `rms_spectral` and the `magnitude` of
+  every bin that is still listed are unchanged. The `note` of each peak of
+  `analyze_fft` and `analyze_envelope`, empty before, and the `diagnosis` text
+  of `analyze_envelope` now carry the amplitude statements described under
+  Fixed. The descriptions of `top_peaks`, `magnitude_db` and `note` in the
+  output schema say what the fields now hold. Before 1.0 this is a behavior
+  change: the next release bumps MINOR, per the project's pre-1.0 rule.
+- **Shorter server instructions and tool descriptions.** The texts now fit within 4,096
+  characters to reduce the risk of truncation in MCP clients, while preserving their rules
+  and limitations.
+- The server reports its version when a client connects. An installation from
+  the main branch reports the development version 0.14.0.dev0.
+- **The server supports mcp 2.4.0.** With that SDK release, the text copy of a
+  tool result is compact JSON instead of indented JSON, and tool schemas no
+  longer carry the titles generated from field names; fields, types and
+  descriptions stay the same. The output-size limit of
+  `forecast_asset_indicator` now measures the text the installed SDK writes,
+  so with mcp 2.4.0 a longer horizon can fit within the same limit. With mcp
+  2.4.0, the text `"null"` sent for an optional text argument is no longer read
+  as no value: leave the argument out, or send a JSON `null`. `load_signal`,
+  `declare_measurement_point` and `declare_healthy_baseline` still read it as
+  no value, because they store what they receive. The supported range is
+  unchanged: `mcp>=2.0.0,<3.0.0`.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -446,9 +538,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unreadable, not as missing. In `diagnose_vibration` and
   `generate_diagnostic_report` a refused or unreadable model does not stop the
   diagnosis: the anomaly section is marked as not computed, with its reason,
-  and adds no evidence, so where the models folder holds a model saved by an
-  earlier version the evidence strength can be lower than before until that
-  model is retrained. A different library version is reported in the new
+  and adds no evidence. A different library version is reported in the new
   optional `library_version_differences` field of the `predict_anomalies`
   result and does not stop the prediction. `train_anomaly_model` now refuses
   to replace an existing model of the same name unless the new optional
@@ -619,9 +709,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `evidence_strength`, and no longer recommends "Check rotor balance." or
   "Check alignment and coupling condition.". A result whose strongest line
   sits at 1x or 2x can therefore carry an `evidence_strength` one grade
-  lower than before (for example `weak` instead of `moderate`), and where
-  nothing else is recommended the routine monitoring line appears instead;
-  read `fft_summary.peak_frequency_hz` and `rpm` rather than the old
+  lower than before (for example `weak` instead of `moderate`); read
+  `fft_summary.peak_frequency_hz` and `rpm` rather than the old
   sentence. The numerical blocks and the result schema are unchanged. The
   integrated report's spectral-energy statement no longer names unbalance,
   misalignment or resonances as sources; it says that the percentage
@@ -636,7 +725,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not to take `fault_types` from that line or from a status of
   `assess_shaft_fault_evidence`. The tool cannot establish where a fault type
   came from, so this is an instruction to the caller, not a check; its
-  signature, vocabulary and actions are unchanged.
+  signature and vocabulary are unchanged.
   Before 1.0 this is a behavior change of published fields: the next release
   bumps MINOR, per the project's pre-1.0 rule.
 - **`estimate_rul` messages state only what the slope test supports.** A
@@ -690,13 +779,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   noise level of 0 is withheld. Every single-spectrum and qualified
   statement closes with the line test's assumption of a random-noise
   background, which one acquisition does not verify, and says that the
-  result is not a confirmed fault. The bearing text, actions and combined
-  `evidence_strength` of `diagnose_vibration` follow the claim: a bearing
-  finding counts once, the weight of two for high evidence is gone, and the
-  bearing actions are confirmation, comparison, reference, repeat or
-  acquisition steps.
+  result is not a confirmed fault. The bearing text and actions of
+  `diagnose_vibration` follow the claim: the bearing actions are
+  confirmation, comparison, reference, repeat or acquisition steps.
   `generate_diagnostic_report` (verdict, bearing section and its badges,
-  evidence, disagreements, actions, baseline deltas), its annotated
+  evidence, disagreements, actions), its annotated
   envelope figure (one search window around each tested line, 2 x BSF for
   the rolling element, with the claim's candidates emphasised alike) and
   `generate_envelope_report` follow the claim and the central bearing line
@@ -711,8 +798,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shaft-order test did not run. Other speed fields of a companion, such as a
   top-level `shaft_speed`, are not read, so a report on such a signal
   without `rpm` is qualified the same way.
-  `generate_maintenance_recommendations`
-  keeps its signature and its actions; its description now says the fault
+  `generate_maintenance_recommendations` keeps its signature; its description
+  now says the fault
   types are supplied by the caller and not verified, and each fault entry
   says so instead of "Detected fault". The `diagnose_bearing` prompt asks
   for the server's claim and a confirmation step. Before 1.0 this is a
@@ -908,8 +995,157 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frequency and never state that a gear fault is confirmed or ruled out: the
   server has no gear fault test. They no longer call `check_bearing_faults` at
   the gear mesh frequency. No tool changes (plugin 1.5.6).
+- The plugin checks, before a workflow starts, that the server tools it needs
+  are available, and says which one is missing. It skips a step whose tool is
+  missing and never replaces a missing tool with its own estimate (plugin
+  1.5.9).
+- The diagnostic-pipeline agent also lists its tools under the names Claude
+  Code gives them when a plugin starts the server itself, so the agent keeps
+  its tools in that setup. The plugin does not start the server yet (plugin
+  1.5.10).
+- **`generate_maintenance_recommendations` no longer returns a bearing
+  replacement.** For `outer_race`, `inner_race`, `ball` and `cage` it now says
+  that it gives no maintenance action and that bearing work needs the
+  inspection or other evidence that establishes the fault. The accepted values
+  and the machine-level actions do not change. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0
+  rule.
+- Over stdio, the server lists its tools at once and loads its scientific libraries before the first tool call, so a slow first start is less likely to make the client give up. The list comes from a file generated from the same tools: the server uses it only when it was generated for the installed versions, and checks it against the real tools before any call runs. Otherwise it loads everything first, as before.
+- **The diagnosis uses an anomaly model only when you name one.**
+  `diagnose_vibration` and `generate_diagnostic_report` used to load a model
+  named `bearing_health_model` from the models folder whenever one existed, so
+  the same signal could get a different evidence strength and different
+  recommendations on different installations. They now take a new optional
+  `anomaly_model_name` and use a model only when it is named and passes the
+  rate, unit and manifest checks. A named model that cannot be used does not
+  stop the diagnosis: the anomaly section is marked as not computed, with a
+  reason and a remedy that is also listed in the recommendations, and it adds
+  no evidence. With no model named, `anomaly_detection` is null and the report
+  says that no model was named. In neither case does the missing verdict say
+  anything about the machine's condition. No model file is loaded unless one
+  is named. On installations that hold a `bearing_health_model`, a diagnosis
+  that names no model can show a lower evidence strength than before. The
+  wording of the anomaly section changes with it. Before 1.0 this is a
+  behavior change of published fields: the next release bumps MINOR, per the
+  project's pre-1.0 rule. To keep using a model in the diagnosis, pass its
+  name, for example `anomaly_model_name="bearing_health_model"`. One limit
+  remains: training does not yet check that its fault and validation signals
+  share a sampling rate with the healthy signals.
+- The tool descriptions and the engineer's guide now say that a shaft speed
+  off by a percent or two can make other lines look like bearing lines, and to
+  use the measured speed. Text only: no result changes.
+- **An anomaly-model verdict no longer raises the evidence strength.** A
+  "Faulty" or "Suspicious" verdict is still reported, with its statement and,
+  in ISO zones A and B, its disagreement entry, but adds nothing to
+  `evidence_strength`. Many of the model's features rise with vibration
+  amplitude, so its verdict was not independent of the ISO zone, and its
+  labels have no calibrated false-alarm rate. Grades can only fall: for
+  example, zone A with a "Faulty" verdict goes from "weak" to "none",
+  and zone D with a "Faulty" verdict from "strong" to "moderate". Before 1.0
+  this is a behavior change of published fields: the next release bumps MINOR,
+  per the project's pre-1.0 rule. To keep acting on an anomaly verdict, read
+  it from the anomaly section: it is still reported, but `evidence_strength`,
+  and any rule you base on it, no longer counts it.
+- The plugin's skills and diagnostic-pipeline agent recognize a server
+  registered twice, by the plugin and by hand, which can happen once a plugin
+  version starts the server itself, and say how to remove the copy registered
+  by hand. The plugin README has a table of the workflows each server version
+  can run, and its prerequisites say that no published version runs all of them
+  yet (plugin 1.5.14).
+- **Bearing results now say that a line is not a fault.** A bearing in good
+  condition can show lines at its characteristic frequencies. The bearing
+  statement, the reports, the tool descriptions, the plugin, the engineer's
+  guide and the README now say so. No outcome, claim level or grade changes.
+  The claim gains `condition_evidence`, which is always `not_assessed` today.
+- **The diagnostic report no longer compares bearing lines with a baseline
+  recording.** That comparison depended on the record length, the sampling rate
+  and one shaft speed used for both recordings, so it could show a large rise
+  on an unchanged machine. The report still compares RMS velocity and the share
+  of anomalous segments. To follow a bearing line over time, use the Asset
+  Health Ledger. Before 1.0 this is a behavior change: the next release bumps
+  MINOR, per the project's pre-1.0 rule.
+- **A bearing line from one record no longer raises the evidence strength.** It
+  is still reported, with its statement and next step. `evidence_strength` now
+  follows the ISO 20816-3 zone: grades can only fall, "strong" is no longer
+  reached, and "none" does not mean good condition. Before 1.0 this is a
+  behavior change: the next release bumps MINOR, per the project's pre-1.0 rule.
+- **One set of recommendations on every surface.** `diagnose_vibration`,
+  `generate_diagnostic_report` and `generate_maintenance_recommendations` now
+  give the same zone entries, from one table, in the same order. No zone entry
+  sets a calendar deadline or tells you to stop the machine: in zone C the
+  server asks for an inspection to be planned, and in zone D it asks the person
+  responsible for the machine to decide on a stop. Zone B, acceptable for
+  unrestricted long-term operation under ISO 20816-3, no longer asks for an
+  inspection. The report also states the 1x or 2x shaft-order observation and
+  returns the ISO threshold note among its statements. The descriptions of
+  zones C and D, in `assess_severity` and the reports, no longer end with "Plan
+  maintenance soon." or "Immediate action required!": the zone entries say what
+  to do. `diagnose_vibration` lists the zone entry first in every zone, both
+  tools list the step after an anomaly label or a missing model, and an entry
+  for a bearing fault type, which gives no maintenance action, has low urgency.
+  `predict_anomalies` now says what its label cannot show. Before 1.0
+  this is a behavior change: the next release bumps MINOR, per the project's
+  pre-1.0 rule.
+- `analyze_signal_trend` refuses a call that needs more than 20000 segments,
+  and names a `segment_duration` that fits.
+- **The prompts and the plugin relay peaks and bearing checks as the tools
+  state them.** They asked for the `magnitude` of a spectral peak, which is not
+  the amplitude of the line. They now ask for the strongest listed peaks by
+  `magnitude_db`, and for the amplitude each peak's `note` states, with its
+  unit and any limit the note gives. The bearing-diagnosis skill and the
+  diagnostic-pipeline agent say how to relay `speed_check` and
+  `baseline_comparison`: a speed estimated from the recording is not a
+  measured speed, and a ratio to one earlier recording is not evidence of the
+  bearing's condition. The anomaly-detection and gear-diagnosis skills no
+  longer give an action or an urgency that differs from the server's
+  recommendations, and the `diagnose_gear` prompt no longer asks for a
+  monitoring interval, which no server text gives. Text only: no tool and no
+  result changes (plugin 1.5.17).
+- **The prompts and the plugin say how to read the new amplitude and history fields.**
+  They tell the assistant to compare recordings by the amplitude of a line, not by the
+  value of one spectrum bin, and not to read a small modulation depth or a missing history
+  as a sign of good condition. The two envelope readings of a history are not mixed in one
+  series. Text only: no tool and no result changes (plugin 1.5.18).
+- **The server no longer starts when `PDM_PROJECT_DIR` names a folder that does
+  not exist.** It used to fall back, without a message, to the folder it was
+  started in, or to the clone for an editable install, and to read and write
+  signals, reports and the asset history there. It now stops and says why. An
+  unset or empty setting works as before. Before 1.0 this is a change of startup
+  behaviour: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
+- **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
+  line in the unit of the signal.** The numbers of a peak did not say how
+  large the line is: `magnitude` of `analyze_fft` is on a scale where a sine of
+  amplitude A on a frequency bin reads about 0.54 A, and `magnitude` of
+  `analyze_envelope` has no unit and grows with the number of samples. Both
+  keep their values. Each peak's `note`, and the `diagnosis` text of
+  `analyze_envelope`, now state the amplitude of the line and its frequency,
+  interpolated from the peak bin and its larger neighbour: a stationary sine
+  of amplitude A reads A whether or not it falls on a bin, and the same for
+  any record length. A line whose frequency wanders over the record (bearing
+  slip, speed drift) is spread over several bins and reads lower as the record
+  grows, and two lines closer than about two bins are read as one. Where the
+  estimate is known not to hold (a peak within two bins of the end of the
+  analyzed range, bins that do not have the shape of one line), the note gives
+  the largest bin, for a single line a lower bound that can be up to 18 % low
+  in `analyze_fft` and 15 % low in `analyze_envelope`, and says why. For an
+  envelope line the note also gives its ratio to the envelope mean, which
+  equals the modulation depth only for a sinusoidal modulation of depth up to
+  1 with both sidebands inside the filter band, and the `diagnosis` gives the
+  envelope mean and the share of the signal's r.m.s. that lies in the filter
+  band. Example: an envelope line of amplitude 0.8 g at 107.54 Hz, in a 1 s
+  record sampled at 10 kHz, was reported as `magnitude` 1734.21 at 108 Hz with
+  no unit. `magnitude` is still 1734.21, and the note now reads "line amplitude
+  0.7972 g at 107.539 Hz, interpolated between bins; ratio of the line to the
+  envelope mean 0.791". The largest bin alone, corrected for the window, reads
+  0.694 g.
+- **`analyze_envelope` no longer fails on a record of zeros.** A record of
+  zeros raised a division error, and a constant record listed peaks of
+  numerical residue with levels above 0 dB. Both now return a result with no
+  peak, whose `diagnosis` says that the filter band holds no signal. Levels in
+  dB are floored relative to the strongest bin of the spectrum, so a record in
+  a small unit gets the same levels as the same record in a large one.
 - **File names that name a network share or a Windows device namespace are refused.** `read_manual_excerpt`,
   `extract_manual_specs`, `list_html_reports(file_name=...)` and every other path built from a client's file name now
   refuse a name that starts with two backslashes or two slashes (`\\host\share\...`, `\\?\...`, `\\.\...`) or with
@@ -1100,8 +1336,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `reason` and a `remedy`. For a designation that is not in the catalog,
   the remedy names `search_bearing_catalog` and the geometry and frequency
   routes of `check_bearing_faults`. The diagnosis text says the check was not
-  computed and that the result says nothing about the bearing, and the
-  remedy replaces the routine-monitoring recommendation. A point that
+  computed and that the result says nothing about the bearing, and the remedy
+  is among the recommendations. A point that
   declares `fault_orders` only, which was already reported, is now worded
   the same way. `generate_diagnostic_report` returns the same `bearing_check`
   block, and for a designation that is not in the catalog its bearing
@@ -1116,8 +1352,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives the 28-sample minimum of the envelope filter and says that a
   meaningful check needs a much longer record. `bearing_faults` stays `None`
   when the check did not run, `evidence_strength` keeps its values (its
-  description no longer equates "none" with a healthy machine), and ISO zone
-  recommendations stay as they were.
+  description no longer equates "none" with a healthy machine).
 - **A shaft speed that is not a positive finite number is refused instead
   of analyzed (#83).** A zero, negative or NaN `rpm` gave fault frequencies
   of 0 Hz, below zero or NaN, so the bearing check reported "Bearing appears
@@ -1227,7 +1462,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   less than one sample between segment starts.** It advances one sample at a
   time, as training and `predict_anomalies` do. It used to drop its anomaly
   block and report that no trained model was found; the model's verdict now
-  appears and counts toward `evidence_strength` like any anomaly verdict.
+  appears.
   Training, `predict_anomalies`, the diagnosis and the PCA report now cut
   windows by one shared rule: for a signal at least one segment long and
   stored at the rate the model was trained at, they count the same windows.
@@ -1239,6 +1474,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Imports no longer stop at 250 records.** A source index lets validation
   skip records of other files. A damaged record proven to belong to another
   file no longer blocks an import.
+- **Manuals are read with a pypdf that limits a crafted PDF's memory use
+  (CVE-2026-150312, GHSA-vxwm-8m4v-3m2w).** Such a file, placed in the manuals
+  or the bearing catalogs folder, could make the server use a large amount of
+  memory. The package now needs pypdf 7.3.1 or later, so upgrading it upgrades
+  pypdf too. An environment that pins an older pypdf has to raise that pin.
+  The project's lock file and the Docker image move from pypdf 6.21.4 to
+  7.4.2. Since pypdf 7.2, the text of a table row stays on one line instead of
+  one line per cell.
 
 ## [0.13.0] - 2026-08-14
 

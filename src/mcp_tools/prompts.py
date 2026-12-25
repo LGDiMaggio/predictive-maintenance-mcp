@@ -193,7 +193,7 @@ def diagnose_bearing(
     ═══════════════════════════════════════════════════════════════════════════════
 
     Call: analyze_fft(signal_id="{signal_id}")
-    Report dominant peaks in bullet points (top 5 only). Look for:
+    Report the strongest listed peaks, up to 5 (highest magnitude_db), in bullet points: frequency, and the amplitude each peak's note states, with its unit and any limit the note gives. Look for:
     • Shaft speed (1× RPM = {rpm/60 if rpm else '?'} Hz) and harmonics
     • Any elevated broadband noise
 
@@ -260,6 +260,22 @@ def diagnose_bearing(
          the envelope evidence names no bearing fault type, so bearing and
          non-bearing sources both remain possible."
 
+    D) Size of a line: quote envelope_line_amplitude with amplitude_unit, and
+       when envelope_line_reading is lower_bound, say that the line can be
+       larger. Compare recordings by this amplitude only, and only when both
+       readings are interpolated and in the same unit: line_amplitude and
+       level_db come from one spectrum bin and grow with the record length.
+       envelope_modulation_depth is a ratio; do not rate it: a small value
+       does not establish that the machine is healthy, a large one is not
+       evidence of damage. Null means that no value is available, never 0.
+
+    E) If diagnose_vibration ran on this signal, read the status of
+       asset_history first. Quote its statement, and its remedy when there is
+       one. Unless the status is assessed, no history was assessed, which
+       does not establish that the machine is healthy or unchanged. When
+       provisional is true, say so. A pattern absent is not evidence that the
+       bearing is free of defects, and not_assessed is not a negative result.
+
     ═══════════════════════════════════════════════════════════════════════════════
     STEP 6 — RECOMMENDATIONS
     ═══════════════════════════════════════════════════════════════════════════════
@@ -267,16 +283,10 @@ def diagnose_bearing(
     Based on diagnosis + ISO zone (ONLY use these recommendations - DO NOT invent others):
     • Single-spectrum indication (any zone) → Confirm it by comparison with a comparable earlier measurement or an independently established reference, or with other independent evidence that can tell the possible sources apart, such as the machine's known periodic sources at that frequency, a comparable measurement on a similar machine or another measurement technique; without such a measurement or reference, record the current one, with its indicators, operating conditions and uncertainty, as an initial reference that may already contain the observed line and cannot corroborate itself; a repeated measurement can show repeatability, measurement quality or change over time, but it does not by itself establish a fault; never request bearing replacement or an inspection of a bearing element from envelope evidence
     • Qualified or withheld claim (any zone) → No action on a single element. Relay the next_step of check_bearing_faults only as STEP 5 A allows; if diagnose_vibration ran on this signal, quote the "Bearing" entries of its recommendations verbatim (the claim's actions: a comparison with a comparable earlier measurement or an independently established reference that treats every candidate alike, with an initial reference recorded when neither exists, or a repeated or longer measurement where a line could not be tested or the evidence is inconclusive; none when it renders none)
-    • Zone C/D → Also the zone action, whatever the bearing claim
-    • Withheld claim + Zone C/D → The zone action; bearing and non-bearing sources (such as alignment, balance, looseness or foundation) both remain possible
-    • Withheld claim + Zone A/B → The next_step of check_bearing_faults only as STEP 5 A allows, else continue routine monitoring; this is not evidence that the bearing is free of defects
+    • Zone action → Call: generate_maintenance_recommendations(severity_zone="<the zone of STEP 1>") and relay its entries verbatim, with their urgency and description: they are the server's zone entries, the same as in diagnose_vibration and the report. Write no zone action of your own, and never a deadline or an instruction to stop the machine. If STEP 1 refused the severity verdict, relay its remedy and give no zone action
+    • Withheld claim (any zone) → bearing and non-bearing sources (such as alignment, balance, looseness or foundation) both remain possible; a zone A or B entry is not evidence that the bearing is free of defects
 
-    Optionally formalize the zone action:
-    Call: generate_maintenance_recommendations(severity_zone="A")
-    (Use the actual zone letter. Do NOT pass fault_types taken from an
-    envelope indication of check_bearing_faults or diagnose_vibration: the
-    tool does not verify fault types, and its fault-type actions are
-    maintenance actions for an established fault.)
+    Do NOT pass fault_types to generate_maintenance_recommendations: the tool does not verify them. A current server returns no maintenance action for outer_race, inner_race, ball or cage, and an older one returns a replacement that the evidence does not support.
 
     CRITICAL: Do NOT suggest specific parameter values (e.g., filter frequencies, acquisition settings)
     unless they appear in tool outputs. Do NOT invent troubleshooting steps beyond those listed above.
@@ -394,7 +404,7 @@ def diagnose_gear(
     Extract dominant peaks up to, e.g., 5× expected GMF. Identify:
     - GMF and its harmonics: GMF, 2×GMF, 3×GMF
     - Sidebands: GMF ± n·f_rot (n=1..3). Log their presence, spacing consistency, and relative amplitudes.
-    Report top 5 peaks only (brief).
+    Report only the strongest listed peaks, up to 5 (highest magnitude_db), in brief: frequency, and the amplitude each peak's note states, with its unit and any limit the note gives.
 
     Optional visualization:
     Call: generate_fft_report(signal_id="{signal_id}", max_freq=5000, num_peaks=15)
@@ -413,12 +423,12 @@ def diagnose_gear(
     - "GMF line without sidebands" → GMF or a harmonic is present WITHOUT sidebands. Normal meshing, load and wear can all look like this.
     - "No mesh pattern found" → No clear line at GMF or its harmonics. Check the speed, the tooth count and the frequency range.
 
-    Each conclusion MUST cite: tools used (statistics, FFT, envelope), specific numeric peaks (frequencies & magnitudes), sideband spacing vs expected f_rot (difference in Hz), and any supporting statistical thresholds.
+    Each conclusion MUST cite: tools used (statistics, FFT, envelope), specific numeric peaks (frequency, and the amplitude each peak's note states, with its unit and any limit the note gives), sideband spacing vs expected f_rot (difference in Hz), and any supporting statistical thresholds.
 
     STEP 6 — RECOMMENDATIONS (brief bullet points)
     Provide actionable items aligned with category:
-    - Consistent pattern: plan inspection, tooth visual check, lubrication review, short-term monitoring interval suggestion.
-    - Partial pattern: higher-resolution spectrum, trend GMF amplitude.
+    - Consistent pattern: plan inspection, tooth visual check, lubrication review.
+    - Partial pattern: higher-resolution spectrum, trend the amplitude field of the GMF peak.
     - GMF line without sidebands, or no mesh pattern: compare with a recording at the same speed and load. This is not evidence that the gears are free of damage.
 
     ═══════════════════════════════════════════════════════════════════════════════
@@ -477,7 +487,7 @@ def quick_diagnostic_report(signal_id: str) -> str:
 
     3) Spectral snapshot
     Call: analyze_fft(signal_id="{signal_id}")
-    - Report peak frequency, magnitude (top 3 peaks only).
+    - Report the strongest listed peaks, up to 3 (highest magnitude_db): frequency, and the amplitude each peak's note states, with its unit and any limit the note gives.
     - If operating speed is known, relate peaks to 1×/2× RPM; otherwise, request it for deeper interpretation. A peak at 1×/2× RPM names no fault.
 
     4) Next-step guidance (evidence-first)

@@ -4,14 +4,88 @@ Pure spectral analysis functions: amplitude spectrum, PSD, STFT, envelope.
 No MCP dependency, no file I/O. Takes numpy arrays, returns arrays or dicts.
 Suitable for direct testing and reuse across MCP tools, the diagnosis
 pipeline and the asset ledger's health snapshot.
+
+Two scales. :func:`amplitude_spectrum` and :func:`envelope_analysis_arrays`
+return the spectra the line tests and the asset history read. Their values
+are not corrected for the window: a sine of amplitude ``A`` on a bin reads
+about ``0.54 A`` on the first, and a line of the second grows in proportion
+to the number of samples. Both are sound wherever a line is compared with
+the floor of its own spectrum, and both keep their scale so that stored
+values stay comparable with new ones.
+
+Beside them, :func:`find_spectral_lines` and :func:`estimate_lines` read
+the peaks of either spectrum as lines of the signal: amplitude in the
+signal's unit and frequency, interpolated between bins
+(:class:`SpectralLine`). They read the two spectra and change neither.
+They are defined in ``line_estimation`` and ``line_search`` and imported
+here under the same names.
 """
 
 import logging
+from dataclasses import replace
 from typing import Any, Optional
 
 import numpy as np
 from scipy.fft import fft, fftfreq
 from scipy.signal import welch, stft, hilbert, butter, sosfiltfilt, find_peaks
+
+from .line_estimation import (
+    AMPLITUDE_TOLERANCE,
+    HAMMING_WINDOW,
+    HANN_WINDOW,
+    LINE_INTERPOLATED,
+    LINE_LOWER_BOUND,
+    LINE_SIDELOBE,
+    LINE_UNRESOLVED,
+    MAIN_LOBE_BINS,
+    PEAK_FLOOR_RATIO,
+    SIDELOBE_MARGIN,
+    CosineWindow,
+    SpectralLine,
+    describe_line,
+    estimate_lines,
+    hamming_coherent_gain,
+    sidelobe_bound,
+    window_transform,
+)
+from .line_search import find_spectral_lines
+
+#: The public names of this module: its own, and those of ``line_estimation``
+#: and ``line_search``, which callers import from here.
+__all__ = [
+    "AMPLITUDE_TOLERANCE",
+    "HAMMING_WINDOW",
+    "HANN_WINDOW",
+    "LINE_INTERPOLATED",
+    "LINE_LOWER_BOUND",
+    "LINE_SIDELOBE",
+    "LINE_UNRESOLVED",
+    "MAIN_LOBE_BINS",
+    "PEAK_FLOOR_RATIO",
+    "SIDELOBE_MARGIN",
+    "CosineWindow",
+    "SpectralLine",
+    "amplitude_near_frequency",
+    "amplitude_spectrum",
+    "compute_envelope_spectrum",
+    "compute_psd",
+    "compute_stft_spectrogram",
+    "constant_offset_and_first_bin_skirt",
+    "describe_line",
+    "envelope_amplitude_scale",
+    "envelope_analysis_arrays",
+    "envelope_line_with_ratio_to_mean",
+    "envelope_spectrum_arrays",
+    "envelope_top_peaks",
+    "estimate_lines",
+    "find_spectral_lines",
+    "hamming_coherent_gain",
+    "resolve_envelope_band",
+    "select_leading_segment",
+    "sidelobe_bound",
+    "validate_bandpass_band",
+    "window_transform",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +142,10 @@ def amplitude_spectrum(signal: np.ndarray, fs: float) -> tuple[np.ndarray, np.nd
     A sinusoid of amplitude ``A`` sitting exactly on a bin reads about
     ``0.54 x A`` (the Hamming coherent gain): no gain correction is applied,
     deliberately, so every value stays comparable with every FFT amplitude
-    the server ever reported.
+    the server ever reported. The shaft-order amplitude estimate and the
+    1x amplitude of the asset history are computed on this scale.
+    :func:`find_spectral_lines` reads the peaks of this spectrum as
+    amplitudes in the signal's unit.
 
     Args:
         signal: 1D time-domain signal with at least 3 samples (so that at
@@ -111,6 +188,39 @@ def amplitude_spectrum(signal: np.ndarray, fs: float) -> tuple[np.ndarray, np.nd
     # frequencies, /N for the FFT scaling.
     magnitudes = 2.0 * np.abs(fft_values[positive_freq_idx]) / N
     return frequencies, magnitudes
+
+
+def constant_offset_and_first_bin_skirt(signal: np.ndarray) -> tuple[float, float]:
+    """Constant offset of a record and the height of its skirt in the first bin.
+
+    The offset is the mean of the record under the window of
+    :func:`amplitude_spectrum`, which is what the bin at 0 Hz reads: the
+    plain mean would include the last partial cycle of every line. A
+    constant offset ``c`` puts ``2 |c| |W(1)|`` in the first bin of
+    :func:`amplitude_spectrum`, ``W`` being the window transform one bin
+    from 0 Hz times the coherent gain: about ``0.46 |c|``.
+
+    A large first bin is not by itself an offset: a component below the
+    first bin with no mean under the window fills that bin and leaves the
+    offset near zero. The caller compares the skirt with the bin.
+
+    Args:
+        signal: 1D time-domain signal with at least 3 samples, as given to
+            :func:`amplitude_spectrum`.
+
+    Returns:
+        ``(offset, skirt)``: the offset in the signal's unit, with its sign,
+        and the value its skirt has in the first bin, on the scale of
+        :func:`amplitude_spectrum` (no window gain correction).
+
+    Raises:
+        ValueError: If *signal* has fewer than 3 samples.
+    """
+    n = len(signal)
+    coherent_gain = hamming_coherent_gain(n)
+    offset = float(np.dot(signal, np.hamming(n))) / (coherent_gain * n)
+    skirt = 2.0 * abs(offset) * coherent_gain * window_transform(1.0, n, HAMMING_WINDOW)
+    return offset, skirt
 
 
 def amplitude_near_frequency(
@@ -422,6 +532,9 @@ def envelope_spectrum_arrays(
     Returns:
         Tuple of (positive frequencies, magnitudes) — full arrays, not a
         summary. Callers returning data to an LLM must summarise first.
+        The magnitudes are on the scale of
+        :func:`envelope_analysis_arrays`, which grows with the record
+        length; :func:`estimate_lines` reads its peaks as amplitudes.
 
     Raises:
         ValueError: If the requested or resolved band is invalid for this
@@ -444,6 +557,16 @@ def envelope_analysis_arrays(
     so its time-domain view and its spectrum come from the same filter, and
     it can hand the spectrum to the bearing line test instead of computing it
     again.
+
+    Scale of the magnitudes: the absolute value of the FFT of the
+    mean-removed, Hann-windowed envelope, with no normalization. A line of
+    given amplitude therefore reads in proportion to the number of samples
+    (ten times the record, ten times the value), in no physical unit. The
+    bearing line test divides a line by the floor of the same spectrum, so
+    the scale cancels, and the asset history stores values on this scale.
+    Times :func:`envelope_amplitude_scale`, a value is the amplitude, in the
+    signal's unit, of an oscillation of the envelope that sits on that bin;
+    :func:`estimate_lines` reads a peak wherever it falls between bins.
 
     Args:
         signal: 1D time-domain signal.
@@ -493,6 +616,105 @@ def envelope_analysis_arrays(
     return filtered, envelope, env_freqs[pos_mask], np.abs(env_fft[pos_mask])
 
 
+def envelope_amplitude_scale(n: int) -> float:
+    """Factor from envelope spectrum magnitudes to envelope amplitudes.
+
+    :func:`envelope_analysis_arrays` windows the *n*-sample envelope with
+    ``numpy.hanning(n)``, whose samples sum to ``(n - 1) / 2``. An
+    oscillation of amplitude ``a`` on a bin reads ``a x sum(w) / 2`` there,
+    so its amplitude is the magnitude times ``2 / sum(w) = 4 / (n - 1)``.
+    An oscillation between two bins reads less at its largest bin;
+    :func:`estimate_lines` interpolates it.
+
+    Args:
+        n: Number of samples of the envelope, at least 3.
+
+    Returns:
+        ``4 / (n - 1)``.
+
+    Raises:
+        ValueError: If *n* is below 3.
+    """
+    if n < 3:
+        raise ValueError(
+            f"envelope_amplitude_scale needs an envelope of at least 3 samples, "
+            f"got {n!r}."
+        )
+    return 4.0 / (n - 1)
+
+
+def envelope_line_with_ratio_to_mean(
+    line: SpectralLine, envelope_mean: float
+) -> SpectralLine:
+    """A line of an envelope spectrum with its ratio to the mean of the envelope.
+
+    The ratio is the amplitude of the line over *envelope_mean*, the mean of
+    the envelope the spectrum was computed from. It is set for a line whose
+    amplitude was read (interpolated, or a lower bound) over a mean above
+    zero; any other line is returned as it is, with no ratio. What the ratio
+    means, and when it is a modulation depth, is said in
+    :func:`compute_envelope_spectrum`: the one place the ratio is computed,
+    for that function and for the rows of a bearing check alike.
+
+    Args:
+        line: A line read by :func:`estimate_lines` on an envelope spectrum.
+        envelope_mean: Mean of that envelope, in the unit of the signal.
+
+    Returns:
+        *line* with ``ratio_to_mean`` set, or *line* itself.
+    """
+    if line.status in (LINE_INTERPOLATED, LINE_LOWER_BOUND) and envelope_mean > 0.0:
+        return replace(line, ratio_to_mean=line.amplitude / envelope_mean)
+    return line
+
+
+def _envelope_peak_indices(
+    env_mags: np.ndarray, freq_res: float, num_peaks: int
+) -> np.ndarray:
+    """Indices of the peaks :func:`envelope_top_peaks` lists, by frequency.
+
+    An empty array for a spectrum whose largest value is not positive.
+    """
+    max_mag = float(np.max(env_mags)) if len(env_mags) > 0 else 0.0
+    if not max_mag > 0.0:
+        return np.empty(0, dtype=np.intp)
+    env_mags_db = 20 * np.log10(np.maximum(env_mags / max_mag, 1e-10))
+
+    min_dist = max(1, int(1.0 / freq_res))
+
+    peak_idx, _ = find_peaks(env_mags_db, distance=min_dist, prominence=2)
+
+    if len(peak_idx) == 0:
+        peak_idx = np.argsort(env_mags)[::-1][:num_peaks]
+
+    sorted_by_mag = peak_idx[np.argsort(env_mags[peak_idx])[::-1]]
+    top_idx = sorted_by_mag[:num_peaks]
+    return np.sort(top_idx)
+
+
+def _envelope_peak_dicts(
+    env_freqs: np.ndarray, env_mags: np.ndarray, top_idx: np.ndarray
+) -> list[dict]:
+    """The peak dicts of :func:`envelope_top_peaks` for the bins *top_idx*."""
+    max_mag = float(np.max(env_mags)) if len(top_idx) > 0 else 0.0
+
+    top_peaks = []
+    for i in top_idx:
+        mag = float(env_mags[i])
+        # Floor relative to the spectrum: an absolute one would misstate the
+        # levels of a record in a small unit.
+        mag_db = float(20 * np.log10(max(mag, 1e-10 * max_mag) / max_mag))
+        top_peaks.append(
+            {
+                "frequency_hz": round(float(env_freqs[i]), 3),
+                "magnitude": round(mag, 6),
+                "magnitude_db": round(mag_db, 2),
+                "note": "",
+            }
+        )
+    return top_peaks
+
+
 def envelope_top_peaks(
     env_freqs: np.ndarray, env_mags: np.ndarray, freq_res: float, num_peaks: int
 ) -> list[dict]:
@@ -510,35 +732,12 @@ def envelope_top_peaks(
 
     Returns:
         Dicts with ``frequency_hz``, ``magnitude``, ``magnitude_db`` (re the
-        spectrum maximum) and ``note``, sorted by frequency.
+        spectrum maximum) and ``note``, sorted by frequency. Empty for a
+        spectrum of zeros. A level is floored 200 dB below the spectrum
+        maximum.
     """
-    max_mag = float(np.max(env_mags)) if len(env_mags) > 0 else 1e-12
-    env_mags_db = 20 * np.log10(np.maximum(env_mags / max_mag, 1e-10))
-
-    min_dist = max(1, int(1.0 / freq_res))
-
-    peak_idx, _ = find_peaks(env_mags_db, distance=min_dist, prominence=2)
-
-    if len(peak_idx) == 0:
-        peak_idx = np.argsort(env_mags)[::-1][:num_peaks]
-
-    sorted_by_mag = peak_idx[np.argsort(env_mags[peak_idx])[::-1]]
-    top_idx = sorted_by_mag[:num_peaks]
-    top_idx = np.sort(top_idx)
-
-    top_peaks = []
-    for i in top_idx:
-        mag = float(env_mags[i])
-        mag_db = float(20 * np.log10(max(mag, 1e-12) / max_mag))
-        top_peaks.append(
-            {
-                "frequency_hz": round(float(env_freqs[i]), 3),
-                "magnitude": round(mag, 6),
-                "magnitude_db": round(mag_db, 2),
-                "note": "",
-            }
-        )
-    return top_peaks
+    top_idx = _envelope_peak_indices(env_mags, freq_res, num_peaks)
+    return _envelope_peak_dicts(env_freqs, env_mags, top_idx)
 
 
 def compute_envelope_spectrum(
@@ -547,11 +746,35 @@ def compute_envelope_spectrum(
     frequency_range: Optional[tuple[float, float]] = None,
     method: str = "hilbert",
     num_peaks: int = 20,
+    signal_unit: Optional[str] = None,
 ) -> dict:
     """Compute envelope spectrum via Hilbert transform.
 
     Steps: bandpass filter -> Hilbert demodulation -> mean subtraction +
     Hann window -> FFT of envelope -> peaks.
+
+    The peaks, their ``magnitude`` and their level in dB are those of
+    :func:`envelope_top_peaks` on the spectrum of
+    :func:`envelope_analysis_arrays`: the scale the bearing line test and
+    the asset history read, which has no unit and grows with the number of
+    samples. Beside it, each peak is read as a line of the envelope
+    (:func:`estimate_lines`): its amplitude in the signal's unit and its
+    frequency, interpolated between bins. For a stationary line the
+    amplitude is the same for any record length; a line whose frequency
+    wanders over the record (bearing slip, speed drift) is spread over
+    several bins and reads lower as the record grows.
+
+    Each line also carries its ratio to the mean of the envelope. For an
+    envelope ``E0 (1 + m cos(2 pi fm t))`` the line at ``fm`` has amplitude
+    ``E0 m`` and the ratio is the modulation depth ``m``. That holds only
+    for a sinusoidal modulation of depth up to 1 with both sidebands inside
+    the analysis band: with one sideband cut the ratio is about half the
+    depth. The envelope of a train of short impacts is not sinusoidal and
+    its lines can exceed the mean (the fundamental of a train of narrow
+    pulses approaches twice the mean): a ratio above 1 is not a depth. The
+    mean is whatever the band holds, so the share of the signal's r.m.s.
+    that lies in the band is returned with it. A peak is a line of this
+    spectrum, not a finding about a machine.
 
     Args:
         signal: 1D time-domain signal.
@@ -567,9 +790,21 @@ def compute_envelope_spectrum(
             used historically, so byte-level outputs are unchanged.
         method: Envelope method (currently only 'hilbert').
         num_peaks: Number of top peaks to return.
+        signal_unit: Declared unit of the signal, for the texts; ``None``
+            when none is declared.
 
     Returns:
-        Dict with top_peaks, diagnosis text.
+        Dict with ``top_peaks`` (``frequency_hz``, ``magnitude``,
+        ``magnitude_db`` and ``note``, the text of
+        :func:`describe_line`), ``diagnosis`` (text) and
+        ``num_envelope_samples``; and, for callers that need the numbers,
+        ``lines`` (one :class:`SpectralLine` per peak, in the same order),
+        ``envelope_mean``, ``signal_rms``, ``band_rms``, ``band_rms_share``
+        (``band_rms / signal_rms``, ``None`` for a record of zeros) and
+        ``band_holds_signal``. When the band-pass filtered record is zero
+        or numerical residue (below ``PEAK_FLOOR_RATIO`` of the r.m.s. of
+        the record: a record of zeros, a constant) ``band_holds_signal`` is
+        ``False`` and no peak is listed.
 
     Raises:
         ValueError: If an explicitly requested band is invalid for this
@@ -577,24 +812,66 @@ def compute_envelope_spectrum(
             the 500 Hz lower edge meets the clamped upper edge).
     """
     band_low, band_high = resolve_envelope_band(fs, frequency_range)
-    env_freqs, env_mags = envelope_spectrum_arrays(signal, fs, (band_low, band_high))
+    filtered, envelope, env_freqs, env_mags = envelope_analysis_arrays(
+        signal, fs, (band_low, band_high)
+    )
     N = len(signal)
-    top_peaks = envelope_top_peaks(env_freqs, env_mags, fs / N, num_peaks)
+    samples = np.asarray(signal, dtype=float)
+    signal_rms = float(np.sqrt(np.dot(samples, samples) / N))
+    band_rms = float(np.sqrt(np.dot(filtered, filtered) / N))
+    envelope_mean = float(np.mean(envelope))
+    band_holds_signal = band_rms > PEAK_FLOOR_RATIO * signal_rms
 
-    # Diagnosis text
+    def quantity(value: float) -> str:
+        return f"{value:.3g} {signal_unit}" if signal_unit else f"{value:.3g}"
+
     lines = [
         "Envelope Spectrum Analysis:",
         f"  Bandpass filter: {band_low:g}-{band_high:g} Hz",
         f"  Method: {method}",
-        f"  Top {len(top_peaks)} peaks:",
     ]
-    for i, p in enumerate(top_peaks[:10], 1):
-        lines.append(f"    {i}. {p['frequency_hz']:7.2f} Hz  ({p['magnitude']:.2e})")
-    lines.append("")
-    lines.append("Compare peaks with bearing fault frequencies for diagnosis.")
+    top_peaks: list[dict] = []
+    peak_lines: list[SpectralLine] = []
+    if band_holds_signal:
+        top_idx = _envelope_peak_indices(env_mags, fs / N, num_peaks)
+        top_peaks = _envelope_peak_dicts(env_freqs, env_mags, top_idx)
+        peak_lines = [
+            envelope_line_with_ratio_to_mean(line, envelope_mean)
+            for line in estimate_lines(
+                env_mags, top_idx, N, fs / N, HANN_WINDOW, envelope_amplitude_scale(N)
+            )
+        ]
+        for peak, line in zip(top_peaks, peak_lines):
+            peak["note"] = describe_line(line, signal_unit)
+        lines += [
+            f"  Envelope mean: {quantity(envelope_mean)}",
+            f"  Share of the signal's r.m.s. in the analysis band: "
+            f"{100.0 * band_rms / signal_rms:.3g} % ({quantity(band_rms)} of "
+            f"{quantity(signal_rms)})",
+            f"  Top {len(top_peaks)} peaks:",
+        ]
+        for i, p in enumerate(top_peaks[:10], 1):
+            lines.append(
+                f"    {i}. {p['frequency_hz']:7.2f} Hz  ({p['magnitude']:.2e}): "
+                f"{p['note']}"
+            )
+        lines.append("")
+        lines.append("Compare peaks with bearing fault frequencies for diagnosis.")
+    else:
+        lines.append(
+            f"  The analysis band holds no signal: the r.m.s. of the band-pass "
+            f"filtered record is {quantity(band_rms)}, of the whole record "
+            f"{quantity(signal_rms)}. No envelope peak is listed."
+        )
 
     return {
         "top_peaks": top_peaks,
         "diagnosis": "\n".join(lines),
         "num_envelope_samples": N,
+        "lines": peak_lines,
+        "envelope_mean": envelope_mean,
+        "signal_rms": signal_rms,
+        "band_rms": band_rms,
+        "band_rms_share": band_rms / signal_rms if signal_rms > 0.0 else None,
+        "band_holds_signal": band_holds_signal,
     }

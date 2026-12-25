@@ -2,9 +2,9 @@
 
 ## Which Version to Install
 
-Until a version newer than 0.13.0 is published, install from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
+No published version has every tool the plugin's workflows need yet, so install the server from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
 
-An installation from the `main` branch reports the same version number, 0.13.0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
 ### Version 0.13.0 from PyPI
 
@@ -180,7 +180,7 @@ All optional.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `PDM_PROJECT_DIR` | auto-detected: the current directory when it holds `data/signals/`, else the directory above the installed package when that does (an editable install), else the current directory | Project root: where `data/`, `models/`, `reports/` and `resources/` live. Set it for a non-editable install, whatever the venv location; without it the server looks for the data in the directory it was launched from. It also keeps the relative file locations recorded in the asset ledger valid across restarts, whatever directory the server is launched from. |
+| `PDM_PROJECT_DIR` | auto-detected: the current directory when it holds `data/signals/`, else the directory above the installed package when that does (an editable install), else the current directory | Project root: where `data/`, `models/`, `reports/` and `resources/` live. Set it for a non-editable install, whatever the venv location; without it the server looks for the data in the directory it was launched from. It also keeps the relative file locations recorded in the asset ledger valid across restarts, whatever directory the server is launched from. If it is set to a folder that does not exist, the server does not start and says why. An earlier version did not stop in this case: it used the folder it was started in, or the clone for an editable install, so the signals, reports and asset history it wrote then are in that folder. |
 | `PMM_LEDGER_DIR` | `data/ledger` under the project root | Directory of the asset health ledger: append-only JSON Lines, one file per asset. Use a local, non-synced path. The server creates it at startup and warns when it is not writable or lies under OneDrive, Dropbox or iCloud Drive, where a sync client can lock the files or replace them with stale copies. Read at each call. |
 | `PMM_MAX_SIGNAL_SIZE` | `500000000` (500 MB) | Size cap in bytes for raw binary loads, checked before a byte is read. Read at each call. |
 | `PMM_SIGNAL_CACHE_GB` | `10` | Memory cap of the in-memory signal repository, in GB. |
@@ -254,16 +254,16 @@ pytest tests/test_real_data.py -v
 ### Code Quality Checks
 ```bash
 # Format code
-black src tests
+black src tests benchmarks tools
 
 # Check formatting
-black --check src tests
+black --check src tests benchmarks tools
 
 # Lint code
-flake8 src --max-line-length=120
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 
 # Type check
-mypy src --ignore-missing-imports
+python tools/check_mypy_baseline.py
 ```
 
 ---
@@ -348,7 +348,7 @@ python validate_server.py
 - `scikit-learn>=1.7.2` - Machine learning
 - `plotly>=5.24.0` - Interactive visualizations
 - `pydantic>=2.12.0` - Data validation
-- `pypdf>=4.0` - PDF text extraction
+- `pypdf>=7.3.1` - PDF text extraction
 
 ### Optional Extras
 

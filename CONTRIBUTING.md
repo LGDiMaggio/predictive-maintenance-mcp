@@ -14,6 +14,7 @@ Thank you for your interest in contributing! This project thrives on **diverse c
 - [Path 3: Technical Writer / Translator](#path-3-technical-writer--translator)
 - [Path 4: Tester / QA](#path-4-tester--qa)
 - [Coding Standards](#coding-standards)
+- [Licensing of Contributions](#licensing-of-contributions)
 - [Pull Request Process](#pull-request-process)
 - [Adding New Analysis Tools](#adding-new-analysis-tools)
 - [Recognition](#recognition)
@@ -279,8 +280,8 @@ git checkout -b feature/your-feature-name
 
 # Make changes, then test
 pytest -v
-black src/ --check
-flake8 src/ --max-line-length=120
+black --check src tests benchmarks tools
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 python tools/check_mypy_baseline.py
 
 # Commit with clear messages
@@ -324,7 +325,7 @@ The server loads headerless raw binary files (`.bin`/`.raw`/`.dat`) through an *
 
 The full contract — declaration parameters, companion file schema, merge precedence, and a worked example — is in the [Adapter Guide](docs/ADAPTER_GUIDE.md).
 
-Reference adapters live under `examples/adapters/`, one directory per adapter (`examples/adapters/stwinbox/` is the first). The convention: a standalone script that runs from the command line, a `README.md` that states what the script reads, what it declares and its limitations, an `__init__.py` so the test suite can import the decoder in-process, and no imports from the server package (standard library plus NumPy at most). Tests for an adapter live in `tests/` next to the others and build their fixtures synthetically; a check against real hardware stays a documented manual step in the adapter's README.
+Reference adapters live under `examples/adapters/`, one directory per adapter (`examples/adapters/stwinbox/` is the first). The convention: a standalone script that runs from the command line, a `README.md` that states what the script reads, what it declares and its limitations, an `__init__.py` so the test suite can import the decoder in-process, and no imports from the server package. The decoder uses the standard library plus NumPy at most. An adapter that needs a protocol client (an MQTT or Modbus library, for example) lists it in a `requirements.txt` in its own folder, imports it only where the connection is opened so that its tests run without it, and never adds it to the server's dependencies. Tests for an adapter live in `tests/` next to the others and build their fixtures synthetically; a check against real hardware stays a documented manual step in the adapter's README.
 
 ### Architecture Contributions
 
@@ -409,8 +410,9 @@ What actually happens (include full error message)
 
 ```bash
 # Quick check before committing
-black src/ tests/
-flake8 src/ --max-line-length=120
+black src tests benchmarks tools
+flake8 src tests benchmarks --select=E9,F63,F7,F82
+flake8 src tests benchmarks --exit-zero --max-complexity=20 --max-line-length=120  # style warnings, not blocking
 python tools/check_mypy_baseline.py
 pytest -v
 ```
@@ -432,13 +434,36 @@ Tests that read the sample recordings under `data/` carry the `research_data` ma
 
 ---
 
+## Licensing of Contributions
+
+Predictive Maintenance MCP is released under the [MIT License](LICENSE). By contributing, you agree that your contribution is licensed under the same MIT License. You keep the copyright of your work; no copyright assignment or separate agreement is needed.
+
+### Sign off your commits
+
+Every commit in a pull request must end with a sign-off line:
+
+    Signed-off-by: Your Name <your.email@example.com>
+
+With it you certify the [Developer Certificate of Origin 1.1](DCO), whose full text is in the `DCO` file. `git commit -s` adds the line from your Git `user.name` and `user.email`. Use a name you are known by; your GitHub no-reply address is fine. To sign off commits already on your branch, run `git rebase --signoff main` and force-push the branch. The sign-off is public and stays in the project's history.
+
+A sign-off does not transfer your copyright. Your contribution is licensed under the MIT License as described above, and you keep the copyright.
+
+### AI assistance and material from elsewhere
+
+- You may use AI tools. You are responsible for everything you submit: review it, test it, and be able to explain it. Please say in the pull request description that AI assistance was used.
+- Do not submit code, text or images copied from elsewhere unless their license allows distribution under the MIT License. Keep the original copyright and license notice, and name the source in the pull request.
+- Data files, such as vibration recordings, need their source and license stated in the pull request. Maintainers decide whether and where they can be hosted.
+
+---
+
 ## Pull Request Process
 
 ### Before Submitting
 
 1. Update your fork: `git fetch upstream && git merge upstream/main`
-2. Run all checks: `pytest -v && black --check src/ && flake8 src/`
+2. Run all checks: `pytest -v && black --check src tests benchmarks tools && flake8 src tests benchmarks --select=E9,F63,F7,F82`
 3. Write clear commit messages (see format below)
+4. Sign off every commit (`git commit -s`); see [Licensing of Contributions](#licensing-of-contributions).
 
 ### Commit Message Format
 

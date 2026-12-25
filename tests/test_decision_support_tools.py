@@ -10,6 +10,7 @@ import pytest
 from unittest.mock import AsyncMock
 
 from mcp.server.mcpserver import MCPServer
+from test_recommendations import APPROVED_ZONES, BEARING_ENTRIES
 
 from predictive_maintenance_mcp.mcp_tools.decision_support_tools import register
 
@@ -65,16 +66,19 @@ class TestGenerateMaintenanceRecommendations:
             severity_zone="A",
         )
         assert isinstance(result, str)
-        assert "monitoring" in result.lower() or "normal" in result.lower()
+        assert "monitoring" in result.lower()
 
     @pytest.mark.asyncio
-    async def test_zone_d_recommendations(self, tools, mock_ctx):
+    @pytest.mark.parametrize("zone", sorted(APPROVED_ZONES))
+    async def test_the_tool_renders_the_approved_zone_entry(
+        self, tools, mock_ctx, zone
+    ):
+        action, urgency, description, _, _ = APPROVED_ZONES[zone]
         result = await tools["generate_maintenance_recommendations"](
             ctx=mock_ctx,
-            severity_zone="D",
+            severity_zone=zone,
         )
-        assert isinstance(result, str)
-        assert "immediate" in result.lower() or "shutdown" in result.lower()
+        assert result == f"1. [{urgency.upper()}] {action}\n   {description}"
 
     @pytest.mark.asyncio
     async def test_with_fault_types(self, tools, mock_ctx):
@@ -184,6 +188,38 @@ class TestCallerSuppliedFaultTypesStayCompatible:
             ctx=mock_ctx, severity_zone="C", fault_types=[fault_type]
         )
         assert action in result
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("zone", ["A", "B", "C", "D"])
+    @pytest.mark.parametrize("fault_type", sorted(BEARING_ENTRIES))
+    async def test_bearing_fault_types_get_no_maintenance_action(
+        self, tools, mock_ctx, fault_type, zone
+    ):
+        tool = tools["generate_maintenance_recommendations"]
+        zone_only = await tool(ctx=mock_ctx, severity_zone=zone)
+        result = await tool(ctx=mock_ctx, severity_zone=zone, fault_types=[fault_type])
+        assert result == (
+            f"{zone_only}\n\n2. [LOW] {BEARING_ENTRIES[fault_type]}\n"
+            f"   Fault type supplied by the caller ({fault_type}); this tool does "
+            f"not verify it."
+        )
+
+    def test_the_description_names_which_fault_types_get_an_action(self, mcp):
+        tool = next(
+            t
+            for t in mcp._tool_manager._tools.values()
+            if t.name == "generate_maintenance_recommendations"
+        )
+        text = " ".join(tool.description.split())
+        assert (
+            "Combines ISO zone-based urgency with maintenance actions for "
+            "misalignment, unbalance and looseness." in text
+        )
+        assert (
+            "these exclusions are instructions to the caller, not a check. Bearing "
+            "fault types return no maintenance action, because the tool cannot "
+            "verify where a fault type came from." in text
+        )
 
     def test_the_description_does_not_claim_to_check_provenance(self, mcp):
         tool = next(

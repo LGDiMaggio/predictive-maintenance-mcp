@@ -71,6 +71,7 @@ from ._utils import refusal_boundary, resolve_model_paths, resolve_signal
 # since U6) — replaces the former runtime import from the deprecated monolith.
 from .diagnostics_tools import (
     assess_severity,
+    asset_history_of,
     checked_anomaly_model,
     declared_rpm,
     load_anomaly_model,
@@ -439,6 +440,8 @@ async def generate_envelope_report(
     reference frequencies. Without a speed those tests do not run, the
     report and every label say so, and an indicated bearing type is stated
     as qualified (shaft_tests_not_run), never as single-spectrum evidence.
+    The bearing evidence is experimental: it reports lines that a bearing in
+    good condition can show too.
     Without reference frequencies no line test runs: the report shows the
     spectrum and its peaks and states no claim, with or without rpm.
 
@@ -720,8 +723,7 @@ async def generate_pca_visualization_report(
         model_name: Name of trained model (e.g., 'bearing_health_model')
         test_signal_ids: Optional list of stored signal IDs to predict and visualize
         true_labels: Optional dict mapping signal_ids to true labels.
-                    Format: {"real_test_baseline_3": "healthy",
-                             "real_test_InnerRaceFault_vload_6": "faulty"}
+                    Format: {"<signal id>": "healthy", "<other signal id>": "faulty"}
                     Accepted labels, in any case: healthy, normal or baseline for a
                     healthy signal; faulty, fault, anomaly or anomalous for a faulty one.
                     When provided, legend shows both true and predicted labels for validation.
@@ -745,12 +747,12 @@ async def generate_pca_visualization_report(
             model's training values; a true label is not one of the accepted
             labels; or the model kept only one PCA component.
 
-    Example (with validation):
+    Example (with validation; each signal at a sampling rate and in the unit
+    the model was trained on):
         >>> generate_pca_visualization_report(
         ...     model_name="bearing_health_model",
-        ...     test_signal_ids=["real_test_baseline_3", "real_test_InnerRaceFault_vload_6"],
-        ...     true_labels={"real_test_baseline_3": "healthy",
-        ...                  "real_test_InnerRaceFault_vload_6": "faulty"}
+        ...     test_signal_ids=["<signal id>", "<other signal id>"],
+        ...     true_labels={"<signal id>": "healthy", "<other signal id>": "faulty"}
         ... )
     """
     overlap_refusal: Optional[InvalidInputError] = None
@@ -1272,6 +1274,7 @@ async def generate_diagnostic_report(
     baseline_signal_id: Optional[str] = None,
     formats: Optional[list[str]] = None,
     ctx: Context | None = None,
+    anomaly_model_name: Optional[str] = None,
 ) -> dict[str, Any]:
     """Generate the integrated diagnostic report — one document, whole case.
 
@@ -1296,19 +1299,31 @@ async def generate_diagnostic_report(
 
     Args:
         signal_id: ID of the stored signal (from load_signal).
-        rpm: Machine operating speed in RPM, positive and finite.
+        rpm: Machine operating speed in RPM, positive and finite: the speed
+            measured during the recording, not the nameplate value. A speed
+            that is off by a percent or two can make other lines look like
+            bearing lines.
         bearing_id: Bearing designation for characteristic-frequency
             matching. Omitted means the matching section states why it was
             not attempted rather than disappearing. A designation that is
-            not in the bearing catalog makes the section say the matching
-            was not computed and how to check the bearing instead.
+            not in the bearing catalog makes the section say the matching was
+            not computed and how to check the bearing instead. The bearing
+            evidence is experimental: it reports lines that a bearing in good
+            condition can show too.
         machine_group: ISO 20816-3 group — 1 (large, >300 kW) or 2 (medium,
             15-300 kW). Default 2.
         support_type: 'rigid' or 'flexible'. Default 'rigid'.
         baseline_signal_id: Optional stored signal from the same machine in a
-            known-good state. Supplying it turns absolute readings into
-            deltas, which is what tells a reader whether a condition is new
-            or stable.
+            known-good state. Adds the difference in RMS velocity, and in the
+            share of anomalous segments when a model ran for both. It does not
+            compare bearing lines, and one pair of recordings does not show
+            whether a condition is new or stable.
+        anomaly_model_name: Name of a model trained with train_anomaly_model on
+            healthy signals from this machine. Optional: without it no anomaly
+            model is used or loaded, and the report says so. Pass it only when
+            the user names the model; never guess one. The same model is
+            applied to the baseline. A named model that cannot be used is
+            stated in the report with its reason and remedy.
         formats: Renderings to produce — any of 'html', 'pdf'. Defaults to
             ['html']. 'pdf' requires
             ``pip install predictive-maintenance-mcp[pdf]``.
@@ -1319,7 +1334,9 @@ async def generate_diagnostic_report(
         order), ``files`` (one entry per rendering), ``verdict``,
         ``evidence_strength``, ``bearing_check`` (the same block
         diagnose_vibration returns: whether the bearing check ran, and
-        why not), and ``provenance``.
+        why not), ``asset_history`` (also as diagnose_vibration returns
+        it; shown in its own section, not in ``statements``), and
+        ``provenance``.
 
     Raises:
         ValueError: If an unsupported format is requested, if rpm is not a
@@ -1349,6 +1366,7 @@ async def generate_diagnostic_report(
         machine_group=machine_group,
         support_type=support_type,
         signal_unit=info.signal_unit,
+        anomaly_model_name=anomaly_model_name,
         acquisition_eligibility=acquisition_eligibility_from_companion(
             info.source_metadata
         ),
@@ -1367,6 +1385,7 @@ async def generate_diagnostic_report(
             machine_group=machine_group,
             support_type=support_type,
             signal_unit=baseline_info.signal_unit,
+            anomaly_model_name=anomaly_model_name,
             acquisition_eligibility=acquisition_eligibility_from_companion(
                 baseline_info.source_metadata
             ),
@@ -1374,8 +1393,13 @@ async def generate_diagnostic_report(
 
     advisory = build_advisory(diagnosis, baseline_diagnosis)
     figure = _envelope_figure(signal_data, info.sampling_rate, diagnosis)
+    asset_history = asset_history_of(signal_id, info.measurement).model_dump(
+        mode="json"
+    )
 
-    saved = save_integrated_diagnostic_report(advisory, figure, formats=requested)
+    saved = save_integrated_diagnostic_report(
+        advisory, figure, formats=requested, asset_history=asset_history
+    )
     files = saved["files"]
 
     for entry in files:
@@ -1388,6 +1412,7 @@ async def generate_diagnostic_report(
         "evidence_strength": advisory["evidence"]["strength"],
         "evidence_strength_note": advisory["evidence"]["strength_explanation"],
         "bearing_check": diagnosis["bearing_check"],
+        "asset_history": asset_history,
         "statements": saved["statements"],
         "recommendations": advisory["recommendations"],
         "provenance": advisory["provenance"],

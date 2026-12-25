@@ -32,7 +32,50 @@ confuse them:
 RUL estimates are planning input for the maintenance engineer — never a
 guarantee, never a substitute for engineering judgment.
 
-**Prerequisite**: The `predictive-maintenance-mcp` MCP server must be connected.
+## Check the tools first
+
+Do this once per session for each workflow listed here, before its first step.
+Compare the tools it needs with the tool names you already have, including
+names listed for loading on request. Make no call for the check and do not
+repeat it before later calls. All the tools must come from the same server; the
+part of a name before the last double underscore can differ between
+installations.
+
+Needed:
+
+- Trend in one recording: `list_signals`, `load_signal`, `analyze_signal_trend`
+- Remaining life from repeated measurements: `estimate_rul`
+- Indicator projection: `forecast_asset_indicator`
+
+Every other tool this skill calls is extra.
+
+If something is missing or a tool answers unexpectedly, use these sentences
+and fill in the names:
+
+- **No tool of the server is there:** "I can't find the predictive-maintenance
+  server, so I can't run this. Check that it is installed, registered and
+  connected:
+  https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md"
+  Then stop.
+- **A needed tool is missing:** "I can't run [workflow], because [tool] is not
+  available here. The connected server may not include this tool, or a
+  permission setting may block it." Do not start the workflow.
+- **An extra tool is missing:** "I skipped [step], because [tool] is not
+  available here." Run the rest.
+- **A tool answers in a form this workflow does not expect** (a field it reads
+  is missing, or a parameter it passes is unknown to the server): "[tool]
+  answered in a form this workflow does not expect, so I did not use that
+  result. The connected server may be a different version." Where this file
+  says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
+
+Never work out, estimate or imitate what a missing tool would have returned,
+and never use a tool of another server in its place, even one with the same
+name.
 
 ## Workflow A — Within-Recording Screening
 
@@ -113,6 +156,13 @@ declared values are compared: a recording without a declared unit or
 measurement identity is not checked, so do not tell the user that an
 accepted series was confirmed as one machine, one point or in acquisition
 order.
+
+All values of one series are the same quantity. For a spectral line, take the
+`amplitude` of its peak or the `envelope_line_amplitude` of its bearing row,
+not `magnitude_db` or the row's `line_amplitude`, which is one spectrum bin.
+From an asset history, never join envelope values whose `envelope_quantity`
+differs in `used`. Leave out a measurement whose value is null, and say which
+values are a lower bound.
 
 Timestamps are required, one per measurement, strictly increasing, in the
 unit you choose (`time_unit`, default "hours").
@@ -200,13 +250,14 @@ and observation horizon.
 
 Use `forecast_asset_indicator` only when the user asks where an indicator's
 values are heading in the next hours or days. Questions about time to failure,
-remaining life or when to replace a part go to Workflow B. If the connected
-server does not list `forecast_asset_indicator`, tell the user it is not
-available in this server version; do not substitute `estimate_rul` or
+remaining life or when to replace a part go to Workflow B.
+`forecast_asset_indicator` is not yet in a published release: if it is not
+available, follow "Check the tools first"; do not substitute `estimate_rul` or
 extrapolate by hand.
 
 Call `forecast_asset_indicator(observed_at=["2026-10-20T00:00:00Z", "2026-10-20T01:00:00Z", ...], values=[2.1, 2.2, ...], indicator="velocity RMS", unit="mm/s", resolution="1h", horizon_steps=24)`
 
+- All values are the same quantity, as in Step 1 of Workflow B.
 - Every instant needs `Z` or a UTC offset; an instant without one is refused.
   A missing observation is left out, never sent as null, zero or a filled value.
 - The unit and, for `backend="seasonal_naive"`, `season_length_steps` come

@@ -4,7 +4,8 @@ Confirmation statements of a signal import validation.
 ISO 13374 Block 1 (data acquisition). Validation writes one statement per
 engineering value the import would write, in the server's words: the
 sampling rate and its source, each channel's role, quantity, unit and
-scaling, a DC policy, a binding, the acquisition instant, the shaft speed,
+scaling, a DC policy, a binding, the acquisition instant, the shaft speed
+(with the source and accuracy the configuration states for it, if any),
 load and operating state, the dialect and data range, a companion file's
 acknowledgement. The assistant presents them verbatim before an import.
 
@@ -40,6 +41,7 @@ __all__ = [
     "dc_policy_statement",
     "binding_statement",
     "default_statement",
+    "speed_reference_words",
     "structure_statement",
     "excluded_list",
     "excluded_verb",
@@ -70,6 +72,12 @@ _DEFAULT_WORDS = {
     "rpm": "The shaft speed is",
     "load": "The load is",
     "operating_state": "The operating state is",
+}
+
+_SPEED_SOURCE_WORDS = {
+    "measured": "was measured during this recording",
+    "nominal": "is the machine's nominal speed",
+    "estimated": "is an estimate",
 }
 
 
@@ -343,8 +351,11 @@ def default_statement(
     citation: str,
     shift: Optional[Mapping[str, Any]] = None,
     override: Optional[str] = None,
+    speed_reference: Optional[Mapping[str, Any]] = None,
 ) -> Statement:
-    """A file-level declaration value every bound channel inherits."""
+    """A file-level declaration value every bound channel inherits. The shaft
+    speed also says the source and accuracy the configuration states for it
+    (*speed_reference*), when it states them."""
     unit = " rpm" if field == "rpm" else ""
     text = (
         f"{_DEFAULT_WORDS[field]} {value}{unit}, "
@@ -359,12 +370,34 @@ def default_statement(
         )
     if override is not None:
         text += " An override with a reason is recorded for it."
+    if speed_reference is not None:
+        text += f" {speed_reference_words(speed_reference)}"
     return _statement(
         f"defaults.{field}",
         text,
         origin=origin,
         basis=basis,
         caller_asserted=caller_asserted,
+    )
+
+
+def speed_reference_words(speed_reference: Mapping[str, Any]) -> str:
+    """What a configuration states about its shaft speed, and what the import
+    does with it: the statement is recorded as given, never verified, never
+    applied to the speed, and read by no diagnosis. The accuracy is the
+    stated uncertainty of the speed: plus or minus that many percent of its
+    value."""
+    accuracy = speed_reference.get("accuracy_pct")
+    stated = (
+        f", with an uncertainty of plus or minus {accuracy} % of its value"
+        if accuracy is not None
+        else ", and states no uncertainty for it"
+    )
+    return (
+        f"The configuration states that this speed "
+        f"{_SPEED_SOURCE_WORDS[speed_reference['source']]}{stated}. The import "
+        f"records this statement as given: the server does not verify it, it "
+        f"does not change the speed, and no diagnosis reads it yet."
     )
 
 

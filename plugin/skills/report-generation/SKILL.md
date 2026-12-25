@@ -17,7 +17,53 @@ reports. Supports the server-written diagnostic report, time-domain plots,
 FFT spectrum, envelope analysis, ISO 20816-3 evaluation, feature comparison,
 PCA visualization, and DOCX documents.
 
-**Prerequisite**: The `predictive-maintenance-mcp` MCP server must be connected.
+## Check the tools first
+
+Do this once per session for each workflow listed here, before its first step.
+Compare the tools it needs with the tool names you already have, including
+names listed for loading on request. Make no call for the check and do not
+repeat it before later calls. All the tools must come from the same server; the
+part of a name before the last double underscore can differ between
+installations.
+
+Needed:
+
+- Full, comprehensive or PDF report: `list_signals`, `load_signal`,
+  `generate_diagnostic_report`
+- Any other single report: `list_signals`, `load_signal` and the tool of that
+  report in the table below
+- Signal comparison: `list_signals`, `load_signal`, `analyze_statistics`,
+  `generate_feature_comparison_report`
+
+Every other tool this skill calls is extra.
+
+If something is missing or a tool answers unexpectedly, use these sentences
+and fill in the names:
+
+- **No tool of the server is there:** "I can't find the predictive-maintenance
+  server, so I can't run this. Check that it is installed, registered and
+  connected:
+  https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md"
+  Then stop.
+- **A needed tool is missing:** "I can't run [workflow], because [tool] is not
+  available here. The connected server may not include this tool, or a
+  permission setting may block it." Do not start the workflow.
+- **An extra tool is missing:** "I skipped [step], because [tool] is not
+  available here." Run the rest.
+- **A tool answers in a form this workflow does not expect** (a field it reads
+  is missing, or a parameter it passes is unknown to the server): "[tool]
+  answered in a form this workflow does not expect, so I did not use that
+  result. The connected server may be a different version." Where this file
+  says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
+
+Never work out, estimate or imitate what a missing tool would have returned,
+and never use a tool of another server in its place, even one with the same
+name.
 
 ## Available Report Types
 
@@ -134,13 +180,21 @@ one document whose every sentence the server writes.
 - `rpm` is required. Pass `bearing_id` only when a bearing designation is
   known, `baseline_signal_id` only when the user names a stored signal of the
   same machine in a known-good state, and `machine_group` and `support_type`
-  as the user states them: `generate_diagnostic_report` does not read a
+  as the user states them: `generate_diagnostic_report` takes neither from a
   declared measurement point. When they were not stated, leave them out and
   say that the zone uses the default group 2 / rigid.
+- Pass `anomaly_model_name` only when the connected server's schema for this
+  tool lists it and the user names a model trained on this machine; never
+  guess one. Without it, a server that lists the parameter uses no anomaly
+  model
 - Relay its `statements` verbatim and in order, its `verdict` and
   `recommendations` as returned, and the paths in `files`. Add no sentence,
   zone, confidence or fault type of your own to them; when the result does
   not answer a question, say so.
+- Its `asset_history` is not among the `statements`: quote its `statement`, and
+  its `remedy` when there is one. Unless its `status` is `assessed`, no history
+  was assessed, which does not establish that the machine is healthy or
+  unchanged. An older server returns no such block.
 - A result without a `bearing_check` field comes from a server that predates
   the bearing claim: relay none of its bearing sentences, its `verdict`, its
   bearing recommendations or its evidence strength, and say that this bearing

@@ -45,8 +45,52 @@
       "digest": "9dcca7d0a199296393252a9f3775886b73567e1a7fb1d8b66189e7b437f8ed18"
     },
     {
-      "version": "1.5.8",
-      "digest": "4435b5623feeee78f8b268a5b1dd4c2be294918b0b6fcf67b230c5ffe2b54d0e"
+      "version": "1.5.7",
+      "digest": "8f76b9c15995c55c4dfe3ed777406d676d0a060e767979391483aa2585bb97c4"
+    },
+    {
+      "version": "1.5.9",
+      "digest": "260640de93b12f3758df0bd9c3be662d85e11ee75937df7360a57599a1420ee1"
+    },
+    {
+      "version": "1.5.10",
+      "digest": "dc1fce26efa7c43c69f139aee0913cf5d9dfeef11856daeb06009f65ff8cfbe1"
+    },
+    {
+      "version": "1.5.11",
+      "digest": "4f31fcef51aa209c46fd346f19ddbd91fb375225edcb615c5ca91747d50e90df"
+    },
+    {
+      "version": "1.5.12",
+      "digest": "382196b09c84e746e9742de74151aa21e6604eaca37b3189e8fad33a07c8d09d"
+    },
+    {
+      "version": "1.5.13",
+      "digest": "97938e1f1b30a5f5404c6277ae33685b0a18cfb99b5066e1226199f54c9f2db6"
+    },
+    {
+      "version": "1.5.14",
+      "digest": "73f6a1e6bf01982a4eb6e9facba6b23ffa0375c7a3720c53357938d37e49cd5d"
+    },
+    {
+      "version": "1.5.15",
+      "digest": "49ca3d4e0635b272a49972e657f0108442482e6ba848845a479866c046b5f6de"
+    },
+    {
+      "version": "1.5.16",
+      "digest": "8234d58a174fbc80928a524a04522bb2ed02ffd2227a7dce62c7c471c3023499"
+    },
+    {
+      "version": "1.5.17",
+      "digest": "a0291462a5ec4dc7123110ef29311e433098d4a16de8a978533d23a2c80e0c5b"
+    },
+    {
+      "version": "1.5.18",
+      "digest": "d27adaa938e124aeb63916a4c3521e95c60405cec8ce5161932a0b5e9c649293"
+    },
+    {
+      "version": "1.5.19",
+      "digest": "a3827d1285ea6a3addf47e757820263d3741e44b07ad4e83b0c4e13910f62b96"
     }
   ]
 }

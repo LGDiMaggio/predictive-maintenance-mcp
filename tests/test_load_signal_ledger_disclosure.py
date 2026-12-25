@@ -133,7 +133,6 @@ def load_and_record_violations(passage: str) -> list[str]:
 def _sources() -> dict[str, str]:
     """Each passage with its whitespace collapsed, so wrapping is not drift."""
     passages = {
-        "instructions": instruction_passage(full_instructions()),
         "load_signal description": description_passage(load_signal_description()),
         "StoredSignalInfo.measurement": model_passage(),
     }
@@ -145,10 +144,18 @@ def test_the_ledger_paragraph_precedes_the_arguments():
 
 
 @pytest.mark.parametrize(
-    "where", ["instructions", "load_signal description", "StoredSignalInfo.measurement"]
+    "where", ["load_signal description", "StoredSignalInfo.measurement"]
 )
 def test_the_statuses_named_are_the_runtime_statuses(where):
     assert status_vocabulary_violations(where, _sources()[where]) == []
+
+
+def test_the_instruction_bullet_defers_to_the_description():
+    """The instructions point to the description and quote no status, so they
+    cannot drift from it."""
+    passage = " ".join(instruction_passage(full_instructions()).split())
+    assert "relay measurement.ledger_status as described there" in passage
+    assert _STATUS_RE.findall(passage) == []
 
 
 def test_the_ledger_paragraph_keeps_the_load_apart_from_the_record():
@@ -224,15 +231,15 @@ ORDER_MUTATIONS = {
         [f"the description has no {DESCRIPTION_PARAGRAPH!r} paragraph"],
     ),
     "moved after Args": (
-        _move_before((DESCRIPTION_PARAGRAPH,), "Asset ledger:"),
+        _move_before((DESCRIPTION_PARAGRAPH,), "Returns:"),
         [AFTER_ARGS, NOT_NEXT],
     ),
     "moved below another paragraph, still before Args": (
-        _move_before((DESCRIPTION_PARAGRAPH,), "signal_id default:"),
+        _move_before((DESCRIPTION_PARAGRAPH,), "Units:"),
         [NOT_NEXT],
     ),
     "moved after Args with the paragraph it follows": (
-        _move_before((HANDLE_PARAGRAPH, DESCRIPTION_PARAGRAPH), "Asset ledger:"),
+        _move_before((HANDLE_PARAGRAPH, DESCRIPTION_PARAGRAPH), "Returns:"),
         [AFTER_ARGS],
     ),
 }
@@ -278,16 +285,6 @@ def test_the_order_guard_names_a_misplaced_ledger_paragraph(case, layout):
 
 
 VOCABULARY_MUTATIONS = {
-    "instructions drop superseded": (
-        "instructions",
-        "'superseded' (a corrected declaration was added), ",
-        "",
-    ),
-    "instructions add a fifth status": (
-        "instructions",
-        " or 'not_recorded'",
-        ", 'pending' (queued) or 'not_recorded'",
-    ),
     "description drop already_recorded": (
         "load_signal description",
         "'already_recorded', ",

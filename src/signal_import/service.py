@@ -37,17 +37,33 @@ channels not yet recorded. Repeating an import of a recorded interpretation
 returns ``already_imported`` with the same signal ids and re-materializes
 the channels the store evicted.
 
+A configuration may state where its shaft speed comes from and how accurate
+it is (``attestation.speed_reference``). The import records that statement
+with every channel, beside the speed it describes; it does not verify it,
+derives neither value, never changes the speed, and no diagnosis reads it. A
+repeat that states another one, or none, brings the record and the stored
+channels up to date, and a restore brings the stored channels in line with
+the record. On a channel the store already holds, such an update changes the
+statement and, with it, the basis recorded for the speed; a statement that
+is caller-asserted also sets ``caller_asserted`` on that channel, which no
+later statement sets back to false. Nothing else the stored signal shows
+changes, and the update never touches a signal that is not that channel. A
+repeat updates the stored channels after it has appended the record's
+outcome, so an append that fails leaves them as they were.
+
 Nothing here leaves the machine, and file text reaches a result only as
 :class:`~predictive_maintenance_mcp.file_text.FileText`.
 """
 
+import copy
+import dataclasses
 import hashlib
 import logging
 import platform
 from collections.abc import Mapping
 from importlib import metadata
 from pathlib import Path, PurePath
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal, NamedTuple, Optional, Union
 
 import numpy as np
 
@@ -85,12 +101,14 @@ from .validation import Validated, validate_for_import
 
 __all__ = [
     "COMPLETENESS_KEYS",
+    "SPEED_REFERENCE_KEY",
     "ImportRefused",
     "Presence",
     "SignalImportService",
     "check_result",
     "record_locations",
     "recorded_channels",
+    "speed_reference_of",
 ]
 
 logger = logging.getLogger(__name__)
@@ -301,6 +319,216 @@ def _partial_notice(excluded: list[Mapping[str, Any]]) -> str:
     )
 
 
+#: The key of the speed reference in the provenance of every channel of an
+#: import whose configuration states one; absent when it states none.
+SPEED_REFERENCE_KEY = "speed_reference"
+
+#: The field whose recorded basis goes with the speed statement: a statement
+#: is accepted for the basis its configuration gives the speed, so the two
+#: are shown together.
+_SPEED_FIELD = "defaults.rpm"
+
+#: The key that says a channel's provenance records what a caller claimed.
+_CALLER_KEY = "caller_asserted"
+
+# Each notice holds whether the record or the store was the one behind: the
+# record may already carry the statement when only this store shows another.
+_RESTATED_NOTICE = (
+    "This interpretation was imported before, and its import record or its "
+    "stored channels carried another stated source or accuracy of the shaft "
+    "speed, or none. The record and the stored channels carry what this "
+    "configuration states."
+)
+
+_WITHDRAWN_NOTICE = (
+    "This interpretation was imported before, and its import record or its "
+    "stored channels carried a stated source of the shaft speed. This "
+    "configuration states none, and neither the record nor the stored channels "
+    "carry one."
+)
+
+
+class _SpeedChange(NamedTuple):
+    """What changed on one channel when its speed statement was brought up to
+    date: the statement, the basis recorded for the speed and whether the
+    channel is shown as caller-asserted, before and after. Nothing else
+    changes."""
+
+    signal_id: str
+    before: Optional[dict[str, Any]]
+    after: Optional[dict[str, Any]]
+    basis_before: Optional[str]
+    basis_after: Optional[str]
+    caller_before: bool
+    caller_after: bool
+
+
+def speed_reference_of(provenance: Any) -> Optional[dict[str, Any]]:
+    """The speed reference a channel's provenance records, or None when it
+    records none: the shaft speed as configured (``rpm``), the ``source`` the
+    configuration states for it and the ``accuracy_pct`` it states, if any."""
+    if not isinstance(provenance, Mapping):
+        return None
+    stated = provenance.get(SPEED_REFERENCE_KEY)
+    if not isinstance(stated, Mapping) or not isinstance(stated.get("source"), str):
+        return None
+    return {
+        "rpm": stated.get("rpm"),
+        "source": stated["source"],
+        "accuracy_pct": stated.get("accuracy_pct"),
+    }
+
+
+def _stated_speed_reference(
+    attestation: Mapping[str, Any], interpretation: Mapping[str, Any]
+) -> Optional[dict[str, Any]]:
+    """What a channel's provenance records for the speed reference of this
+    configuration: the statement as it was validated, beside the speed it
+    describes. Nothing is derived; None when the configuration states none."""
+    stated = attestation.get(SPEED_REFERENCE_KEY)
+    if stated is None:
+        return None
+    return {
+        "rpm": interpretation["defaults"]["rpm"],
+        "source": stated["source"],
+        "accuracy_pct": stated["accuracy_pct"],
+    }
+
+
+def _speed_basis(provenance: Any) -> Optional[str]:
+    """The basis a channel's provenance records for the shaft speed."""
+    bases = provenance.get("bases") if isinstance(provenance, Mapping) else None
+    basis = bases.get(_SPEED_FIELD) if isinstance(bases, Mapping) else None
+    return basis if isinstance(basis, str) else None
+
+
+def _same_identity(stored: Mapping[str, Any], provenance: Mapping[str, Any]) -> bool:
+    """Whether two provenances name the same import, samples and column: the
+    one comparison that decides whether a stored signal is a channel of an
+    import. A key both leave out compares equal."""
+    return all(
+        stored.get(key) == provenance.get(key)
+        for key in ("import_id", "samples_digest", "column")
+    )
+
+
+def _same_channel(stored: Any, provenance: Mapping[str, Any]) -> bool:
+    """Whether *stored*, the provenance a stored signal shows, is the channel
+    *provenance* describes: the same import, column and samples. A signal
+    that was not imported, or that shows no import, is never one."""
+    return (
+        isinstance(stored, Mapping)
+        and stored.get("import_id") is not None
+        and _same_identity(stored, provenance)
+    )
+
+
+def _with_speed_statement(
+    provenance: Mapping[str, Any], wanted: Mapping[str, Any]
+) -> dict[str, Any]:
+    """A copy of *provenance* that carries the speed statement of *wanted*,
+    or none when *wanted* carries none.
+
+    With a statement, the basis recorded for the speed becomes the one
+    *wanted* records too: a statement is accepted for the basis its
+    configuration gives the speed, so a speed taken from a point declaration
+    is never shown beside a statement accepted for a stated one.
+
+    With a statement that *wanted* records as caller-asserted, the copy is
+    caller-asserted too: a statement a tool caller asserted is never shown
+    under an earlier confirmation that was not caller-asserted. The flag only
+    ever becomes true this way; no statement, and no statement withdrawn,
+    sets it back to false. Every other key is kept as it is.
+    """
+    updated = copy.deepcopy(dict(provenance))
+    stated = speed_reference_of(wanted)
+    if stated is None:
+        updated.pop(SPEED_REFERENCE_KEY, None)
+        return updated
+    updated[SPEED_REFERENCE_KEY] = stated
+    basis = _speed_basis(wanted)
+    if basis is not None and isinstance(updated.get("bases"), dict):
+        updated["bases"] = dict(
+            sorted({**updated["bases"], _SPEED_FIELD: basis}.items())
+        )
+    if _caller_asserted(wanted):
+        updated[_CALLER_KEY] = True
+    return updated
+
+
+def _caller_asserted(provenance: Any) -> bool:
+    """Whether a channel's provenance is recorded as caller-asserted; a
+    provenance that does not say reads as not caller-asserted."""
+    return isinstance(provenance, Mapping) and provenance.get(_CALLER_KEY) is True
+
+
+def _caller_change_words(changes: list[tuple[bool, bool]]) -> str:
+    """The sentence a notice adds when a statement made a channel
+    caller-asserted (each pair: before, after); empty when it made none."""
+    if not any(after and not before for before, after in changes):
+        return ""
+    return (
+        " The caller_asserted flag changed with it, from false to true: the "
+        "statement shown now is caller-asserted."
+    )
+
+
+def _basis_change_words(changes: list[tuple[Optional[str], Optional[str]]]) -> str:
+    """The sentence a notice adds when the basis recorded for the shaft speed
+    changed with the statement (each pair: before, after); empty when it did
+    not."""
+    differing = [(before, after) for before, after in changes if before != after]
+    if not differing:
+        return ""
+    befores = sorted({repr(before) if before else "none" for before, _ in differing})
+    afters = sorted({repr(after) if after else "none" for _, after in differing})
+    return (
+        f" The basis recorded for the shaft speed changed with it, from "
+        f"{' or '.join(befores)} to {' or '.join(afters)}."
+    )
+
+
+def _statement_words(stated: Mapping[str, Any]) -> str:
+    """A recorded speed statement as a notice names it."""
+    accuracy = stated.get("accuracy_pct")
+    uncertainty = (
+        f"an uncertainty of plus or minus {accuracy} % of the speed value"
+        if accuracy is not None
+        else "no stated uncertainty"
+    )
+    return f"source {stated['source']!r}, {uncertainty}"
+
+
+def _restored_speed_notices(changes: list[_SpeedChange]) -> list[str]:
+    """What a restore says about the stored channels it brought in line with
+    the import record: which channels, and the statement they show now."""
+    groups: dict[str, list[_SpeedChange]] = {}
+    for change in changes:
+        key = "" if change.after is None else _statement_words(change.after)
+        groups.setdefault(key, []).append(change)
+    notices = []
+    for words, group in groups.items():
+        ids = [change.signal_id for change in group]
+        if not words:
+            notices.append(
+                f"Stored channel(s) {ids} showed a stated source of the shaft "
+                f"speed, and the import record carries none; they no longer show "
+                f"one."
+            )
+            continue
+        tail = _basis_change_words(
+            [(change.basis_before, change.basis_after) for change in group]
+        ) + _caller_change_words(
+            [(change.caller_before, change.caller_after) for change in group]
+        )
+        notices.append(
+            f"Stored channel(s) {ids} showed another stated source or accuracy of "
+            f"the shaft speed than the import record, or none; they now show the "
+            f"record's statement: {words}.{tail}"
+        )
+    return notices
+
+
 def _bases_for(attestation: Mapping[str, Any], column: int) -> dict[str, str]:
     """The basis of every file-level value and of this channel's values."""
     prefix = f"channels[{column}]"
@@ -452,6 +680,17 @@ class SignalImportService:
             check_result(item.get("provenance")) != current
             for item in stored_before.values()
         )
+        # What this configuration states about its shaft speed, if anything.
+        # The record's latest stored outcome carries another statement, or
+        # none where this one states one: this import brings it up to date
+        # in the same way.
+        speed_reference = _stated_speed_reference(
+            validated.attestation, validated.interpretation
+        )
+        restated = bool(stored_before) and any(
+            speed_reference_of(item.get("provenance")) != speed_reference
+            for item in stored_before.values()
+        )
         columns = [entry.column for entry in decode.channels]
         notices: list[str] = []
         if stored_before and set(stored_before) == set(columns):
@@ -504,6 +743,10 @@ class SignalImportService:
                 "partial_acquisition": current[0],
                 "excluded_rows": [dict(block) for block in current[1]],
             }
+            if speed_reference is not None:
+                # Absent when the configuration states none, so an import
+                # without one records exactly what it recorded before.
+                provenance[SPEED_REFERENCE_KEY] = dict(speed_reference)
             decoded.append(
                 DecodedChannel(
                     signal_id=ids[column],
@@ -577,12 +820,59 @@ class SignalImportService:
 
         # Steps 4 and 5: the store, then the outcome.
         materialized = self._materialize(decoded, presence, overwrite, notices)
+        basis_changes: list[tuple[Optional[str], Optional[str]]] = []
+        caller_changes: list[tuple[bool, bool]] = []
         status: ImportStatus = "already_imported" if stored_before else "imported"
         inserted = any(presence[item.signal_id] != "same" for item in decoded)
         if inserted or not stored_before or outdated:
             self._append_outcome(records, import_id, status, decoded, materialized)
+        elif restated:
+            # Nothing was stored and the check result stands: the record's
+            # latest outcome is repeated with the statement this configuration
+            # gives and what goes with it (see _with_speed_statement), and
+            # nothing else of it changes. A record that already carries the
+            # statement (only this store was behind) gets no line. Every
+            # channel of that outcome carries a provenance here: one without
+            # it has no check result, which is the outdated case above.
+            repeated = []
+            for item in decoded:
+                earlier = stored_before[item.import_provenance["column"]]
+                recorded = earlier["provenance"]
+                updated = _with_speed_statement(recorded, item.import_provenance)
+                basis_changes.append((_speed_basis(recorded), _speed_basis(updated)))
+                caller_changes.append(
+                    (_caller_asserted(recorded), _caller_asserted(updated))
+                )
+                repeated.append(
+                    dataclasses.replace(
+                        item,
+                        measurement=earlier.get("measurement"),
+                        import_provenance=updated,
+                    )
+                )
+            self._append_outcome(records, import_id, status, repeated, materialized)
+        # The channels the store already held keep everything else they show;
+        # their speed statement is brought up to date only now, after the
+        # record's outcome: an append that fails leaves the store as it was,
+        # never ahead of the record, and a store behind the record is what a
+        # repeat or a restore brings in line.
+        refreshed = self._align_speed_statements(decoded, presence)
+        basis_changes.extend(
+            (change.basis_before, change.basis_after) for change in refreshed
+        )
+        caller_changes.extend(
+            (change.caller_before, change.caller_after) for change in refreshed
+        )
         if outdated:
             notices.append(_UPDATED_NOTICE)
+        if restated or refreshed:
+            notices.append(
+                _WITHDRAWN_NOTICE
+                if speed_reference is None
+                else _RESTATED_NOTICE
+                + _basis_change_words(basis_changes)
+                + _caller_change_words(caller_changes)
+            )
         if current[0]:
             notices.append(_partial_notice(current[1]))
 
@@ -650,6 +940,13 @@ class SignalImportService:
         roots before any file is touched; the file must have the recorded
         size and SHA-256 before it is decoded, and every channel must
         reproduce its recorded samples digest.
+
+        A channel the store still holds is not stored again. When it shows
+        another statement about the source of the shaft speed than the
+        record, or one where the record carries none, the stored signal is
+        brought in line with the record and a notice names the channel, the
+        statement it shows now, and the basis of the speed or the
+        ``caller_asserted`` flag when either changed with it.
 
         Args:
             import_id: The import's identity (64 lowercase hex characters).
@@ -776,6 +1073,12 @@ class SignalImportService:
             self._append_outcome(
                 records, import_id, "rematerialized", decoded, materialized
             )
+        # A channel the store still holds may show an earlier statement than
+        # the record (another process imported the interpretation again): the
+        # restore leaves the stored signal as the record describes it.
+        notices.extend(
+            _restored_speed_notices(self._align_speed_statements(decoded, presence))
+        )
         notices.extend(self._ledger_disagreements(record, decoded, by_column))
         recorded = check_result(decoded[0].import_provenance)
         if recorded is not None and recorded[0]:
@@ -949,14 +1252,62 @@ class SignalImportService:
         except KeyError:
             return "absent"
         stored = info.get("import_provenance") or {}
-        if (
-            stored.get("import_id") == item.import_provenance.get("import_id")
-            and stored.get("samples_digest")
-            == item.import_provenance.get("samples_digest")
-            and stored.get("column") == item.import_provenance.get("column")
-        ):
-            return "same"
-        return "other"
+        return "same" if _same_identity(stored, item.import_provenance) else "other"
+
+    def _align_speed_statements(
+        self, decoded: list[DecodedChannel], presence: dict[str, Presence]
+    ) -> list[_SpeedChange]:
+        """Bring the speed statement of every channel the store already held
+        in line with the one its *decoded* item carries, and return what
+        changed (see :meth:`_align_speed_statement`). Channels this call
+        stored itself carry the statement already."""
+        changes = []
+        for item in decoded:
+            if presence[item.signal_id] != "same":
+                continue
+            change = self._align_speed_statement(item)
+            if change is not None:
+                changes.append(change)
+        return changes
+
+    def _align_speed_statement(self, item: DecodedChannel) -> Optional[_SpeedChange]:
+        """Make the stored signal show the speed statement *item* carries, if
+        it shows another one or none, and return what changed.
+
+        The stored signal is not stored again: its samples, file path, load
+        time and every other key of its provenance stay as they are. Only the
+        statement changes and, with a statement, the basis recorded for the
+        speed and, when the statement is caller-asserted, the flag that says
+        so (see :func:`_with_speed_statement`).
+
+        The check that the id still holds this channel and the write are one
+        step under the store's own lock, so a signal loaded under the id at
+        any moment before is found by the check and left alone, and none can
+        be loaded in between. The store has no public call for a conditional
+        update of what a stored signal shows, so its lock and entries are
+        used directly here, and only here.
+        """
+        repository = self.repository
+        with repository._lock:
+            entry = repository._store.get(item.signal_id)
+            stored = None if entry is None else entry["info"].get("import_provenance")
+            if not _same_channel(stored, item.import_provenance):
+                return None
+            before = speed_reference_of(stored)
+            after = speed_reference_of(item.import_provenance)
+            if before == after:
+                return None
+            updated = _with_speed_statement(stored, item.import_provenance)
+            entry["info"]["import_provenance"] = updated
+        return _SpeedChange(
+            signal_id=item.signal_id,
+            before=before,
+            after=after,
+            basis_before=_speed_basis(stored),
+            basis_after=_speed_basis(updated),
+            caller_before=_caller_asserted(stored),
+            caller_after=_caller_asserted(updated),
+        )
 
     def _materialize(
         self,

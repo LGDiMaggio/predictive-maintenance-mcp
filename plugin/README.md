@@ -4,9 +4,9 @@ Industrial-grade predictive maintenance skills, agents, and workflows for Claude
 
 ## Prerequisites
 
-The `predictive-maintenance-mcp` MCP server must be installed and connected. Until a version newer than 0.13.0 is published, install the server from the `main` branch, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes.
+The `predictive-maintenance-mcp` MCP server must be installed and connected. No published version has every tool the plugin's workflows need yet, so install the server from the `main` branch, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes. The table under [Server versions](#server-versions) shows what each version can run.
 
-An installation from the `main` branch reports the same version number, 0.13.0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
 > **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
 
@@ -20,6 +20,18 @@ rest on the bearing check, such as the ISO 20816-3 zone, as usual.
 Version 0.13.0 also does not include the bearing catalog, and the tools listed under Unreleased in the server's CHANGELOG are not in it.
 
 If you run version 0.13.0 of the server, run it over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
+
+### Missing tools
+
+Before a workflow starts, the plugin compares the tools it needs with the tools Claude can call, once per session. If a needed tool is missing, the workflow does not start and Claude tells you which one. If only an extra step needs it, Claude skips that step and tells you. It never replaces a missing tool with its own estimate. The check reads tool names only, so it does not recognize an older server that has a tool of the same name: for bearing results from version 0.13.0, the limits above apply.
+
+## Server versions
+
+| Server | What the plugin can run |
+|---|---|
+| Built from the `main` branch | All 18 workflows |
+| 0.13.0 or 0.13.1 | 15 of 18 workflows. Indicator projection, shaft-order evidence and the import of a text export need tools these versions do not have, so the plugin does not start them |
+| None connected | No workflow: the plugin says it cannot find the server |
 
 ## Installation
 
