@@ -260,6 +260,22 @@ def diagnose_bearing(
          the envelope evidence names no bearing fault type, so bearing and
          non-bearing sources both remain possible."
 
+    D) Size of a line: quote envelope_line_amplitude with amplitude_unit, and
+       when envelope_line_reading is lower_bound, say that the line can be
+       larger. Compare recordings by this amplitude only, and only when both
+       readings are interpolated and in the same unit: line_amplitude and
+       level_db come from one spectrum bin and grow with the record length.
+       envelope_modulation_depth is a ratio; do not rate it: a small value
+       does not establish that the machine is healthy, a large one is not
+       evidence of damage. Null means that no value is available, never 0.
+
+    E) If diagnose_vibration ran on this signal, read the status of
+       asset_history first. Quote its statement, and its remedy when there is
+       one. Unless the status is assessed, no history was assessed, which
+       does not establish that the machine is healthy or unchanged. When
+       provisional is true, say so. A pattern absent is not evidence that the
+       bearing is free of defects, and not_assessed is not a negative result.
+
     ═══════════════════════════════════════════════════════════════════════════════
     STEP 6 — RECOMMENDATIONS
     ═══════════════════════════════════════════════════════════════════════════════
@@ -412,7 +428,7 @@ def diagnose_gear(
     STEP 6 — RECOMMENDATIONS (brief bullet points)
     Provide actionable items aligned with category:
     - Consistent pattern: plan inspection, tooth visual check, lubrication review.
-    - Partial pattern: higher-resolution spectrum, trend GMF amplitude.
+    - Partial pattern: higher-resolution spectrum, trend the amplitude field of the GMF peak.
     - GMF line without sidebands, or no mesh pattern: compare with a recording at the same speed and load. This is not evidence that the gears are free of damage.
 
     ═══════════════════════════════════════════════════════════════════════════════

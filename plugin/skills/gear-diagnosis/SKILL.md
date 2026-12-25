@@ -110,6 +110,12 @@ Inspect the spectrum for:
 | More broadband noise than in a comparable earlier recording | Wear, lubrication, load, or a source outside the gearbox |
 | Peaks that are not GMF harmonics | Not identified by this workflow |
 
+To judge "stronger than in an earlier recording", compare the `amplitude` of
+the peaks: `magnitude_db` is relative to the strongest peak of its own
+spectrum. When the field is not available in this server version, or is null
+because the peak is not read as a line of its own, say that the peak cannot be
+compared.
+
 (Values in angle brackets are placeholders, not your machine's values: take the
 speed (`rpm` in revolutions per minute) and the tooth count from the user or
 from what `get_signal_info` reports, and compute GMF from them.)

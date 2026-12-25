@@ -239,6 +239,39 @@ low kurtosis does not rule it out):
 - An older server returns neither block: use the rest of its result as before,
   and when the user named an earlier recording, say that this server cannot
   compare the two.
+- For the size of a bearing line, quote `envelope_line_amplitude` with the
+  result's `amplitude_unit`; when that is null, say that no unit was declared.
+  When `envelope_line_reading` is `lower_bound`, say that the line can be
+  larger. Compare recordings by this amplitude only, and only when both
+  readings are `interpolated` and in the same unit: `line_amplitude` and
+  `level_db` come from one spectrum bin and grow with the record length. A
+  line whose frequency wanders reads lower in a longer record.
+- `envelope_modulation_depth` is that amplitude divided by the mean of the
+  envelope. Quote it as a ratio without a unit, and do not rate it or set a
+  limit for it: a small value does not establish that the machine is healthy,
+  a large one is not evidence of damage, and a value above 1 is not a depth.
+  Null in these fields means that no value is available, never 0.
+- In a `diagnose_vibration` result, read the `status` of `asset_history` first:
+  the block says how the declared measurement point changed over its recorded
+  acquisitions. Quote its `statement` and claim no more than it says, with its
+  `remedy` when there is one. Unless the `status` is `assessed`, no history was
+  assessed, which does not establish that the machine is healthy or unchanged.
+  When `provisional` is true, say that the classification is provisional.
+- Give each `pattern` in its `bearing_lines` as returned; none names a fault or
+  the condition of the bearing. `absent`: every one of the last acquisitions
+  tested the line and none supports it, which is not evidence that the bearing
+  is free of defects. `not_assessed`: at least one of them did not test it,
+  which is not a negative result. Say that an `emerging` or `increasing` line
+  is above its reference in the latest assessed acquisition only when
+  `latest_relative_present` is true; that acquisition is the diagnosed record
+  only when `this_record` is `latest`.
+- The history changes neither the evidence strength nor the recommendations:
+  give its `suggested_verification` beside them when there is one.
+- `envelope_quantity` says in `used` what the history's envelope values are:
+  `line_amplitude` there means a reading like `envelope_line_amplitude`, and
+  `spectrum_bin` one like the row's own `line_amplitude`. Never put the two in
+  one series or comparison.
+- An older server returns none of these fields: leave them out.
 
 **If a gear check is asked for** (experimental; the server has no gear fault
 test):
@@ -335,14 +368,15 @@ states, and say that an omitted group or support type uses the default group
 - Call `generate_diagnostic_report(signal_id="<id>", rpm=<rpm>, bearing_id="<bearing designation>", machine_group=<group>, support_type="<support type>")`
   for the final document, one report whose every sentence the server writes.
   Pass `bearing_id` only when a bearing designation is known, and the group
-  and support type as the user states them: `generate_diagnostic_report` does
-  not read a declared measurement point either. When they were not stated,
+  and support type as the user states them: `generate_diagnostic_report` takes
+  neither from a declared measurement point. When they were not stated,
   leave them out and say that the zone uses the default group 2 / rigid.
   Pass `anomaly_model_name` only when the connected server's schema for this
   tool lists it and the user names a model trained on this machine; never
   guess one.
   Relay its `statements` verbatim and in order, with the paths in `files`,
-  and add no sentence of your own to them. A report result without a
+  and add no sentence of your own to them. Its `asset_history` is not among
+  them: relay it as Phase 4 says. A report result without a
   `bearing_check` field comes from a server that predates the bearing claim:
   relay none of its bearing sentences, its `verdict`, its bearing
   recommendations or its evidence strength, and say why, as Phase 4 states
