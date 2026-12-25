@@ -1105,6 +1105,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value of one spectrum bin, and not to read a small modulation depth or a missing history
   as a sign of good condition. The two envelope readings of a history are not mixed in one
   series. Text only: no tool and no result changes (plugin 1.5.18).
+- The `docs` extra, and so `full` and the Docker image, no longer installs
+  Sphinx and docutils. They build the API documentation and the server never
+  uses them. For development they are now in the `docs-build` dependency
+  group, which needs Python 3.13 or later:
+  `uv sync --python 3.13 --group docs-build`.
+  Everything that reads and searches manuals or writes reports is still
+  installed by the same extras.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed

@@ -1,7 +1,7 @@
 # Synthetic uv.lock (schema version 1) for tests/test_audit_deps.py.
 # Shapes copied from the real uv.lock: registry, editable and virtual sources,
 # plus path and git sources uv writes for local wheels and VCS dependencies,
-# and one package forked across Python ranges the way sphinx is today.
+# and one package forked across Python ranges the way sphinx once was.
 version = 1
 revision = 2
 requires-python = ">=3.11"
