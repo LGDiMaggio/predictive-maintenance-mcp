@@ -1474,6 +1474,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The project's lock file and the Docker image move from pypdf 6.21.4 to
   7.4.2. Since pypdf 7.2, the text of a table row stays on one line instead of
   one line per cell.
+- **Example 4 in `EXAMPLES.md` no longer orders a bearing replacement within a
+  week from one recording.** It now explains how to read each result and quotes
+  the next step and the recommendations that the server returns: none of them
+  asks for a replacement or sets a deadline. Example 7 no longer calls a fault
+  confirmed.
 
 ## [0.13.0] - 2026-08-14
 
