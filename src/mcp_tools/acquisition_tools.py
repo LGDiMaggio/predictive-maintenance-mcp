@@ -40,7 +40,7 @@ from ..signal_validation import (
     validate_sampling_rate,
 )
 from ._call_origin import NETWORK_FILES_CLOSED, signal_file_access
-from ._utils import refusal_boundary
+from ._utils import OptionalText, refusal_boundary
 
 logger = logging.getLogger(__name__)
 
@@ -327,7 +327,7 @@ async def generate_test_signal(
 async def load_signal(
     ctx: Context,
     filepath: str | list[str],
-    signal_id: Optional[str] = None,
+    signal_id: OptionalText = None,
     sampling_rate: Optional[float] = None,
     signal_unit: Optional[Literal["g", "m/s2", "mm/s", "m/s"]] = None,
     overwrite: bool = False,
@@ -338,109 +338,69 @@ async def load_signal(
     header_offset: Optional[int] = None,
     scale_factor: Optional[float] = None,
 ) -> StoredSignalInfo | list[StoredSignalInfo]:
-    """Load one signal — or a batch — into the in-memory repository.
+    """Load one signal, or a batch, into the in-memory repository.
 
-    Once loaded, reference the signal by its signal_id in every analysis,
-    diagnosis, report, and prognostics tool (the load -> analyze ->
-    diagnose -> report flow uses signal_id as the single handle).
+    Once loaded, reference the signal by its signal_id in every analysis, diagnosis,
+    report, and prognostics tool. The default id is the path relative to data/signals/
+    with separators as underscores ('real_train/baseline_1.csv' loads as
+    'real_train_baseline_1'); re-loading an existing id is an error unless
+    overwrite=True.
 
-    Ledger side effect: when the file's companion declares a "measurement"
-    object, the load also attempts to record the measurement in the local
-    append-only asset ledger. Loading and recording succeed separately: the
-    returned measurement.ledger_status reports the outcome ('recorded',
-    'superseded', 'already_recorded', or 'not_recorded' with a reason), and
-    a ledger problem never fails the load. Details under "Asset ledger"
-    below.
+    Ledger side effect: when the file's companion declares a "measurement" object, the
+    load also attempts to record the measurement in the local append-only asset ledger.
+    Loading and recording succeed separately: the returned measurement.ledger_status
+    reports the outcome ('recorded', 'superseded', 'already_recorded', or 'not_recorded'
+    with a reason), and a ledger problem never fails the load. Say that a measurement
+    was newly recorded only for 'recorded', and never say that nothing was written to
+    the ledger for 'recorded' or 'superseded'. A corrected companion supersedes the
+    previous declaration and the history keeps both; after 'not_recorded', re-loading is
+    a safe retry. The measurement block also reports the snapshot, its comparability and
+    missing snapshot blocks with their remedy.
 
-    Batch form: pass a LIST of file paths (e.g. for training sets). The
-    batch is fail-fast and atomic — all paths and derived ids are
-    validated up front, and on the first problem ONE error names the
-    offending entries and nothing is loaded. One declared sampling_rate/
-    signal_unit applies to all files; per-file metadata wins only when
-    the parameter is omitted. Custom signal_id is not allowed for a
-    batch (ids derive from each file's relative path).
+    Batch: a list of paths, atomic: one error names every offending entry and nothing is
+    loaded. sampling_rate, signal_unit and raw parameters apply to every file (per-file
+    metadata only when omitted); no custom signal_id.
 
-    signal_id default: the path relative to data/signals/ with separators
-    replaced by underscores — 'real_train/baseline_1.csv' loads as
-    'real_train_baseline_1', so same-named files in different folders
-    never collide silently. Re-loading a path whose id already exists is
-    an explicit error unless overwrite=True.
+    Units: ISO 20816-3 severity needs a declared unit, this parameter or the companion
+    _metadata.json's signal_unit (the parameter wins). Units are never guessed from
+    amplitude; without one, severity is refused with a reason and remedy.
 
-    Signal unit discipline: ISO 20816-3 severity verdicts require a
-    DECLARED unit — either via this parameter or a 'signal_unit' field in
-    the companion _metadata.json (explicit parameter wins). Units are
-    never guessed from signal amplitude; without a declared unit the ISO
-    severity block is refused with a structured reason and remedy.
-
-    Raw binary files (.bin/.raw/.dat): a headerless raw waveform loads
-    only with a declared decode contract — sample_format AND
-    sampling_rate are REQUIRED, either as explicit parameters here or as
-    fields of the companion <stem>_metadata.json next to the file
-    (explicit parameter wins). The other raw parameters carry documented
-    defaults, applied by the repository after that merge: byte_order
-    'little', n_channels 1, channel_index 0, header_offset 0, no
-    scale_factor. Integer sample formats (int16/int32) decode to raw ADC
-    counts — declare scale_factor to convert counts into the declared
-    physical unit (there is no implicit normalization). In a batch the
-    raw parameters broadcast to ALL files, exactly like sampling_rate.
-    Declaring raw parameters for a self-describing format (.csv, .npy,
-    ...) is refused as a contradiction. With n_channels > 1 each load
-    extracts ONE channel and the DERIVED id gains a _ch<channel_index>
-    suffix; an explicit signal_id is used verbatim — no suffix applies.
+    Raw binary files (.bin/.raw/.dat) load only with a declared sample_format and
+    sampling_rate, here or in the companion <stem>_metadata.json (the parameter wins);
+    nothing is inferred from content or filename. Other raw parameters default to
+    byte_order 'little', n_channels 1, channel_index 0, header_offset 0 and no
+    scale_factor. int16 and int32 decode to raw ADC counts: declare scale_factor to
+    convert them into the declared unit. Raw parameters for a self-describing format
+    (.csv, .npy) are refused. With n_channels above 1, one channel is extracted per load
+    and a derived id gains _ch<channel_index>.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        filepath: Filename relative to data/signals/ or absolute path —
-            or a list of such paths for an atomic batch load.
-        signal_id: Custom ID (single-file loads only; default derives
-            from the relative path).
-        sampling_rate: Sampling rate in Hz (overrides metadata file).
-            Required for raw binary files (here or in the companion).
-        signal_unit: Declared signal unit — 'g' or 'm/s2' (acceleration),
-            'mm/s' or 'm/s' (velocity). Overrides the metadata file.
-        overwrite: Replace existing entries on signal_id collision
-            instead of raising.
-        sample_format: Raw files only — declared sample dtype ('float32',
-            'float64', 'int16', 'int32'). REQUIRED for .bin/.raw/.dat
-            (here or in the companion metadata).
-        byte_order: Raw files only — declared endianness ('little' or
-            'big'); documented default 'little'.
-        n_channels: Raw files only — interleaved channel count in the
-            file; documented default 1.
-        channel_index: Raw files only — 0-based channel to extract;
-            documented default 0.
-        header_offset: Raw files only — bytes to skip before the first
-            sample; documented default 0.
-        scale_factor: Raw files only — optional multiplier applied after
-            decoding (e.g. ADC counts -> physical unit); default: no
-            scaling.
-
-    Asset ledger: a file whose companion declares a "measurement" object
-    (asset_id, measurement_point_id, acquired_at, ...) is also RECORDED in
-    the local append-only asset ledger after the load, and its health
-    snapshot is derived and appended; the returned measurement block
-    carries the outcome (ledger_status, snapshot_status, changed keys of a
-    corrected declaration, comparability against the declared point,
-    missing snapshot blocks with their remedy). A ledger problem never
-    fails the load: it is reported as ledger_status 'not_recorded' with
-    the reason, and re-loading the file is a safe retry. Re-loading the
-    same file with the same declaration appends nothing
-    ('already_recorded'); a corrected companion supersedes the previous
-    declaration ('superseded') and the history keeps both.
+        filepath: Filename relative to data/signals/ or absolute path, or a list of them
+            for an atomic batch.
+        signal_id: Custom ID (single file only).
+        sampling_rate: Sampling rate in Hz (overrides metadata). Required for raw binary
+            files, here or in the companion.
+        signal_unit: 'g' or 'm/s2' (acceleration), 'mm/s' or 'm/s' (velocity). Overrides
+            metadata.
+        overwrite: Replace an existing entry with the same signal_id.
+        sample_format: Raw files: 'float32', 'float64', 'int16' or 'int32'. Required for
+            .bin/.raw/.dat, here or in the companion.
+        byte_order: Raw files: 'little' (default) or 'big'.
+        n_channels: Raw files: interleaved channels (default 1).
+        channel_index: Raw files: 0-based channel to extract (default 0).
+        header_offset: Raw files: bytes before the first sample (default 0).
+        scale_factor: Raw files: multiplier after decoding, for example ADC counts to
+            the physical unit (default none).
 
     Returns:
-        StoredSignalInfo for a single load; a list of StoredSignalInfo
-        (input order) for a batch. Raw loads record the effective decode
-        parameters under raw_format; loads with an asset identity carry
-        the ledger outcome in the measurement block (see StoredSignalInfo).
+        StoredSignalInfo, or a list in input order for a batch; raw loads record their
+            decode parameters in raw_format, asset loads the ledger outcome in
+            measurement.
 
     Raises:
-        ValueError: If signal_unit is invalid, the signal data cannot be
-            loaded, a signal_id collides without overwrite=True, a batch
-            contains any invalid entry (nothing is loaded), a raw binary
-            file is missing a required declaration (ONE message names
-            everything missing plus both remedies), or raw parameters
-            are declared for a self-describing format.
+        ValueError: An invalid signal_unit, unreadable data, an id collision without
+            overwrite=True, an invalid batch entry, a raw file missing a declaration
+            (one message names all), or raw parameters for a self-describing format.
     """
     _refuse_network_file_access(ctx, filepath)
     repo = get_repository()

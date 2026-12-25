@@ -30,6 +30,7 @@ class TestSignalAcquisitionImports:
         )
 
         assert callable(get_repository)
+        assert isinstance(SignalRepository, type)
 
     def test_import_supported_extensions(self):
         from predictive_maintenance_mcp.signal_acquisition import SUPPORTED_EXTENSIONS

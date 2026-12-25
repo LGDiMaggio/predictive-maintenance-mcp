@@ -125,6 +125,27 @@ Fixture history:
   ADDITIVE. train_anomaly_model gains the optional overwrite (boolean, default
   false), which replacing an existing model of the same name needs. No tool
   added or removed; counts 44/0/4.
+- Anomaly model by name (2026-12-08): regenerated intentionally: ADDITIVE.
+  diagnose_vibration and generate_diagnostic_report gain the optional
+  anomaly_model_name (string or null, default null): without it no anomaly
+  model is used. No tool added or removed; counts 44/0/4.
+- Speed reference of an import (2026-12-23): regenerated intentionally:
+  ADDITIVE. The configuration model of validate_signal_import and
+  import_signal_file gains the optional attestation.speed_reference (default
+  null), a SpeedReferenceInput (source, accuracy_pct), and the attestation
+  description names it. source lists the three values it takes, as basis
+  lists its own; accuracy_pct is typed like the other decimals (string,
+  integer or number), the shaft speed included, and the server accepts only
+  the string. No other tool's schema changed, load_signal included.
+  No tool added or removed; counts 44/0/4.
+- Baseline comparison (2026-12-24): regenerated intentionally: ADDITIVE.
+  check_bearing_faults gains the optional baseline_signal_id (string or null,
+  default null): without it the result is as before. No other tool's schema
+  changed; no tool added or removed; counts 44/0/4.
+- Signal handle description (2026-12-17): regenerated intentionally: one
+  description added. diagnose_vibration's signal_id carries "ID of the
+  stored signal." in its schema; the tool description no longer repeats it.
+  No type, default or required parameter changed; counts 44/0/4.
 
 Snapshot recipe (run from the repo root):
     python -c "from tests.test_tool_inventory import build_inventory, \\
@@ -136,6 +157,7 @@ import json
 from pathlib import Path
 
 import pytest
+from _schema_titles import without_generated_titles
 from mcp.server.mcpserver import MCPServer
 
 from predictive_maintenance_mcp.mcp_tools import register_all
@@ -167,6 +189,11 @@ def build_inventory() -> dict:
     }
 
 
+def _comparable(name: str, tool: dict) -> dict:
+    """The entry without generated schema titles, which mcp 2.4.0 leaves out."""
+    return {**tool, "parameters": without_generated_titles(tool["parameters"], name)}
+
+
 @pytest.fixture(scope="module")
 def inventory() -> dict:
     return build_inventory()
@@ -186,7 +213,9 @@ class TestInventoryCharacterization:
 
     def test_tool_schemas_identical(self, inventory, reference):
         for name, ref_tool in reference["tools"].items():
-            assert inventory["tools"][name] == ref_tool, (
+            assert _comparable(name, inventory["tools"][name]) == _comparable(
+                name, ref_tool
+            ), (
                 f"Tool '{name}' drifted from the frozen inventory "
                 f"(input schema / async-ness / ctx wiring changed)"
             )

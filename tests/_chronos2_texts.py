@@ -229,6 +229,26 @@ DOCSTRING_RETURNS = (
     "than answered without its reference anchors."
 )
 
+#: The forecast description's relay paragraph, which replaces the three
+#: instruction bullets below.
+DESCRIPTION_RELAY = (
+    "Relaying: quote interpretation, method_note and interval_note; report the backend "
+    "that ran and every warning.",
+    "The band is nominal for the reference methods; with chronos2 it comes from the "
+    "model and its coverage on the series is not validated.",
+    "Report the reference anchors beside the model's values: they cover a few steps, "
+    "not every step.",
+    "A flat naive median repeats the last bin by construction; it does not mean the "
+    "indicator will stay stable.",
+)
+#: What the server instructions keep about projections.
+INSTRUCTION_PROJECTION = (
+    "A projection by forecast_asset_indicator is not a fault detection, a failure "
+    "probability or a remaining-useful-life estimate, and its values are not "
+    "measurements: never pass them to estimate_rul or assess_severity.",
+)
+#: The three bullets the instructions carried before; kept as the record of the
+#: approved wording they condense.
 INSTRUCTION_BULLETS = (
     "- forecast_asset_indicator projects one indicator series the user supplies (ISO "
     "8601 instants with Z or a UTC offset, values, a declared unit and resolution) "
@@ -298,8 +318,8 @@ GUIDE = (
     "chronos2 backend refuses to load it.",
     "The model card metadata of amazon/chronos-2 on Hugging Face declares the "
     "Apache-2.0 licence for the weights; the repository ships no separate LICENSE "
-    "file. PMM does not include or redistribute the weights. Licence metadata as "
-    "shown on Hugging Face on {licence_check_date}.",
+    "file. Predictive Maintenance MCP does not include or redistribute the "
+    "weights. Licence metadata as shown on Hugging Face on {licence_check_date}.",
     "The first chronos2 call in a server process loads the model in the background. "
     "If the model is not ready within PMM_FORECAST_MODEL_LOAD_WAIT_S seconds "
     "(default 30), that call is refused with a request to call again, and the load "

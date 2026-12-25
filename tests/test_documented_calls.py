@@ -44,12 +44,17 @@ resource as a tool). This guard makes silent drift impossible:
   equal a closed vocabulary of the signal import (bases, time-base sources,
   roles, quantities, units, sensitivity units and sources, DC policies, time
   units, dialect and encoding tokens, value statuses, validation outcomes),
-  both ways, and the role row must name exactly the importable roles.
+  both ways, and the role row must name exactly the importable roles. The
+  complete call of its speed section is also run as written, against a file
+  synthesized to match its description.
+- ``EXAMPLES.md`` gets the same call-shape sweep.
 
 If this test fails after an intentional signature change, fix the docs, not
 the guard: the docs are a public API surface.
 """
 
+import json
+import math
 import re
 from pathlib import Path
 from typing import Optional, get_args
@@ -92,8 +97,9 @@ from predictive_maintenance_mcp.signal_acquisition.import_config import (
 )
 from predictive_maintenance_mcp.signal_acquisition.measurement import UNIT_FAMILIES
 from predictive_maintenance_mcp.signal_acquisition.repository import VALID_SIGNAL_UNITS
-from predictive_maintenance_mcp.signal_import.attestation import BASES
+from predictive_maintenance_mcp.signal_import.attestation import BASES, SPEED_SOURCES
 from predictive_maintenance_mcp.signal_import.contracts import ValidationOutcome
+from predictive_maintenance_mcp.signal_import.validation import validate_import
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_DIR = REPO_ROOT / "plugin"
@@ -101,6 +107,7 @@ README = REPO_ROOT / "README.md"
 TOOL_CATALOG = REPO_ROOT / "docs" / "TOOL_CATALOG.md"
 ADAPTER_GUIDE = REPO_ROOT / "docs" / "ADAPTER_GUIDE.md"
 IMPORT_GUIDE = REPO_ROOT / "docs" / "IMPORT_GUIDE.md"
+EXAMPLES = REPO_ROOT / "EXAMPLES.md"
 
 # A documented call: snake_case identifier (>= 1 underscore, all lowercase —
 # every registered endpoint matches this) IMMEDIATELY followed by "(" so that
@@ -1136,6 +1143,7 @@ IMPORT_VOCAB_PINNED = {
         "profiles and refuses it"
     ),
     "outcome": "Only `ready` returns an `import_digest`",
+    "speed_source": "It is recorded as stated, and no diagnosis reads it yet",
 }
 
 #: The role sentence that names the importable roles, read for its roles.
@@ -1157,6 +1165,7 @@ def expected_import_vocabulary() -> dict[str, frozenset[str]]:
         "sensitivity_unit": frozenset(SENSITIVITY_UNITS),
         "sensitivity_source": frozenset(SENSITIVITY_SOURCES),
         "dc_policy": frozenset(DC_POLICIES),
+        "speed_source": frozenset(SPEED_SOURCES),
         "time_unit": frozenset(TIME_UNITS),
         "delimiter": frozenset(DELIMITERS),
         "decimal": frozenset(DECIMAL_MARKS),
@@ -1390,6 +1399,63 @@ class TestImportGuideDocumentedCalls:
             "validate_signal_import",
             "import_signal_file",
         } <= calls, calls
+
+    def test_the_speed_reference_call_validates_as_documented(self, sandbox_data_dir):
+        """The complete call of the speed section is run as it is written: its
+        arguments are read from the guide, the file it describes is
+        synthesized, and validation returns ready with the statement of the
+        stated source and uncertainty."""
+        text = IMPORT_GUIDE.read_text(encoding="utf-8")
+        section = text.split("## The source of the shaft speed", 1)[1]
+        section = section.split("\n## ", 1)[0]
+        (args,) = [
+            args
+            for name, args, _ in extract_calls(section)
+            if name == "validate_signal_import"
+        ]
+        arguments = dict(part.split("=", 1) for part in split_top_level_args(args))
+        assert set(arguments) == {"filepath", "config"}
+        filepath = json.loads(arguments["filepath"])
+        config = json.loads(arguments["config"])
+        rows = [
+            f"{row / 25600:.6f},{0.5 * math.sin(2 * math.pi * row / 64):.6f}"
+            for row in range(400)
+        ]
+        (sandbox_data_dir / filepath).write_bytes(
+            ("\n".join(["time [s],acc [g]"] + rows) + "\n").encode("utf-8")
+        )
+        result = validate_import(
+            filepath, config, channel="mcp_tool_argument", transport="stdio"
+        )
+        assert result.outcome == "ready", [issue.message for issue in result.issues]
+        assert result.import_digest is not None
+        (speed,) = [s.text for s in result.statements if s.field == "defaults.rpm"]
+        assert speed == (
+            "The shaft speed is 1480 rpm, as stated, as the caller asserted (not "
+            "verified as the user's own act). The configuration states that this "
+            "speed was measured during this recording, with an uncertainty of "
+            "plus or minus 0.5 % of its value. The import records this statement "
+            "as given: the server does not verify it, it does not change the "
+            "speed, and no diagnosis reads it yet."
+        )
+
+
+# ---------------------------------------------------------------------------
+# EXAMPLES.md: every documented call is executable
+# ---------------------------------------------------------------------------
+
+
+class TestExamplesDocumentedCalls:
+    def test_all_calls_executable(self, endpoints):
+        text = EXAMPLES.read_text(encoding="utf-8")
+        violations = validate_documented_calls(text, endpoints, "EXAMPLES.md")
+        assert violations == [], "\n".join(violations)
+
+    def test_examples_contain_calls(self):
+        """Anti-rot: the examples DO contain call snippets to validate
+        (protects against a regression that silently matches nothing)."""
+        total = len(extract_calls(EXAMPLES.read_text(encoding="utf-8")))
+        assert total >= 5, f"only {total} documented calls found in EXAMPLES.md"
 
 
 # ---------------------------------------------------------------------------

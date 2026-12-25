@@ -2,7 +2,7 @@
 
 ## Which Version to Install
 
-Until a version newer than 0.13.0 is published, install from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
+No published version has every tool the plugin's workflows need yet, so install the server from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
 
 An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
@@ -220,16 +220,16 @@ pytest tests/test_real_data.py -v
 ### Code Quality Checks
 ```bash
 # Format code
-black src tests
+black src tests benchmarks tools
 
 # Check formatting
-black --check src tests
+black --check src tests benchmarks tools
 
 # Lint code
-flake8 src --max-line-length=120
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 
 # Type check
-mypy src --ignore-missing-imports
+python tools/check_mypy_baseline.py
 ```
 
 ---
@@ -314,7 +314,7 @@ python validate_server.py
 - `scikit-learn>=1.7.2` - Machine learning
 - `plotly>=5.24.0` - Interactive visualizations
 - `pydantic>=2.12.0` - Data validation
-- `pypdf>=4.0` - PDF text extraction
+- `pypdf>=7.3.1` - PDF text extraction
 
 ### Optional Extras
 

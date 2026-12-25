@@ -27,6 +27,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pandas as pd
 import pytest
+from _schema_titles import without_generated_titles
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -811,8 +812,8 @@ class TestOverlapRatioBoundary:
 
     @pytest.mark.parametrize("tool_name", sorted(OVERLAP_TOOLS))
     def test_input_schema_is_unchanged(self, tools, tool_name):
-        assert tools[tool_name].parameters["properties"]["overlap_ratio"] == {
+        schema = without_generated_titles(tools[tool_name].parameters, tool_name)
+        assert schema["properties"]["overlap_ratio"] == {
             "default": 0.5,
-            "title": "Overlap Ratio",
             "type": "number",
         }

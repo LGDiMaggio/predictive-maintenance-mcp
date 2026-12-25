@@ -12,8 +12,9 @@ it leaves as it was:
 - the statement says what the envelope evidence is consistent with and, in the
   same sentence, the other periodic sources one spectrum cannot tell apart; it
   keeps the limitations and ends with the line test's assumption;
-- the claim still counts as one bearing finding, and an acceptable ISO zone
-  still gets a disagreement entry, which names the line, not a defect;
+- the claim is still a bearing finding, which is reported and adds no evidence
+  point, and an acceptable ISO zone still gets a disagreement entry, which
+  names the line, not a defect;
 - the sentences of the earlier single-type statements are gone, and nothing
   renders them;
 - under the experimental controlled_union_v1 rule, a line its combined test
@@ -357,12 +358,12 @@ class TestSingleRecordStatement:
         assert statement == (
             "The envelope evidence of this single spectrum is consistent with an "
             "outer-race defect, but also with another periodic source at this "
-            "frequency, such as an electrical supply line, another machine component, "
-            "a shaft harmonic if the declared speed is not the actual one, residue of "
-            "the band-pass filter on a record with little broadband noise, or the "
-            "difference frequency of two strong tones inside the analysed band. One "
-            "spectrum cannot tell them apart, so no single fault type is named from "
-            "it: the outer-race line (BPFO) at "
+            "frequency, such as a bearing in good condition, an electrical supply "
+            "line, another machine component, a shaft harmonic if the declared speed "
+            "is not the actual one, residue of the band-pass filter on a record with "
+            "little broadband noise, or the difference frequency of two strong tones "
+            "inside the analysed band. One spectrum cannot tell them apart, so no "
+            "single fault type is named from it: the outer-race line (BPFO) at "
             f"{FREQUENCIES_6205['BPFO']:.2f} Hz stands 20.0 dB above the local noise "
             "floor, and the further lines the check counts lie in the same spectrum "
             f"and are not independent evidence. {ASSUMPTION}"
@@ -458,22 +459,18 @@ class TestSingleRecordStatement:
 
 
 class TestEvidencePointsAndDisagreement:
-    def test_a_single_record_claim_counts_as_one_bearing_finding(self):
+    def test_a_single_record_claim_is_a_finding_that_adds_no_point(self):
+        """While a bearing finding had a point, zone D graded "strong" here and
+        zone A "weak"."""
         faults = _bearing_faults()
         assert faults["claim"]["conditions"] == ["single_record"]
 
         assert counts_as_finding(faults["claim"])
         assert (
-            score_evidence_strength(_iso_assessed(zone="D"), faults, None) == "strong"
+            score_evidence_strength(_iso_assessed(zone="D"), faults, None) == "moderate"
         )
-        assert score_evidence_strength(_iso_assessed(zone="A"), faults, None) == "weak"
-        assert EVIDENCE_POINTS == {
-            "iso_zone_c": 1.0,
-            "iso_zone_d": 2.0,
-            "bearing_finding": 1.0,
-            "anomaly_faulty": 1.0,
-            "anomaly_suspicious": 0.5,
-        }
+        assert score_evidence_strength(_iso_assessed(zone="A"), faults, None) == "none"
+        assert EVIDENCE_POINTS == {"iso_zone_c": 1.0, "iso_zone_d": 2.0}
         assert EVIDENCE_GRADE_BOUNDS == (("weak", 2.0), ("moderate", 3.0))
 
     @pytest.mark.parametrize("zone", ["A", "B"])
@@ -489,16 +486,17 @@ class TestEvidencePointsAndDisagreement:
             f"Indicators differ. Zone {zone} describes overall vibration energy as "
             "acceptable, while the envelope spectrum of this single record shows the "
             "outer-race line (BPFO) above the local noise floor, with further lines "
-            "the check counts. Both can hold: a localised defect can stand out in the "
-            "envelope spectrum while adding little broadband energy, and so can "
-            "another periodic source at this frequency, such as an electrical supply "
-            "line, another machine component, a shaft harmonic if the declared speed "
-            "is not the actual one, residue of the band-pass filter on a record with "
-            "little broadband noise, or the difference frequency of two strong tones "
-            "inside the analysed band. The line warrants a comparison with a "
-            "comparable earlier measurement or an independently established "
-            "reference, or other independent evidence, despite the acceptable zone; "
-            "it is not a confirmed fault."
+            "the check counts. Both can hold: a localised defect can stand out in "
+            "the envelope spectrum while adding little broadband energy, and so can "
+            "a bearing in good condition or another periodic source at this "
+            "frequency, such as an electrical supply line, another machine "
+            "component, a shaft harmonic if the declared speed is not the actual "
+            "one, residue of the band-pass filter on a record with little broadband "
+            "noise, or the difference frequency of two strong tones inside the "
+            "analysed band. The line warrants a comparison with a comparable earlier "
+            "measurement or an independently established reference, or other "
+            "independent evidence, despite the acceptable zone; it is not a "
+            "confirmed fault."
         )
 
     def test_a_declared_label_gets_the_label_entry(self):
@@ -692,15 +690,15 @@ class TestCombinedOnlyPath:
             "inner-race line (BPFI) above the local noise floor, "
             + WITH_NO_LINE_COUNTED
             + ". Both can hold: a localised defect can stand out in the envelope "
-            "spectrum while adding little broadband energy, and so can another "
-            "periodic source at this frequency, such as an electrical supply line, "
-            "another machine component, a shaft harmonic if the declared speed is not "
-            "the actual one, residue of the band-pass filter on a record with little "
-            "broadband noise, or the difference frequency of two strong tones inside "
-            "the analysed band. The line warrants a comparison with a comparable "
-            "earlier measurement or an independently established reference, or other "
-            "independent evidence, despite the acceptable zone; it is not a confirmed "
-            "fault."
+            "spectrum while adding little broadband energy, and so can a bearing in "
+            "good condition or another periodic source at this frequency, such as an "
+            "electrical supply line, another machine component, a shaft harmonic if "
+            "the declared speed is not the actual one, residue of the band-pass "
+            "filter on a record with little broadband noise, or the difference "
+            "frequency of two strong tones inside the analysed band. The line "
+            "warrants a comparison with a comparable earlier measurement or an "
+            "independently established reference, or other independent evidence, "
+            "despite the acceptable zone; it is not a confirmed fault."
         )
 
     def test_a_declared_label_disagreement_says_no_further_line_is_counted(self):

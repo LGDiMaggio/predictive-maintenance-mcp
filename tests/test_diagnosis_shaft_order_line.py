@@ -26,9 +26,14 @@ from predictive_maintenance_mcp.decision_support.diagnosis_pipeline import (
 from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_all_bearing_faults,
 )
+from predictive_maintenance_mcp.decision_support.statements import STATEMENTS
+from test_recommendations import APPROVED_ZONES
 
-NO_MODEL = "nonexistent_model_shaft_order_line"
-ROUTINE = "Continue routine monitoring per maintenance schedule."
+NO_MODEL = None
+#: The last entry of a diagnosis that names no anomaly model.
+OPTIONAL_MODEL = STATEMENTS["report_anomaly_absent_remedy"]
+#: All that a zone A or B diagnosis with no other finding recommends.
+ROUTINE = [APPROVED_ZONES["A"][0], OPTIONAL_MODEL]
 
 #: The approved model-facing sentences, rendered (W1-R and W2-R of the owner
 #: gate). Pinned in full: a reworded reading list fails here first.
@@ -220,7 +225,7 @@ class TestMeasuredLine:
 
     def test_quiet_machine_with_a_1x_line(self):
         """A quiet 25 Hz tone at 1500 rpm, Zone A: no fault, no grade, the
-        routine line only (the released code said 'possible unbalance',
+        routine entries only (the released code said 'possible unbalance',
         graded it 'weak' and recommended a balance check)."""
         result = diagnose_vibration(
             _tone(25.0, noise=0.001),
@@ -237,7 +242,7 @@ class TestMeasuredLine:
         assert "from unbalance" in text
         assert_no_fault_attribution([text], result["recommendations"])
         assert result["evidence_strength"] == "none"
-        assert result["recommendations"] == [ROUTINE]
+        assert result["recommendations"] == ROUTINE
 
     def test_twice_supply_frequency_on_a_two_pole_motor_reads_as_2x(self):
         """100 Hz at 2950 rpm (two-pole motor on 50 Hz): ratio 2.03, inside
@@ -358,18 +363,18 @@ class TestEvidenceDoesNotDependOnTheLine:
 
 
 class TestGradeWithA1xLine:
-    """The grade a 1x line no longer raises: only the other findings count."""
+    """The grade a 1x line no longer raises: only the ISO zone counts."""
 
     @pytest.mark.parametrize(
         ("zone", "anomaly", "grade"),
         [
             (None, "none", "none"),  # was weak
-            (None, "suspicious", "weak"),  # 0.5, was weak (1.5)
+            (None, "suspicious", "none"),  # 0, was weak (1.5)
             ("C", "none", "weak"),  # 1.0, was moderate
-            ("C", "suspicious", "weak"),  # 1.5, was moderate
+            ("C", "suspicious", "weak"),  # 1.0, was moderate (2.5)
             ("D", "none", "moderate"),  # 2.0, was strong
-            ("D", "suspicious", "moderate"),  # 2.5, was strong
-            ("D", "faulty", "strong"),  # 3.0, was strong
+            ("D", "suspicious", "moderate"),  # 2.0, was strong (3.5)
+            ("D", "faulty", "moderate"),  # 2.0, was strong
         ],
     )
     def test_grade(self, zone, anomaly, grade):
@@ -382,15 +387,15 @@ class TestGradeWithA1xLine:
 class TestNoActionFromTheLine:
     def test_zone_b_with_a_1x_line_recommends_routine_monitoring_only(self):
         _, _, recommendations = _synthesize(SHAFT_HZ, iso=_iso("B"))
-        assert recommendations == [ROUTINE]
+        assert recommendations == ROUTINE
 
     def test_zone_d_with_a_1x_line_keeps_only_the_zone_action(self):
         _, _, recommendations = _synthesize(SHAFT_HZ, iso=_iso("D"))
-        assert recommendations == ["IMMEDIATE ACTION: Stop machine and inspect."]
+        assert recommendations == [APPROVED_ZONES["D"][0], OPTIONAL_MODEL]
 
     def test_zone_c_with_a_2x_line_keeps_only_the_zone_action(self):
         _, _, recommendations = _synthesize(2 * SHAFT_HZ, iso=_iso("C"))
-        assert recommendations == ["Schedule maintenance within next planned shutdown."]
+        assert recommendations == [APPROVED_ZONES["C"][0], OPTIONAL_MODEL]
 
 
 class TestRetiredWording:
@@ -525,7 +530,7 @@ class TestSameLineIsOneObservation:
         assert diagnosis["iso_severity"]["zone"] == "A"
         assert "(within 10 % of 1x)" in diagnosis["overall_diagnosis"]
         assert diagnosis["evidence_strength"] == "none"
-        assert diagnosis["recommendations"] == [ROUTINE]
+        assert diagnosis["recommendations"] == ROUTINE
 
     def test_the_diagnosis_does_not_read_the_shaft_assessment(self):
         """No module that grades a diagnosis imports the shaft-order

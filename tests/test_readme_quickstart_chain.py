@@ -162,7 +162,7 @@ class TestSeverityAndReport:
                 "shaft speed was not available to this check, so the shaft-rate "
                 "sideband test and the shaft-order test did not run"
             )
-        closing = " The line test assumes"
+        closing = " These lines show that a frequency is present."
         assert report["bearing_assessment"] == chain[
             "faults"
         ].overall_assessment.replace(

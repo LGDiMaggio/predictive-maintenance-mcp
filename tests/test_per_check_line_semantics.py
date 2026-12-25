@@ -76,7 +76,8 @@ SUPPORTS_DESCRIPTION = (
     "corroborating line of its own (or, under the experimental controlled_union_v1 "
     "rule only, that rule's combined test accepts its further lines). It is line "
     "evidence on one envelope spectrum, not a named fault: claim.level decides what "
-    "may be said about a fault type."
+    "may be said about a fault type. A bearing in good condition can have supported "
+    "lines too."
 )
 DETECTED_NOTE = (
     " It is not fault evidence: supports_fault_type says whether this line supports "
@@ -672,9 +673,12 @@ class TestNonRankingTexts:
     def test_evidence_strength_says_a_grade_does_not_rank_hypotheses(self):
         description = self._properties()["evidence_strength"]["description"]
 
-        assert description.endswith(
-            "it is not a probability, and it does not confirm a fault." + GRADE_NOTE
-        )
+        assert (
+            "It counts lines of one envelope spectrum: it does not grade the "
+            "bearing's condition, it is not a probability, "
+            "and it does not confirm a fault." + GRADE_NOTE
+        ) in description
+        assert description.endswith(GRADE_NOTE)
 
     def test_state_names_every_field_derived_from_it(self):
         description = self._properties()["state"]["description"]

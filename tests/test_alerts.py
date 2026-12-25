@@ -124,6 +124,23 @@ class TestCheckAlertThresholds:
             check_alert_thresholds(5.0, machine_group=99, support_type="rigid")
 
 
+class TestZoneDMessage:
+    """The message states the level and gives no order: what to do in zone D is
+    the recommendation table's to say."""
+
+    def test_iso_thresholds(self):
+        result = check_alert_thresholds(10.0, machine_group=2, support_type="rigid")
+        assert result["message"] == (
+            "Vibration exceeds 4.5 mm/s — unacceptable level (Zone D)."
+        )
+
+    def test_custom_thresholds(self):
+        thresholds = define_custom_thresholds(warning=1.0, alarm=3.0, danger=5.0)
+        assert check_custom_alert(6.0, thresholds)["message"] == (
+            "Vibration exceeds 5.0 mm/s — unacceptable level (Zone D)."
+        )
+
+
 class TestCustomThresholds:
     """Tests for user-defined threshold alerting."""
 
