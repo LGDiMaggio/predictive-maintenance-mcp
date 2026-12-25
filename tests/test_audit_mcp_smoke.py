@@ -235,6 +235,20 @@ class TestCheckoutOverStdio:
         assert Path(facts["import_location"]).resolve() == source
         assert facts["package_version"] == facts["expected_version"]
 
+    def test_the_import_probe_says_which_start_the_server_takes(self, checkout_run):
+        """With the locked versions the catalog applies; on a runner with
+        other versions the server loads fully first, and says why."""
+        doc = checkout_run["doc"]
+        catalog = doc["facts"]["prepared_catalog"]
+        refusal = catalog["refusal"]
+        rules = {f["rule"] for f in doc["findings"]}
+        if refusal is None:
+            assert "prepared-catalog-applies" in rules
+        else:
+            assert refusal.startswith("the prepared catalog was generated for")
+            assert "prepared-catalog-not-applied" in rules
+        assert set(catalog["key"]) >= {"mcp", "pydantic"}
+
     def test_the_written_result_validates(self, checkout_run):
         results.validate_result(checkout_run["doc"])
         assert checkout_run["doc"]["check"] == "smoke"
@@ -246,9 +260,10 @@ class TestCheckoutOverStdio:
 
 #: A minimal real MCP server. ``clean`` serves; ``noisy`` first writes a
 #: non-JSON line on stdout; ``silent`` never answers, and exits once the
-#: client closes its stdin. Its one tool refuses every id with the project's
-#: remedy, so an ``auto``-era run against it has nothing to report except
-#: what the mode injects.
+#: client closes its stdin; ``slow-first-call`` answers its first tool call
+#: after 3 s, as a server still loading its tools behind a prepared list. Its
+#: one tool refuses every id with the project's remedy, so an ``auto``-era run
+#: against it has nothing to report except what the mode injects.
 STUB_SERVER = '''\
 import sys
 
@@ -264,10 +279,15 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 app = MCPServer("audit-stub")
+calls = []
 
 
 def analyze_fft(signal_id: str) -> str:
     """Refuse every id the way the real server does."""
+    if mode == "slow-first-call" and not calls:
+        import time
+        time.sleep(3)
+    calls.append(signal_id)
     raise ToolError(f"Signal {signal_id!r} is not loaded. Load it with load_signal.")
 
 
@@ -366,6 +386,21 @@ class TestFailurePaths:
         assert [f.subject for f in result.findings if f.rule == "timeout"] == [
             "legacy era startup"
         ]
+
+    def test_the_first_tool_call_gets_the_startup_budget(self, stub):
+        """A server that lists its tools before loading them answers the first
+        call late: that call has the startup limit, not the request limit."""
+        result = mcp_smoke.run_smoke(
+            mcp_smoke.SmokeConfig(
+                server_cmd=stub("slow-first-call"),
+                inventory=stub.inventory,
+                eras=("auto",),
+                timeout_request=1.0,
+                timeout_startup=60.0,
+            )
+        )
+        assert [f.rule for f in result.findings if f.rule == "timeout"] == []
+        assert result.status == "pass", result.findings
 
     def test_an_unreadable_inventory_is_an_error_naming_the_file(self, stub, tmp_path):
         missing = tmp_path / "no-such-inventory.json"

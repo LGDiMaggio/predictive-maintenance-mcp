@@ -1009,6 +1009,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the machine-level actions do not change. Before 1.0 this is a
   behavior change: the next release bumps MINOR, per the project's pre-1.0
   rule.
+- Over stdio, the server lists its tools at once and loads its scientific libraries before the first tool call, so a slow first start is less likely to make the client give up. The list comes from a file generated from the same tools: the server uses it only when it was generated for the installed versions, and checks it against the real tools before any call runs. Otherwise it loads everything first, as before.
 - **The diagnosis uses an anomaly model only when you name one.**
   `diagnose_vibration` and `generate_diagnostic_report` used to load a model
   named `bearing_health_model` from the models folder whenever one existed, so
