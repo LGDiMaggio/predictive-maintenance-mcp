@@ -1601,3 +1601,17 @@ def test_both_documents_say_that_the_plugin_does_not_register_the_server():
     assert "It does not install or register the server" in install
     assert "The plugin does not install or register the server." in plugin
     assert "/blob/main/INSTALL.md#for-claude-code-users" in plugin
+
+
+def test_the_local_marketplace_lines_of_the_plugin_readme_can_work():
+    """Claude Code refuses a bare ``.`` as a marketplace, and a folder that has
+    no marketplace file."""
+    text = (REPO_ROOT / "plugin" / "README.md").read_text(encoding="utf-8")
+    sources = re.findall(r"^/plugin marketplace add (\S+)$", text, flags=re.MULTILINE)
+
+    local = [source for source in sources if source.startswith(".")]
+
+    assert local
+    for source in local:
+        assert source.startswith("./"), source
+        assert (REPO_ROOT / source / ".claude-plugin" / "marketplace.json").is_file()

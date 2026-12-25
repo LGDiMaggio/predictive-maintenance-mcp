@@ -49,11 +49,7 @@ The plugin does not install or register the server. Register it first, under the
 ### Local Development
 
 ```shell
-/plugin marketplace add .
-/plugin install predictive-maintenance@predictive-maintenance-marketplace
-
-# Optional: test only the plugin subdirectory marketplace
-/plugin marketplace add ./plugin
+/plugin marketplace add ./
 /plugin install predictive-maintenance@predictive-maintenance-marketplace
 ```
 
