@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import pickle
 import re
 from pathlib import Path
@@ -37,6 +38,12 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Optional FAISS + sentence-transformers availability
 # ---------------------------------------------------------------------------
+
+# From version 5.25, transformers can download compiled code for some layers of
+# a model from the Hugging Face Hub and run it, without being asked. The server
+# keeps that off unless the operator has set the variable. This has to stay above
+# the import: older transformers versions read the variable only then.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 try:
     import faiss

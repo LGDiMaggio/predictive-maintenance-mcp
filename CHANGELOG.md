@@ -1117,6 +1117,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `transformers serve` command. The server does not use that command. The
   `forecast-chronos2` extra now accepts transformers 5.14 to 5.27; the
   projections of the test requests are the same numbers as before.
+- Document search with the `vector-search` extra now sets `USE_HUB_KERNELS=NO`,
+  unless the operator has set that variable. From version 5.25, transformers can
+  download compiled code for a model from the Hugging Face Hub and run it. This
+  is a precaution: our checks saw no such download by document search. To allow
+  it, set `USE_HUB_KERNELS=YES`. The search model itself is still downloaded on
+  first use.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
