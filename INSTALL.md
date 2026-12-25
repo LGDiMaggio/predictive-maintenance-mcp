@@ -217,11 +217,15 @@ The [plugin](plugin/README.md) adds skills, commands and agents. It does not ins
    claude mcp add --scope user predictive-maintenance "$PWD/.venv/bin/predictive-maintenance-mcp" -e "PDM_PROJECT_DIR=$PWD"
    ```
 
-3. Check it with `claude mcp list`. It should show `predictive-maintenance` as connected.
+3. Start `claude` in the same folder, confirm that you trust the folder, and type `/mcp`. It should show `predictive-maintenance` as connected.
 
-**Failed to connect?** The first start after installing or restarting the computer can take longer than the 30 seconds Claude Code waits. Run the check again. To give it more time, set `MCP_TIMEOUT` in the terminal before you start Claude Code: `$env:MCP_TIMEOUT = "120000"` in PowerShell, `export MCP_TIMEOUT=120000` in Bash.
+**Failed to connect?** The first start after installing or restarting the computer can take longer than the 30 seconds Claude Code waits. Choose the server in `/mcp`, then Reconnect. To give it more time, set `MCP_TIMEOUT` in the terminal before you start Claude Code: `$env:MCP_TIMEOUT = "120000"` in PowerShell, `export MCP_TIMEOUT=120000` in Bash.
 
-With a 0.13.0 server from PyPI, the plugin's bearing workflows are reduced: see the [plugin README](plugin/README.md#prerequisites).
+**"Connection closed"?** The server stopped at start, for example because `PDM_PROJECT_DIR` names a folder that does not exist. Claude Code keeps the reason in its log for the server. On Windows, open `%LOCALAPPDATA%\claude-cli-nodejs\Cache`, then the folder named after the one you started `claude` in, then `mcp-logs-predictive-maintenance`.
+
+**Slow first answer?** The server loads its libraries before the first analysis after a start, which can take half a minute or more. Later analyses do not wait for this.
+
+No version on PyPI can run every workflow of the plugin yet: see [Server versions](plugin/README.md#server-versions).
 
 ---
 
