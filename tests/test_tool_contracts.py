@@ -411,6 +411,18 @@ Fixture history:
   evidence_presence, the acquisitions whose snapshot tested the label's
   line.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Envelope reading of the asset history (2026-12-24): regenerated
+  intentionally: ADDITIVE, one property added, none removed, no type changed
+  and one description changed. On diagnose_vibration, DiagnosisAssetHistory
+  gains envelope_quantity (a DiagnosisHistoryEnvelopeQuantity or null,
+  required), listed after indicators: which stored reading of the envelope the
+  envelope indicators and the bearing evidence hold. One new definition, every
+  field of it required: DiagnosisHistoryEnvelopeQuantity (used,
+  slots_with_line_amplitude, slots_with_bearing_labels, slots_evaluated and
+  slots_not_interpolated; used 'line_amplitude', 'spectrum_bin' or null,
+  slots_not_interpolated an object or null). On assess_asset_change the
+  observed description names envelope_quantity.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

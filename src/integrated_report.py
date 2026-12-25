@@ -243,6 +243,11 @@ def _asset_history_card(history: Optional[dict[str, Any]]) -> str:
                 "yes" if reference.get("health_declared") is True else "no",
             ),
         ]
+        envelope_reading = (history.get("envelope_quantity") or {}).get("used")
+        if envelope_reading is not None:
+            fields.append(
+                ("Envelope reading", _esc(str(envelope_reading).replace("_", " ")))
+            )
         cells = "".join(
             '<div class="info-item">'
             f'<div class="info-label">{_esc(label)}</div>'

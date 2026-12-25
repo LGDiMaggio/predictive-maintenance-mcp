@@ -4067,6 +4067,7 @@ class TestContract:
             "latest_acquired_at",
             "evidence_presence",
             "capture_comparison",
+            "envelope_quantity",
             "indicators_unavailable",
             "acquisitions_assessed",
             "slots_assessed",

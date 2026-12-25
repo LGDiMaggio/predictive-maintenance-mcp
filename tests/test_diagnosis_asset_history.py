@@ -307,6 +307,15 @@ def in_reference_and(loud: set[int]):
     return bearing_of
 
 
+def with_line_amplitudes(index: int) -> dict[str, Any]:
+    """A quiet bearing block whose labels also hold the line amplitude."""
+    block = state_block()
+    for entry in block["labels"].values():
+        entry["envelope_line_amplitude"] = 0.01
+        entry["envelope_line_reading"] = "interpolated"
+    return block
+
+
 # ---------------------------------------------------------------------------
 # No assessment
 # ---------------------------------------------------------------------------
@@ -424,6 +433,7 @@ class TestNoAssessment:
             "of the machine."
         )
         assert block["remedy"] is None and block["assessment_parameters"] is None
+        assert block["envelope_quantity"] is None
         assert result.overall_diagnosis == reference.overall_diagnosis
         assert result.recommendations == reference.recommendations
         assert result.bearing_check.status == "assessed"
@@ -526,6 +536,7 @@ class TestNoAssessment:
         assert CONDITION_WORDS.search(block["statement"]) is None
         assert block["classification"] is None and block["criterion"] is None
         assert block["indicators"] == [] and block["bearing_lines"] == []
+        assert block["envelope_quantity"] is None
         assert block["this_record"] is None
         assert block["suggested_verification"] is None
         assert block["limitation"] == LIMITATION
@@ -735,6 +746,27 @@ class TestAssessed:
         )
         assert row["tested_in_last_k"] == (3 if expected[-1] == "not_assessed" else 5)
         assert row["latest_relative_present"] == presence["relative_presence"][-1]
+
+    @pytest.mark.parametrize(
+        "bearing_of, used",
+        [
+            (None, "spectrum_bin"),
+            (with_line_amplitudes, "line_amplitude"),
+            (lambda index: None, None),
+        ],
+        ids=["spectrum bin", "line amplitude", "no bearing labels"],
+    )
+    def test_the_envelope_quantity_is_the_ledgers(self, serve, bearing_of, used):
+        record(current_events(STABLE * 2, bearing_of=bearing_of))
+        serve(identity(20))
+        block = history()
+
+        assert block["status"] == "assessed"
+        assert (
+            block["envelope_quantity"]
+            == ledger_verdict()["observed"]["envelope_quantity"]
+        )
+        assert block["envelope_quantity"]["used"] == used
 
     def test_evidence_of_an_earlier_lineage_is_not_classified(self, serve):
         record(series_events(STABLE + [1.0], bearing_of=lambda i: _detected()))
@@ -1058,7 +1090,7 @@ class TestTheReport:
         assert "Reference automatic_window Reference acquisitions 10 " in text
         assert (
             "Reference period 2026-01-05T09:00:00+01:00 to 2026-03-09T09:00:00+01:00 "
-            "Declared healthy no Criterion:"
+            "Declared healthy no Envelope reading spectrum bin Criterion:"
         ) in text
         assert "Declared healthy yes" not in text
 
@@ -1072,7 +1104,7 @@ class TestTheReport:
         assert "Reference declared_baseline Reference acquisitions 5 " in text
         assert (
             "Reference period 2026-01-05T09:00:00+01:00 to 2026-02-02T09:00:00+01:00 "
-            "Declared healthy yes Criterion:"
+            "Declared healthy yes Envelope reading spectrum bin Criterion:"
         ) in text
         assert "Declared healthy no" not in text
         assert "declared by L. Rossi" in text
@@ -1108,6 +1140,30 @@ class TestTheReport:
         assert "BPFO not_assessed 0 of 10 0 of 5 0 of 3" in text
         assert " absent " not in text
 
+    @pytest.mark.parametrize(
+        "bearing_of, value",
+        [
+            (None, "spectrum bin"),
+            (with_line_amplitudes, "line amplitude"),
+            (lambda index: None, None),
+        ],
+        ids=["spectrum bin", "line amplitude", "no bearing labels"],
+    )
+    def test_the_section_names_the_envelope_reading(self, serve, bearing_of, value):
+        record(current_events(STABLE * 2, bearing_of=bearing_of))
+        serve(identity(20))
+        result, page = report()
+
+        assert result["asset_history"]["status"] == "assessed"
+        if value is None:
+            assert "Envelope reading" not in page
+        else:
+            assert page.count("Envelope reading") == 1
+            card = page[page.index('<h2 class="card-title">Asset history') :]
+            card = card[: card.index('<div class="card">')]
+            text = " ".join(re.sub(r"<[^>]+>", " ", card).split())
+            assert f"Envelope reading {value}" in text
+
     def test_a_missing_history_is_stated_in_the_same_words(self, serve):
         serve(None)
         block = history()
@@ -1122,6 +1178,7 @@ class TestTheReport:
         card = card[: card.index('<div class="card">')]
         assert "<table" not in card
         assert "Suggested verification" not in card
+        assert "Envelope reading" not in page
 
     def test_too_few_acquisitions_show_the_ledgers_remedy(self, serve):
         record(series_events(STABLE[:2]))
