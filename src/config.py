@@ -10,6 +10,7 @@ Nessun side-effect a import-time: nessun mkdir, nessun logging.
 import os
 import re
 from pathlib import Path
+from typing import Mapping, Optional
 
 
 def resolve_project_root() -> Path:
@@ -35,6 +36,26 @@ def resolve_project_root() -> Path:
         return file_based
 
     return cwd
+
+
+def project_dir_refusal(environ: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """Why the server must not start with this PDM_PROJECT_DIR, or None.
+
+    A set PDM_PROJECT_DIR is the user's explicit choice of folder. When it
+    names no existing folder, resolve_project_root falls back to the start
+    folder or the clone, and the server would read and write another folder
+    than the one the user chose. An unset or blank value keeps that search.
+    Read from the environment at each call, like the other settings.
+    """
+    value = (os.environ if environ is None else environ).get("PDM_PROJECT_DIR")
+    if value is None or not value.strip() or Path(value).is_dir():
+        return None
+    return (
+        f'PDM_PROJECT_DIR is set to "{value}", which is not an existing folder, so '
+        "the server did not start. Create the folder or correct the setting, then "
+        "start the server again. Leave the setting out to let the server find its "
+        "folder itself."
+    )
 
 
 def get_max_signal_size() -> int:

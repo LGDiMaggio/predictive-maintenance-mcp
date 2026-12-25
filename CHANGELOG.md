@@ -1105,6 +1105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value of one spectrum bin, and not to read a small modulation depth or a missing history
   as a sign of good condition. The two envelope readings of a history are not mixed in one
   series. Text only: no tool and no result changes (plugin 1.5.18).
+- **The server no longer starts when `PDM_PROJECT_DIR` names a folder that does
+  not exist.** It used to fall back, without a message, to the folder it was
+  started in, or to the clone for an editable install, and to read and write
+  signals, reports and the asset history there. It now stops and says why. An
+  unset or empty setting works as before. Before 1.0 this is a change of startup
+  behaviour: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
