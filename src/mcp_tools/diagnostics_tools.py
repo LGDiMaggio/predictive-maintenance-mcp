@@ -21,7 +21,7 @@ import math
 import json
 import numbers
 import pickle
-from typing import Any, Literal, NamedTuple, Optional
+from typing import Annotated, Any, Literal, NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -30,6 +30,7 @@ from sklearn.decomposition import PCA
 from sklearn.svm import OneClassSVM
 from sklearn.neighbors import LocalOutlierFactor
 from mcp.server.mcpserver import MCPServer, Context
+from pydantic import Field
 
 from ..asset_ledger.service import resolve_point_context
 from ..asset_ledger.snapshot import (
@@ -729,72 +730,56 @@ async def train_anomaly_model(
     ctx: Context = None,
 ) -> AnomalyModelResult:
     """
-    Train ML-based anomaly detection model on healthy data (UNSUPERVISED/SEMI-SUPERVISED).
+    Train an anomaly detection model on healthy data (unsupervised or semi-supervised).
 
-    All signals are referenced by signal_id: load them first with
-    load_signal — its batch form accepts a list of file paths, e.g.
-    load_signal(filepath=["real_train/baseline_1.csv", ...]). Each
-    signal's sampling rate comes from its stored metadata.
+    All signals are referenced by signal_id: load them first with load_signal (its batch
+    form takes a list of paths). Each signal's sampling rate comes from its stored
+    metadata, and every signal must declare the same unit.
 
-    Complete pipeline:
-    1. Extract features from healthy signals (segmentation + time-domain features)
-    2. Standardize features (StandardScaler - fitted on training data only)
-    3. Dimensionality reduction (PCA with specified variance explained)
-    4. Train novelty detection model (OneClassSVM or LocalOutlierFactor) on HEALTHY DATA ONLY
-    5. Optional hyperparameter tuning using validation data (semi-supervised)
-    6. Save model, scaler, and PCA transformer
+    Pipeline: time-domain features of fixed segments, a StandardScaler fitted on
+    training data only, PCA to pca_variance, and a novelty model (OneClassSVM or
+    LocalOutlierFactor) trained ONLY on healthy data; model, scaler and PCA are saved.
+    This is NOT supervised learning. Fault signals, when given, only tune the
+    hyperparameters (training_mode "semi_supervised"; otherwise "unsupervised").
 
-    **Training Mode:**
-    - UNSUPERVISED: Train only on healthy data with automatic hyperparameters
-    - SEMI-SUPERVISED: Train on healthy data, tune hyperparameters using validation set (healthy + fault)
-    The model metadata records the mode as training_mode "unsupervised" or "semi_supervised".
-
-    **Note:** This is NOT supervised learning. OneClassSVM/LOF are trained ONLY on healthy data.
-    Fault data (if provided) are used to choose the hyperparameters, and the reported fault
-    detection rate is measured on the same fault windows, so it is not a held-out figure.
-
-    **Validation Strategy:**
-    - If healthy_validation_ids provided: Use those explicitly (no split). Without
-      fault_signal_ids, only the healthy rate (specificity) is reported, in validation_metrics.
-    - If healthy_validation_ids NOT provided and fault_signal_ids provided: the healthy rate is
-      measured on the last 20% of the training windows, which come from the same signals as the
-      windows the model is fit on. A OneClassSVM is refit on the first 80% and saved; a
-      LocalOutlierFactor keeps its fit on all training windows, so its healthy rate is measured on
-      windows it was fit on. The model metadata records how many windows the saved estimator was
-      fit on.
-    - If fault_signal_ids provided: Enable semi-supervised mode (hyperparameter tuning)
-    - With neither healthy_validation_ids nor fault_signal_ids: no validation is reported.
-    - With fault_signal_ids, validation_accuracy is the balanced accuracy, the mean of the healthy
-      rate and the fault detection rate, and validation_metrics also gives the pooled
-      overall_accuracy. validation_metrics gives the number of windows and signals behind each rate.
+    Validation, as reported:
+    - healthy_validation_ids given: used as given; without fault signals, only the
+      healthy rate (specificity) is reported.
+    - No healthy_validation_ids but fault signals: the healthy rate is measured on the
+      last 20% of the training windows, from the same signals as the fit. A OneClassSVM
+      is refit on the first 80% and saved; a LocalOutlierFactor keeps its fit on all
+      windows, so its healthy rate comes from windows it was fit on. The metadata
+      records the windows behind the saved estimator.
+    - The fault detection rate is measured on the same fault windows that chose the
+      hyperparameters: it is not a held-out figure.
+    - With fault signals, validation_accuracy is the balanced accuracy (mean of the
+      healthy rate and the fault detection rate); validation_metrics also gives the
+      pooled overall_accuracy and the windows and signals behind each rate. With neither
+      list, no validation is reported.
 
     Args:
-        healthy_signal_ids: Stored signal IDs with healthy machine data (for training)
-        segment_duration: Segment duration in seconds, above 0 and at least one sample
-            period at each signal's rate (default: 0.1)
-        overlap_ratio: Overlap ratio, at least 0 and below 1 (default: 0.5)
-        model_type: 'OneClassSVM' or 'LocalOutlierFactor' (default: 'OneClassSVM')
-        pca_variance: Cumulative variance to explain with PCA, above 0 and below 1 (default: 0.95)
-        fault_signal_ids: Optional stored signal IDs for HYPERPARAMETER TUNING (semi-supervised);
-            the reported fault detection rate comes from the same signals
-        healthy_validation_ids: Optional stored healthy signal IDs for validation (specificity check).
-                                  If not provided and fault_signal_ids are given, the last 20% of
-                                  the training windows will be used.
-        model_name: Name for saved model files (default: 'anomaly_model')
-        overwrite: Replace an existing model of the same name (default: False,
-            which refuses to replace it)
-        ctx: MCP context. Unused — see this module's docstring on logging.
+        healthy_signal_ids: Stored signal IDs of healthy machine data (training).
+        segment_duration: Segment length in seconds, above 0 and at least one sample
+            period at each signal's rate (default 0.1).
+        overlap_ratio: Overlap ratio, at least 0 and below 1 (default 0.5).
+        model_type: 'OneClassSVM' (default) or 'LocalOutlierFactor'.
+        pca_variance: Cumulative variance kept by PCA, above 0 and below 1 (default
+            0.95).
+        fault_signal_ids: Optional fault signals for hyperparameter tuning; the reported
+            fault detection rate comes from the same signals.
+        healthy_validation_ids: Optional healthy signals for validation; if omitted with
+            fault signals, the last 20% of the training windows are used.
+        model_name: Name of the saved model files (default 'anomaly_model').
+        overwrite: Replace an existing model of the same name (default False refuses).
 
     Returns:
-        AnomalyModelResult with model paths and performance metrics
+        AnomalyModelResult with model paths and performance metrics.
 
     Raises:
-        ValueError: If a signal_id is not loaded, has no sampling rate or
-            declares no unit, the signals declare different units, a model of
-            that name exists and overwrite is False, model_name/model_type is
-            invalid, overlap_ratio is not at least 0 and below 1,
-            segment_duration is not above 0 or holds no samples at a signal's
-            rate, or pca_variance is not above 0 and below 1.
+        ValueError: A signal not loaded, without a sampling rate or a unit, signals with
+            different units, an existing model without overwrite=True, an invalid
+            model_name or model_type, or overlap_ratio, segment_duration or pca_variance
+            out of range.
     """
     # Fail fast on an unsafe model_name or an invalid parameter before doing
     # any expensive work or touching the filesystem (the write happens in step 6).
@@ -1983,96 +1968,61 @@ async def check_bearing_faults(
 ) -> BearingFaultsSummary:
     """Check expected fault frequencies in a stored signal's envelope spectrum.
 
-    THE unified bearing-check tool: catalog lookup, explicit
-    frequencies, or explicit geometry in one call. Requires the signal
-    loaded via load_signal() first.
-
-    Expected-frequency routes (exactly ONE required):
-    - bearing_id: catalog lookup (verified entries only) — BPFO/BPFI/BSF/
-      FTF computed from the catalog geometry; the entry's source citation
-      is echoed in the result.
-    - frequencies: explicit {label: hz} dict — for bearings not in the
-      catalog or non-bearing checks such as a gearbox GMF
-      (e.g. {"GMF": 350.0}). Labels BPFO/BPFI/BSF/FTF map to the
-      canonical fault vocabulary; other labels have no canonical form.
-      A BSF value is the ball spin frequency, as the catalog and
-      calculate_bearing_characteristic_frequencies compute it: the
-      rolling-element line is tested at twice it (line_frequency_hz), so a
-      published rolling-element defect frequency that is already doubled
-      must not be passed as BSF.
-    - explicit geometry: num_balls + ball_diameter_mm + pitch_diameter_mm
-      (+ contact_angle_deg) — frequencies computed from user-provided
-      geometry (out-of-catalog path).
-
-    Each check names the hypothesis it tests (fault_type_canonical:
-    outer_race / inner_race / ball / cage, alongside the acronym), whatever
-    its state: the name alone is not a finding.
+    The unified bearing check, on a signal loaded with load_signal. Exactly ONE route:
+    bearing_id (verified catalog entries; the source is echoed), frequencies ({label:
+    hz}, also for non-bearing lines such as a gearbox GMF; BPFO/BPFI/BSF/FTF map to the
+    fault vocabulary), or the explicit geometry. BSF is the ball spin frequency: the
+    rolling-element line is tested at twice it, so never pass an already doubled defect
+    frequency as BSF. Each check names the hypothesis it tests (outer_race, inner_race,
+    ball, cage) whatever its state: the name alone is not a finding.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
         signal_id: ID of the stored signal.
-        rpm: Shaft speed in RPM, positive and finite: the speed measured during
-            the recording, not the nameplate value, and never estimated. A
-            speed that is off by a percent or two can make other lines, such as
-            shaft or supply harmonics, look like bearing lines. If the speed
-            was not measured, say so with any supported type. A measured speed
-            removes this error only: a bearing in good condition can still show
-            bearing lines.
-        bearing_id: Bearing designation documented for this machine (nameplate,
-            drawing or maintenance record), for the catalog route. Do not pass
-            an example or a guessed designation: when only the geometry is
-            known, pass num_balls, ball_diameter_mm and pitch_diameter_mm.
-        frequencies: Explicit expected frequencies {label: hz}, all positive
-            and finite.
-        num_balls: Number of rolling elements (explicit-geometry route).
-        ball_diameter_mm: Ball/roller diameter Bd in mm.
-        pitch_diameter_mm: Pitch circle diameter Pd in mm.
+        rpm: Shaft speed in RPM, positive and finite: the speed measured during the
+            recording, not the nameplate value, and never estimated. A speed that is off
+            by a percent or two can make other lines, such as shaft or supply harmonics,
+            look like bearing lines. If the speed was not measured, say so with any
+            supported type. A measured speed removes this error only: a bearing in good
+            condition can still show bearing lines.
+        bearing_id: Bearing designation documented for this machine (nameplate, drawing
+            or maintenance record), for the catalog route. Do not pass an example or a
+            guessed designation: when only the geometry is known, pass num_balls,
+            ball_diameter_mm and pitch_diameter_mm.
+        frequencies: Expected frequencies {label: hz}, positive and finite.
+        num_balls: Rolling elements (geometry route).
+        ball_diameter_mm: Ball or roller diameter in mm.
+        pitch_diameter_mm: Pitch circle diameter in mm.
         contact_angle_deg: Contact angle in degrees (default 0.0).
-        tolerance_pct: Half-width of each fundamental search window, in
-            percent of its line frequency (default 5). A check repeated with
-            another value is a new test: the false-alarm budget applies to
-            one check, not to repeated checks.
-        corroboration_rule: Leave at 'any_line', the released rule, unless
-            the user asks for the experimental 'controlled_union_v1' by name.
-            That rule was evaluated on synthetic signals only; its result
-            names it in evidence_policy.corroboration_rule, carries each
-            check's aggregate_corroboration, and is not comparable with an
-            'any_line' result. It can support a line with no further line
-            counted on its own, which 'any_line' never does; that support
-            has evidence_strength 'low'. Say that the experimental rule was
-            used whenever you relay its result. A
-            check repeated under the other rule is a new test.
+        tolerance_pct: Search window half-width, percent of the line (default 5).
+            Another value is a new test: the false-alarm budget applies to one check,
+            not to repeated checks.
+        corroboration_rule: Keep 'any_line' unless the user names the experimental
+            'controlled_union_v1' (evaluated on synthetic signals only, not comparable
+            with 'any_line'; it can support a line with no further line counted on its
+            own, with evidence_strength 'low'). Say that the experimental rule was used
+            whenever you relay its result. A check repeated under the other rule is a
+            new test.
         baseline_signal_id: Stored baseline record of the same machine; adds
             baseline_comparison.
 
     Returns:
-        BearingFaultsSummary with one check per expected frequency, the
-        claim, the overall assessment that follows it, most_likely_fault and
-        its canonical form, which no check sets from claim policy 3 (4 under
-        controlled_union_v1), and the provenance of the expected frequencies
-        (`source`). outcome is no_indication, inconclusive, indicated or
-        several_types; claim.level (withheld, qualified or
-        single_spectrum_evidence, the last not produced from claim policy 3),
-        not outcome, decides what may be said about a fault type, and an
-        indicated outcome carries a qualified or withheld claim. outcome_reason
-        and next_step describe the evidence outcome before the claim: do not
-        relay them to name a fault type or a single element. Neither
-        an outcome nor a claim level confirms a fault, and no_indication is
-        not evidence that the bearing is free of defects. The bearing evidence
-        is experimental. A supported line is not a sign of a fault by itself: a
-        bearing in good condition can show it too. Each check's
-        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of
-        one envelope spectrum: it is not a probability. candidates are listed
-        by level, which does not rank them. speed_check: what the record's own
-        spectrum shows near the declared shaft speed; an estimate, not a
-        measured speed.
+        BearingFaultsSummary with one check per frequency, the claim, its overall
+            assessment, and most_likely_fault and its canonical form, which no check
+            sets from claim policy 3 (4 under controlled_union_v1). outcome is
+            no_indication, inconclusive, indicated or several_types; claim.level
+            (withheld, qualified or single_spectrum_evidence), not outcome, decides what
+            may be said about a fault type. outcome_reason and next_step describe the
+            evidence outcome before the claim: do not relay them to name a fault type or
+            a single element. Neither an outcome nor a claim level confirms a fault, and
+            no_indication is not evidence that the bearing is free of defects. The
+            bearing evidence is experimental. A supported line is not a sign of a fault
+            by itself: a bearing in good condition can show it too. Each check's
+            evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of one
+            envelope spectrum: it is not a probability. candidates are listed by level,
+            which does not rank them. speed_check: what the record's own spectrum shows
+            near the declared shaft speed; an estimate, not a measured speed.
 
     Raises:
-        ValueError: If not exactly one route is given, if the geometry is
-            incomplete, if rpm is not a positive finite number, if the
-            signal is not loaded / has no sampling rate, if the bearing is
-            not in the catalog, or if frequencies is empty or holds a
-            non-positive or non-finite value.
     """
     geometry_given = [
         p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
@@ -2536,7 +2486,7 @@ def _fault_orders_remedy(
 
 async def diagnose_vibration(
     ctx: Context,
-    signal_id: str,
+    signal_id: Annotated[str, Field(description="ID of the stored signal.")],
     rpm: Optional[float] = None,
     bearing_id: Optional[str] = None,
     machine_group: Optional[Literal[1, 2]] = None,
@@ -2549,119 +2499,60 @@ async def diagnose_vibration(
 ) -> DiagnosisResult:
     """Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.
 
-    Comprehensive vibration diagnostic pipeline. Loads signal from repository,
-    runs all analyses, and combines their results into one diagnosis.
-    The ISO severity block uses ISO 20816-3 machine group/support type
-    (zone boundaries from ISO 10816-3:2009, provenance noted in output).
+    Without a declared unit or a rate covering the ISO band, iso_severity is refused
+    with a reason and remedy while the spectral and bearing blocks still run. A named
+    anomaly model also needs the declared unit.
 
-    The diagnosis DEGRADES instead of failing when the ISO verdict cannot
-    be produced honestly: if the stored signal has no declared unit (or
-    the sampling rate cannot cover the ISO evaluation band), the
-    iso_severity block is a structured refusal (status='refused' with
-    reason and remedy) while the spectral and bearing blocks still run. A
-    named anomaly model also needs the declared unit. Units are never
-    guessed from amplitude — declare them via load_signal(signal_unit=...)
-    or the companion _metadata.json.
-
-    Diagnostic parameters default to the DECLARED context of the signal
-    (the result's parameter_sources block says where each value came
-    from): an explicit argument always wins; rpm then falls back to the
-    rpm declared in the companion's "measurement" object, then to the
-    nominal_rpm of the measurement point's current declaration in the
-    asset ledger (declare_measurement_point), and with no source anywhere
-    the call is refused, never defaulted; bearing_id, machine_group and
-    support_type fall back to the point's current declaration, and
-    machine_group / support_type then to the historical defaults 2 and
-    'rigid' (without a bearing anywhere the bearing block is skipped). A
-    point declared with fault_orders but no bearing_id gets no bearing
-    block in this stage — frequency sets are not supported here; the
-    result says so and names check_bearing_faults(frequencies=...). A
-    signal loaded without a measurement identity behaves exactly as
-    before: only the explicit arguments and the historical defaults apply.
-
-    The bearing_check block says whether the bearing check ran: 'assessed'
-    (see bearing_faults), 'not_requested' (no bearing_id, no geometry and no
-    fault_orders anywhere) or 'not_computed' (a check was requested, by a
-    bearing_id or by the point's fault_orders, but could not run) with
-    reason_code, reason and remedy. A sampling rate too low for the
-    envelope band, a bearing_id that is not in the bearing catalog, or a
-    point with fault_orders only is 'not_computed': the diagnosis text says
-    the check was not computed, the remedy is among the recommendations,
-    and the result says nothing about the bearing.
+    Omitted bearing_id, machine_group and support_type come from the point, then 2 and
+    'rigid'. bearing_check is 'assessed', 'not_requested' (no bearing_id, no geometry
+    and no fault_orders anywhere) or 'not_computed' with reason and remedy; when not
+    computed, the result says nothing about the bearing. The bearing evidence is
+    experimental: it reports lines that a bearing in good condition can show too.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        signal_id: ID of the stored signal.
-        rpm: Machine operating speed in RPM, positive and finite. Optional:
-            the measurement's declared rpm, then the point's nominal_rpm. An
-            explicit value that is zero, negative or not a finite number is
-            refused, never replaced by a declared speed.
-            Use the speed measured during the recording: nominal_rpm is a
-            design speed, and a speed that is off by a percent or two can make
-            other lines look like bearing lines. parameter_sources says where
-            the speed came from. If it was not measured, say so with any
-            supported bearing type. A measured speed removes this error only: a
-            bearing in good condition can still show bearing lines.
-        bearing_id: Bearing designation documented for this machine (nameplate,
-            drawing or maintenance record), checked only when it is in the
-            bearing catalog (see bearing_check). Optional: the point's declared
-            bearing_id. Do not pass an example or a guessed designation: when
-            only the geometry is known, pass num_balls, ball_diameter_mm and
-            pitch_diameter_mm instead. An explicit geometry takes precedence
-            over the point's declared bearing_id.
-        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).
-            Optional: the point's declaration, then 2.
-        support_type: 'rigid' or 'flexible'. Optional: the point's
-            declaration, then 'rigid'.
-        anomaly_model_name: Name of a model trained with train_anomaly_model on
-            healthy signals from this machine. Optional: without it no anomaly
-            model is used or loaded. Pass it only when the user names the
-            model; never guess one. A named model that is missing, or does not
-            match the signal's sampling rate or unit, gives an
-            anomaly_detection section with status 'not_computed', a reason and
+        rpm: Machine operating speed in RPM, positive and finite. Optional: the
+            measurement's declared rpm, then the point's nominal_rpm. An explicit value
+            that is zero, negative or not a finite number is refused, never replaced by
+            a declared speed. Use the speed measured during the recording: nominal_rpm
+            is a design speed, and a speed that is off by a percent or two can make
+            other lines look like bearing lines. parameter_sources says where the speed
+            came from. If it was not measured, say so with any supported bearing type. A
+            measured speed removes this error only: a bearing in good condition can
+            still show bearing lines.
+        bearing_id: Bearing designation documented for this machine (nameplate, drawing
+            or maintenance record), used only when in the catalog. Do not pass an
+            example or a guessed designation: with only the geometry, pass num_balls,
+            ball_diameter_mm and pitch_diameter_mm.
+        machine_group: ISO 20816-3 group (zone boundaries from ISO 10816-3:2009), 1
+            (above 300 kW) or 2 (15-300 kW).
+        anomaly_model_name: Name of a model trained with train_anomaly_model on healthy
+            signals from this machine. Optional: without it no anomaly model is used or
+            loaded. Pass it only when the user names the model; never guess one. A named
+            model that is missing, or does not match the signal's sampling rate or unit,
+            gives an anomaly_detection section with status 'not_computed', a reason and
             a remedy, and the rest of the diagnosis still runs.
-        num_balls: Number of rolling elements, for the explicit-geometry route.
-            Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the
-            bearing manufacturer's data for this machine and never estimated.
-            The geometry route and bearing_id are alternatives: passing both is
+        num_balls: Number of rolling elements, from the bearing manufacturer's data,
+            never estimated. Geometry and bearing_id are alternatives: passing both is
             refused.
-        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry
-            route).
-        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry
-            route).
-        contact_angle_deg: Contact angle in degrees (explicit-geometry route;
-            default 0.0).
+        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry route).
+        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry route).
+        contact_angle_deg: Contact angle in degrees (explicit-geometry route; default
+            0.0).
 
     Returns:
-        DiagnosisResult. overall_diagnosis and recommendations are server
-        sentences: quote them, never restate them more strongly. The bearing
-        sentence ("Bearing analysis: ...") and the "Bearing" entries of
-        recommendations follow bearing_faults.claim; those entries are
-        confirmation, comparison, reference, repeat or acquisition steps,
-        never a replacement, and there are none when the claim asks for none.
-        The bearing evidence is experimental: it reports lines that a bearing
-        in good condition can show too. evidence_strength ('none', 'weak',
-        'moderate' or 'strong') counts the findings of the analyses that ran,
-        and only the ISO zone counts as one: it is not a confidence score or a
-        probability,
-        it does not identify or confirm a fault type, and 'none' does not
-        establish that the machine is healthy. When the strongest line of the
-        spectrum lies near 1x or 2x of the shaft speed, overall_diagnosis
-        states it as a measurement and names the readings this check cannot
-        distinguish: it attributes no fault, adds nothing to evidence_strength
-        and adds no recommendation. A strongest line elsewhere excludes none of
-        these readings. Another result that reads the same spectral line of the
-        same signal, from this tool or another, repeats that observation and
-        does not corroborate it.
-
-    Raises:
-        ValueError: If an explicit rpm is not a positive finite number, if
-            the stored signal has no sampling rate, if no rpm can be resolved
-            from the call, the measurement or the point (the message names
-            the three remedies), if the point's declaration carries a
-            malformed value, or if the bearing check refuses its input (an
-            expected frequency computed from rpm that rounds to zero, a
-            signal too short for the envelope filter).
+        DiagnosisResult. Quote overall_diagnosis and recommendations, server sentences,
+            never more strongly. The "Bearing" entries follow the claim; those entries
+            are confirmation, comparison, reference, repeat or acquisition steps, never
+            a replacement, and there are none when the claim asks for none.
+            evidence_strength counts the findings of the analyses that ran, and only the
+            ISO zone counts as one: it is not a confidence score or a probability, it
+            does not identify or confirm a fault type, and 'none' does not establish
+            that the machine is healthy. A strongest line near 1x or 2x of the shaft
+            speed is stated as a measurement: it attributes no fault, adds nothing to
+            evidence_strength and adds no recommendation. A strongest line elsewhere
+            excludes none of these readings. Another result that reads the same spectral
+            line of the same signal, from this tool or another, repeats that observation
+            and does not corroborate it.
     """
     geometry_given = [
         p is not None for p in (num_balls, ball_diameter_mm, pitch_diameter_mm)
@@ -2971,83 +2862,65 @@ async def assess_shaft_fault_evidence(
 ) -> ShaftFaultEvidenceResult:
     """EXPERIMENTAL evidence assessment for unbalance, misalignment and looseness.
 
-    Measures the lines at integer and half shaft orders (0.5X up to max_order)
-    of one to six channels of one machine at one operating condition, tests
-    each against its local noise floor, and reports for each fault family
-    which observations match the pattern this assessment uses for it, what
-    conflicts with it, which measurements are missing and what else could
-    explain it. The patterns use fixed cut points of this assessment (each
-    hypothesis states its pattern_definition), not validated thresholds, and
-    are not validated as fault detectors. A significant line means a
-    periodic component stands above the noise floor, which is normal for
-    shaft orders, not that it is abnormal. Records at one operating
-    condition cannot establish any of these faults, and this version
-    attributes none: an observed pattern is 'inconclusive' with
-    pattern_observed true and the reason attribution_not_validated, an absent
-    one 'not_observed' with pattern_observed false; resonance is always
-    'not_assessable_from_record'. An observed pattern stays evidence. ISO
-    20816-3 severity, evaluated only with a declared unit, machine group and
-    support type, is reported per channel as context, never as evidence of a
-    specific fault. The limitations field states what the result cannot
-    establish, including the measured false-alarm rates of the line test.
+    Measures the lines at integer and half shaft orders (0.5X up to max_order) of one to
+    six channels of one machine at one operating condition, tests each against its local
+    noise floor, and reports for each fault family which observations match the pattern
+    this assessment uses for it, what conflicts with it, which measurements are missing
+    and what else could explain it. The patterns use fixed cut points of this assessment
+    (each hypothesis states its pattern_definition), not validated thresholds, and are
+    not validated as fault detectors. A significant line means a periodic component
+    stands above the noise floor, which is normal for shaft orders, not that it is
+    abnormal. Records at one operating condition cannot establish any of these faults,
+    and this version attributes none: an observed pattern is 'inconclusive'
+    (pattern_observed true, reason attribution_not_validated), an absent one
+    'not_observed'; resonance is always 'not_assessable_from_record'. An observed
+    pattern stays evidence. ISO 20816-3 severity, evaluated only with a declared unit,
+    machine group and support type, is per-channel context, never evidence of a specific
+    fault. The limitations field states what the result cannot establish, including the
+    measured false-alarm rates of the line test.
 
-    A status here does not verify a fault: the fault_types of
-    generate_maintenance_recommendations are caller-supplied and unverified,
-    and passing a family from this result does not make it a finding. When
-    diagnose_vibration reports a strongest line near 1x or 2x of a signal
-    also passed here, it reads the same spectrum of that signal: a pattern
-    here that rests on that line repeats the observation, and the two
-    readings of that line do not corroborate each other.
+    A status here does not verify a fault: passing a family to
+    generate_maintenance_recommendations does not make it a finding. When
+    diagnose_vibration reports a strongest line near 1x or 2x of a signal also passed
+    here, it reads the same spectrum of that signal: a pattern here that rests on that
+    line repeats the observation, and the two readings of that line do not corroborate
+    each other.
 
     Args:
-        ctx: MCP context. Unused — see this module's docstring on logging.
-        signal_ids: One to six stored signals measured on one machine at one
-            operating condition (for example horizontal, vertical and axial
-            at a bearing).
-        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the
-            channels declare (companion "measurement" rpm, then the point's
-            nominal_rpm; channels that declare none take the speed the others
-            declare); never estimated or defaulted. parameter_sources says
-            where it came from.
-        directions: Direction of each channel, aligned with signal_ids
-            ('horizontal', 'vertical', 'axial', 'x', 'y', 'z', or null to use
-            the direction the measurement declares; an explicit value is used
-            as given and the channel's direction_source says so). Patterns on
-            a channel without a declared horizontal, vertical or axial
-            direction stay inconclusive.
-        machine_group: ISO 20816-3 machine group, 1 (large, above 300 kW) or 2
-            (medium, 15 to 300 kW). Optional: the points' declaration. No
-            default: without it the overall severity is not evaluated.
-        support_type: 'rigid' or 'flexible'. Optional: the points'
-            declaration. No default, as for machine_group.
-        machine_power_kw: Rated machine power in kW, if known. Optional: the
-            points' declaration. ISO 20816-3 covers machines above 15 kW;
-            below it the zone is not used as context.
-        speed_tolerance_pct: Uncertainty of the speed in percent (default 5,
-            at most 15); declare a smaller one for a measured speed.
+        ctx: MCP context. Unused.
+        signal_ids: One to six stored signals of one machine at one operating condition
+            (for example horizontal, vertical and axial at a bearing).
+        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the channels
+            declare (companion "measurement" rpm, then the point's nominal_rpm); never
+            estimated or defaulted. parameter_sources says where it came from.
+        directions: Direction of each channel, aligned with signal_ids ('horizontal',
+            'vertical', 'axial', 'x', 'y', 'z', or null for the declared one). Patterns
+            on a channel without a declared horizontal, vertical or axial direction stay
+            inconclusive.
+        machine_group: ISO 20816-3 group, 1 (above 300 kW) or 2 (15 to 300 kW).
+            Optional: the points' declaration. No default: without it no overall
+            severity.
+        support_type: 'rigid' or 'flexible'. Optional: the points' declaration. No
+            default.
+        machine_power_kw: Rated power in kW, if known. Below 15 kW the zone is not used
+            as context.
+        speed_tolerance_pct: Speed uncertainty in percent (default 5, at most 15);
+            smaller for a measured speed.
         max_order: Highest integer order tested, 2 to 20 (default 10).
-        line_frequency_hz: Electrical supply frequency in Hz, if known. For a
-            motor on a variable-frequency drive, declare the drive's output
-            frequency: when omitted, only 50 and 60 Hz are checked against the
-            order windows, which covers line-fed motors only.
-        detail: 'summary' (default) returns the hypotheses with their
-            observations and values, the severity context, the limitations
-            and each channel's speed, band, screening statistics and
-            significant lines; 'full' adds every order line, every
-            cross-channel comparison, the full line-test policy and what
-            each source supports.
+        line_frequency_hz: Supply frequency in Hz, if known; for a variable-frequency
+            drive, its output frequency. When omitted only 50 and 60 Hz are checked,
+            which covers line-fed motors only.
+        detail: 'summary' (default) or 'full' (every order line and comparison, and the
+            full line-test policy).
 
     Returns:
-        ShaftFaultEvidenceResult. summary and each hypothesis statement are
-        server sentences: quote them, never restate them more strongly.
+        ShaftFaultEvidenceResult. summary and each hypothesis statement are server
+            sentences: quote them, never restate them more strongly.
 
     Raises:
-        ValueError: If signal_ids is empty, longer than six or repeats an id,
-            if directions does not match signal_ids, if an explicit rpm, a
-            parameter or a sample is invalid, if no speed can be resolved, if
-            the channels declare different speeds or their points different
-            machine classes, if a point's declaration is malformed, or if a
-            stored signal has no sampling rate.
+        ValueError: Empty, over six or repeated signal_ids, mismatched directions, an
+            invalid rpm, parameter or sample, no speed, channels declaring different
+            speeds or classes, a malformed declaration, or no sampling rate.
     """
     if rpm is not None:
         validate_rpm(rpm, source="the rpm parameter", optional=True)

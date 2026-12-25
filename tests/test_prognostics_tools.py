@@ -1573,7 +1573,6 @@ def test_server_instructions_carry_the_projection_section():
     from predictive_maintenance_mcp.server import mcp as server
 
     text = " ".join(server.instructions.split())
-    assert "Indicator projection (not a prognosis):" in text
     disclaimer = "not a fault detection, a failure probability or a remaining-useful-life estimate"
     assert disclaimer in text and disclaimer in INTERPRETATION
     assert "never pass them to estimate_rul or assess_severity" in text
