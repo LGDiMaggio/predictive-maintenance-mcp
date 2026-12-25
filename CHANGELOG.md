@@ -1479,6 +1479,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the next step and the recommendations that the server returns: none of them
   asks for a replacement or sets a deadline. Example 7 no longer calls a fault
   confirmed.
+- **Figures in three examples of `EXAMPLES.md` are corrected.** Example 3 now
+  has the server's ISO zone limits for group 2 machines on rigid supports (1.4,
+  2.8 and 4.5 mm/s), which put its 1.8 mm/s in Zone B. Example 7 has the ball
+  spin frequency and the catalog pitch diameter that the server returns, and
+  the maintenance intervals of the test manual. Example 1 no longer says that
+  one spectrum confirms a healthy bearing.
 
 ## [0.13.0] - 2026-08-14
 

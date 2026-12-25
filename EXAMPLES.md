@@ -99,7 +99,7 @@ This creates:
 ### Expected Outcome
 ✅ Identified shaft rotation frequency (25 Hz) and harmonics  
 ✅ No unusual frequencies detected  
-✅ Vibration spectrum confirms healthy baseline operation  
+✅ Starting point for later comparison: one spectrum does not show whether the bearing is healthy  
 ✅ Professional HTML report generated in `reports/` directory  
 ✅ LLM understood signal was analyzed using 1.0s random segment (default)
 
@@ -265,15 +265,15 @@ ISO evaluation uses the FULL signal to calculate RMS (not segments).
 {
   "rms_velocity": 1.8,
   "unit": "mm/s",
-  "severity_zone": "A",
+  "severity_zone": "B",
   "machine_group": 2,
   "support_type": "rigid",
   "thresholds": {
-    "zone_A_B": 2.3,
-    "zone_B_C": 3.5,
-    "zone_C_D": 5.5
+    "zone_A_B": 1.4,
+    "zone_B_C": 2.8,
+    "zone_C_D": 4.5
   },
-  "interpretation": "New machine condition - acceptable",
+  "interpretation": "Acceptable for unrestricted long-term operation.",
   "signal_duration": 6.0
 }
 ```
@@ -281,10 +281,10 @@ ISO evaluation uses the FULL signal to calculate RMS (not segments).
 **Step 3: Interpret zones**
 
 ```
-Zone A (🟢): 0 - 2.3 mm/s     → New machine condition (CURRENT: 1.8 mm/s)
-Zone B (🟡): 2.3 - 3.5 mm/s   → Acceptable for long-term operation
-Zone C (🟠): 3.5 - 5.5 mm/s   → Unsatisfactory, short-term operation only
-Zone D (🔴): > 5.5 mm/s       → Unacceptable, damage may occur
+Zone A (🟢): 0 - 1.4 mm/s     → New machine condition
+Zone B (🟡): 1.4 - 2.8 mm/s   → Acceptable for long-term operation (CURRENT: 1.8 mm/s)
+Zone C (🟠): 2.8 - 4.5 mm/s   → Unsatisfactory, short-term operation only
+Zone D (🔴): > 4.5 mm/s       → Unacceptable, damage may occur
 ```
 
 **Step 4: Generate ISO compliance report**
@@ -318,28 +318,28 @@ Measurement:
 - Signal Duration: 6.0 seconds
 - Analysis: Full signal RMS (ISO standard requires complete signal)
 - RMS Velocity: 1.8 mm/s
-- Severity Zone: A (Green)
-- Status: NEW MACHINE CONDITION
+- Severity Zone: B (Yellow)
+- Status: ACCEPTABLE
 
 Classification:
 - Machine Group: 2 (Medium machine, 15-300 kW)
 - Support Type: Rigid
-- Zone A Threshold: 0 - 2.3 mm/s
+- Zone B Range: 1.4 - 2.8 mm/s
 
 Result:
-✅ Baseline measurement within Zone A (optimal condition)
+✅ Measurement in Zone B (acceptable for long-term operation)
 ✅ Suitable as reference for future condition monitoring
-✅ No action required
+✅ The zone describes the overall vibration level only
 
 Recommendation:
 - Use this measurement as baseline for future comparisons
-- Monitor quarterly for trend analysis
-- Re-evaluate if RMS increases by >0.5 mm/s
+- Continue regular vibration monitoring
+- Above 2.8 mm/s the server reports Zone C and recommends planning an inspection
 ```
 
 ### Expected Outcome
 ✅ ISO 20816-3 compliance documented  
-✅ Baseline measurement in Zone A (optimal)  
+✅ Measurement in Zone B (acceptable)  
 ✅ Reference established for future monitoring  
 ✅ Professional HTML report generated in `reports/` directory  
 ✅ LLM communicated that ISO uses full signal RMS (not segments)
@@ -1172,7 +1172,7 @@ Result:
   "shaft_frequency_hz": 24.58,
   "BPFO": 85.20,
   "BPFI": 136.05,
-  "BSF": 101.32,
+  "BSF": 50.66,
   "FTF": 9.47
 }
 ```
@@ -1190,13 +1190,15 @@ The system has a local catalog with common bearings (6205, 6206):
   "6205": {
     "num_balls": 9,
     "ball_diameter_mm": 7.94,
-    "pitch_diameter_mm": 34.55,
+    "pitch_diameter_mm": 39.04,
     "bore_mm": 25,
     "outer_diameter_mm": 52,
     "width_mm": 15
   }
 }
 ```
+
+The catalog's pitch diameter (39.04 mm) is not the one in this test manual (34.55 mm), so the two options give different frequencies. At 1475 RPM, the catalog geometry gives BPFO 88.13 Hz and BPFI 133.12 Hz. When two sources differ, use the bearing manufacturer's data.
 
 **Step 5: Read full manual for additional context**
 
@@ -1215,10 +1217,10 @@ Response (excerpt):
 ```
 MAINTENANCE SCHEDULE
 -------------------
-- Bearing lubrication: Every 6 months (lithium-based grease)
-- Mechanical seal inspection: Every 3 months
-- Impeller check: Annually
-- Alignment check: Every 12 months
+- Bearing lubrication: Every 6 months (use lithium-based grease)
+- Mechanical seal inspection: Every 12 months
+- Impeller inspection: Annually
+- Shaft alignment check: Every 18 months
 ...
 ```
 
@@ -1245,7 +1247,7 @@ Now combine manual data with signal analysis:
 ```
 1. Extract bearing info from manual: SKF 6205-2RS at 1475 RPM
 2. Calculate characteristic frequencies: BPFO = 85.20 Hz, BPFI = 136.05 Hz
-3. Analyze vibration signal: real_train/OuterRaceFault_1.csv
+3. Analyze a vibration signal recorded on this pump
 4. Compare envelope spectrum peaks with bearing frequencies
 5. Report what the bearing check returns: one recording cannot confirm a fault
 ```
