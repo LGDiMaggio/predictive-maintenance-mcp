@@ -7,7 +7,8 @@ the catalog's key matches the installed package, MCP SDK and pydantic versions
 any call runs. These tests catch a stale catalog before that, on every runner:
 the key must name this package version and the versions in ``uv.lock``, and the
 names, titles, descriptions, input schemas and annotations of the tools, and the
-prompts and resources, must be those of a fresh generation. Where the catalog's
+prompts and resources, must be those of a fresh generation, apart from the
+generated schema titles that mcp 2.4.0 and later leave out. Where the catalog's
 versions are the installed ones, every field must match. Regenerate it with
 ``python -m tools.prepared_catalog``.
 """
@@ -21,6 +22,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from _schema_titles import without_generated_titles
 from conftest import SUBPROCESS_PIN
 
 REPO = Path(__file__).resolve().parents[1]
@@ -45,7 +47,8 @@ def shipped():
 REMEDY = "run python -m tools.prepared_catalog and commit src/_prepared_catalog.py"
 
 #: Compared on every runner. Generated with mcp 2.0.0 and 2.3.0 and pydantic
-#: 2.12.0 and 2.14.4, the four lists were identical, so nothing is normalized.
+#: 2.12.0 and 2.14.4, the four lists were identical. mcp 2.4.0 and later leave
+#: the generated titles out of the schemas, so those alone are not compared.
 #: Output schemas and order are compared where the catalog's versions are the
 #: installed ones, and by the server itself before it runs any call.
 TOOL_FIELDS = ("name", "title", "description", "inputSchema", "annotations")
@@ -54,7 +57,12 @@ TOOL_FIELDS = ("name", "title", "description", "inputSchema", "annotations")
 def _parity(catalog: dict) -> dict:
     return {
         "tool": {
-            t["name"]: {field: t.get(field) for field in TOOL_FIELDS}
+            t["name"]: {
+                **{field: t.get(field) for field in TOOL_FIELDS},
+                "inputSchema": without_generated_titles(
+                    t.get("inputSchema"), t["name"]
+                ),
+            }
             for t in catalog["tools"]
         },
         "prompt": {p["name"]: p for p in catalog["prompts"]},
@@ -79,6 +87,48 @@ def _differences(shipped: dict, fresh: dict) -> list[str]:
                 fields = sorted(k for k in {*old, *new} if old.get(k) != new.get(k))
                 found.append(f"{kind} {name}: {', '.join(fields)} changed")
     return found
+
+
+def _one_tool(**schema) -> dict:
+    tool = {"name": "load", "title": "Load a signal", "inputSchema": schema}
+    return {"tools": [tool], "prompts": [], "resources": [], "resource_templates": []}
+
+
+#: Two generated titles and one that someone wrote.
+FILE_NAME = {"title": "File Name", "type": "string"}
+RATE = {"title": "Samples per second", "type": "number"}
+LISTED = _one_tool(
+    title="loadArguments", properties={"file_name": FILE_NAME, "rate": RATE}
+)
+
+
+def test_the_schema_titles_that_newer_mcp_versions_leave_out_are_accepted():
+    newer = _one_tool(properties={"file_name": {"type": "string"}, "rate": RATE})
+
+    assert _differences(LISTED, newer) == []
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        pytest.param(
+            {"file_name": {"type": "string"}, "rate": {"type": "number"}},
+            id="a written title left out",
+        ),
+        pytest.param(
+            {"file_name": {**FILE_NAME, "title": "Recording"}, "rate": RATE},
+            id="a generated title replaced",
+        ),
+        pytest.param(
+            {"file_name": {"type": "integer"}, "rate": RATE}, id="another type"
+        ),
+        pytest.param({"rate": RATE}, id="a field less"),
+    ],
+)
+def test_no_other_schema_difference_is_accepted(properties):
+    assert _differences(LISTED, _one_tool(properties=properties)) == [
+        "tool load: inputSchema changed"
+    ]
 
 
 def _locked_versions() -> dict[str, str]:
