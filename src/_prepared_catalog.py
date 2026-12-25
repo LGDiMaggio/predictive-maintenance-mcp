@@ -332,7 +332,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Load one signal \u2014 or a batch \u2014 into the in-memory repository.\n\n    Once loaded, reference the signal by its signal_id in every analysis,\n    diagnosis, report, and prognostics tool (the load -> analyze ->\n    diagnose -> report flow uses signal_id as the single handle).\n\n    Ledger side effect: when the file's companion declares a \"measurement\"\n    object, the load also attempts to record the measurement in the local\n    append-only asset ledger. Loading and recording succeed separately: the\n    returned measurement.ledger_status reports the outcome ('recorded',\n    'superseded', 'already_recorded', or 'not_recorded' with a reason), and\n    a ledger problem never fails the load. Details under \"Asset ledger\"\n    below.\n\n    Batch form: pass a LIST of file paths (e.g. for training sets). The\n    batch is fail-fast and atomic \u2014 all paths and derived ids are\n    validated up front, and on the first problem ONE error names the\n    offending entries and nothing is loaded. One declared sampling_rate/\n    signal_unit applies to all files; per-file metadata wins only when\n    the parameter is omitted. Custom signal_id is not allowed for a\n    batch (ids derive from each file's relative path).\n\n    signal_id default: the path relative to data/signals/ with separators\n    replaced by underscores \u2014 'real_train/baseline_1.csv' loads as\n    'real_train_baseline_1', so same-named files in different folders\n    never collide silently. Re-loading a path whose id already exists is\n    an explicit error unless overwrite=True.\n\n    Signal unit discipline: ISO 20816-3 severity verdicts require a\n    DECLARED unit \u2014 either via this parameter or a 'signal_unit' field in\n    the companion _metadata.json (explicit parameter wins). Units are\n    never guessed from signal amplitude; without a declared unit the ISO\n    severity block is refused with a structured reason and remedy.\n\n    Raw binary files (.bin/.raw/.dat): a headerless raw waveform loads\n    only with a declared decode contract \u2014 sample_format AND\n    sampling_rate are REQUIRED, either as explicit parameters here or as\n    fields of the companion <stem>_metadata.json next to the file\n    (explicit parameter wins). The other raw parameters carry documented\n    defaults, applied by the repository after that merge: byte_order\n    'little', n_channels 1, channel_index 0, header_offset 0, no\n    scale_factor. Integer sample formats (int16/int32) decode to raw ADC\n    counts \u2014 declare scale_factor to convert counts into the declared\n    physical unit (there is no implicit normalization). In a batch the\n    raw parameters broadcast to ALL files, exactly like sampling_rate.\n    Declaring raw parameters for a self-describing format (.csv, .npy,\n    ...) is refused as a contradiction. With n_channels > 1 each load\n    extracts ONE channel and the DERIVED id gains a _ch<channel_index>\n    suffix; an explicit signal_id is used verbatim \u2014 no suffix applies.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        filepath: Filename relative to data/signals/ or absolute path \u2014\n            or a list of such paths for an atomic batch load.\n        signal_id: Custom ID (single-file loads only; default derives\n            from the relative path).\n        sampling_rate: Sampling rate in Hz (overrides metadata file).\n            Required for raw binary files (here or in the companion).\n        signal_unit: Declared signal unit \u2014 'g' or 'm/s2' (acceleration),\n            'mm/s' or 'm/s' (velocity). Overrides the metadata file.\n        overwrite: Replace existing entries on signal_id collision\n            instead of raising.\n        sample_format: Raw files only \u2014 declared sample dtype ('float32',\n            'float64', 'int16', 'int32'). REQUIRED for .bin/.raw/.dat\n            (here or in the companion metadata).\n        byte_order: Raw files only \u2014 declared endianness ('little' or\n            'big'); documented default 'little'.\n        n_channels: Raw files only \u2014 interleaved channel count in the\n            file; documented default 1.\n        channel_index: Raw files only \u2014 0-based channel to extract;\n            documented default 0.\n        header_offset: Raw files only \u2014 bytes to skip before the first\n            sample; documented default 0.\n        scale_factor: Raw files only \u2014 optional multiplier applied after\n            decoding (e.g. ADC counts -> physical unit); default: no\n            scaling.\n\n    Asset ledger: a file whose companion declares a \"measurement\" object\n    (asset_id, measurement_point_id, acquired_at, ...) is also RECORDED in\n    the local append-only asset ledger after the load, and its health\n    snapshot is derived and appended; the returned measurement block\n    carries the outcome (ledger_status, snapshot_status, changed keys of a\n    corrected declaration, comparability against the declared point,\n    missing snapshot blocks with their remedy). A ledger problem never\n    fails the load: it is reported as ledger_status 'not_recorded' with\n    the reason, and re-loading the file is a safe retry. Re-loading the\n    same file with the same declaration appends nothing\n    ('already_recorded'); a corrected companion supersedes the previous\n    declaration ('superseded') and the history keeps both.\n\n    Returns:\n        StoredSignalInfo for a single load; a list of StoredSignalInfo\n        (input order) for a batch. Raw loads record the effective decode\n        parameters under raw_format; loads with an asset identity carry\n        the ledger outcome in the measurement block (see StoredSignalInfo).\n\n    Raises:\n        ValueError: If signal_unit is invalid, the signal data cannot be\n            loaded, a signal_id collides without overwrite=True, a batch\n            contains any invalid entry (nothing is loaded), a raw binary\n            file is missing a required declaration (ONE message names\n            everything missing plus both remedies), or raw parameters\n            are declared for a self-describing format.\n    ",
+   "description": "Load one signal, or a batch, into the in-memory repository.\n\n    Once loaded, reference the signal by its signal_id in every analysis, diagnosis,\n    report, and prognostics tool. The default id is the path relative to data/signals/\n    with separators as underscores ('real_train/baseline_1.csv' loads as\n    'real_train_baseline_1'); re-loading an existing id is an error unless\n    overwrite=True.\n\n    Ledger side effect: when the file's companion declares a \"measurement\" object, the\n    load also attempts to record the measurement in the local append-only asset ledger.\n    Loading and recording succeed separately: the returned measurement.ledger_status\n    reports the outcome ('recorded', 'superseded', 'already_recorded', or 'not_recorded'\n    with a reason), and a ledger problem never fails the load. Say that a measurement\n    was newly recorded only for 'recorded', and never say that nothing was written to\n    the ledger for 'recorded' or 'superseded'. A corrected companion supersedes the\n    previous declaration and the history keeps both; after 'not_recorded', re-loading is\n    a safe retry. The measurement block also reports the snapshot, its comparability and\n    missing snapshot blocks with their remedy.\n\n    Batch: a list of paths, atomic: one error names every offending entry and nothing is\n    loaded. sampling_rate, signal_unit and raw parameters apply to every file (per-file\n    metadata only when omitted); no custom signal_id.\n\n    Units: ISO 20816-3 severity needs a declared unit, this parameter or the companion\n    _metadata.json's signal_unit (the parameter wins). Units are never guessed from\n    amplitude; without one, severity is refused with a reason and remedy.\n\n    Raw binary files (.bin/.raw/.dat) load only with a declared sample_format and\n    sampling_rate, here or in the companion <stem>_metadata.json (the parameter wins);\n    nothing is inferred from content or filename. Other raw parameters default to\n    byte_order 'little', n_channels 1, channel_index 0, header_offset 0 and no\n    scale_factor. int16 and int32 decode to raw ADC counts: declare scale_factor to\n    convert them into the declared unit. Raw parameters for a self-describing format\n    (.csv, .npy) are refused. With n_channels above 1, one channel is extracted per load\n    and a derived id gains _ch<channel_index>.\n\n    Args:\n        filepath: Filename relative to data/signals/ or absolute path, or a list of them\n            for an atomic batch.\n        signal_id: Custom ID (single file only).\n        sampling_rate: Sampling rate in Hz (overrides metadata). Required for raw binary\n            files, here or in the companion.\n        signal_unit: 'g' or 'm/s2' (acceleration), 'mm/s' or 'm/s' (velocity). Overrides\n            metadata.\n        overwrite: Replace an existing entry with the same signal_id.\n        sample_format: Raw files: 'float32', 'float64', 'int16' or 'int32'. Required for\n            .bin/.raw/.dat, here or in the companion.\n        byte_order: Raw files: 'little' (default) or 'big'.\n        n_channels: Raw files: interleaved channels (default 1).\n        channel_index: Raw files: 0-based channel to extract (default 0).\n        header_offset: Raw files: bytes before the first sample (default 0).\n        scale_factor: Raw files: multiplier after decoding, for example ADC counts to\n            the physical unit (default none).\n\n    Returns:\n        StoredSignalInfo, or a list in input order for a batch; raw loads record their\n            decode parameters in raw_format, asset loads the ledger outcome in\n            measurement.\n\n    Raises:\n        ValueError: An invalid signal_unit, unreadable data, an id collision without\n            overwrite=True, an invalid batch entry, a raw file missing a declaration\n            (one message names all), or raw parameters for a self-describing format.\n    ",
    "inputSchema": {
     "properties": {
      "byte_order": {
@@ -867,7 +867,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Perform FFT (Fast Fourier Transform) analysis on a stored signal.\n\n    FFT analysis converts the signal from time domain to frequency domain,\n    allowing identification of harmonic components and faults that manifest\n    at specific frequencies. Requires the signal loaded via load_signal()\n    first; the sampling rate comes from the stored signal metadata.\n\n    By default analyzes the LEADING 1.0-second segment (deterministic:\n    two identical calls return identical results). Set\n    segment_duration=None to analyze the entire signal, or pass\n    random_seed to sample a seeded random segment position instead.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        max_frequency: Maximum frequency to analyze (default: Nyquist frequency).\n            Must be at least the first frequency bin of the analyzed segment\n            (sampling rate / segment samples).\n        segment_duration: Duration in seconds to analyze (default: leading\n            1.0 s). Set to None to analyze the full signal.\n        random_seed: Seed for random segment position (default: None =\n            deterministic leading segment).\n\n    Returns:\n        FFTResult with top peaks, dominant peak, and spectrum stats.\n\n    Raises:\n        ValueError: If the signal_id is not loaded, the stored signal has no\n            sampling rate, or max_frequency is below the first frequency bin\n            of the analyzed segment.\n    ",
+   "description": "\n    Perform FFT (Fast Fourier Transform) analysis on a stored signal.\n\n    FFT analysis converts the signal from time domain to frequency domain,\n    allowing identification of harmonic components and faults that manifest\n    at specific frequencies. Requires the signal loaded via load_signal()\n    first; the sampling rate comes from the stored signal metadata.\n\n    By default analyzes the LEADING 1.0-second segment (deterministic:\n    two identical calls return identical results). Set\n    segment_duration=None to analyze the entire signal, or pass\n    random_seed to sample a seeded random segment position instead.\n\n    Peaks: top_peaks lists up to 20 spectral lines, in frequency order. A\n    peak is a bin above both its neighbours, and both must lie inside the\n    analyzed range, so the first and the last bin are never peaks: the\n    skirt of a constant offset next to 0 Hz and the skirt of a line above\n    max_frequency are not listed. A local maximum that the window sidelobes\n    of a stronger line account for (it reads below twice their bound) is\n    not listed either. The list can hold fewer than 20 peaks, or none.\n    A listed peak can be a maximum of broadband noise: it is read like a\n    line, and only its low level relative to the others tells it apart.\n    magnitude_db is relative to the strongest listed peak.\n    peak_frequency and peak_magnitude describe the largest bin. The two\n    differ when the largest bin is not a listed peak: a bin at an end of\n    the range, or a local maximum attributed to the sidelobes of a stronger\n    line.\n\n    Amplitudes: magnitude, peak_magnitude and rms_spectral are on the\n    server's FFT scale (Hamming window, 2|X|/N, no window gain correction),\n    on which a sine of amplitude A on a frequency bin reads about 0.54 A\n    and a sine between two bins less. The 1x amplitude of the asset history\n    and the shaft-order lines are on the same scale. Each peak's note gives\n    the amplitude of the line in the signal's unit and its frequency,\n    interpolated from the peak bin and its larger neighbour. For a\n    stationary line the amplitude is the same for any record length; a line\n    whose frequency wanders over the record (speed drift) is spread over\n    several bins and reads lower as the record grows. The estimate holds\n    for one stationary line whose peak has two analyzed bins on each side\n    and is clear of other lines; two lines closer than about two bins are\n    read as one. Where the estimate is known not to hold, the note gives\n    the largest bin corrected for the window gain, for a single line a\n    lower bound that can be up to 18 % low, and says why.\n    A note names the one stronger line that can add most to a peak; several\n    stronger lines together can add more, without a note.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        max_frequency: Maximum frequency to analyze (default: Nyquist frequency).\n            Must be at least the first frequency bin of the analyzed segment\n            (sampling rate / segment samples).\n        segment_duration: Duration in seconds to analyze (default: leading\n            1.0 s). Set to None to analyze the full signal.\n        random_seed: Seed for random segment position (default: None =\n            deterministic leading segment).\n\n    Returns:\n        FFTResult with the spectral lines, the largest bin, and spectrum\n        stats.\n\n    Raises:\n        ValueError: If the signal_id is not loaded, the stored signal has no\n            sampling rate, or max_frequency is below the first frequency bin\n            of the analyzed segment.\n    ",
    "inputSchema": {
     "properties": {
      "max_frequency": {
@@ -923,10 +923,55 @@ CATALOG = r"""
      "SpectralPeak": {
       "description": "A single peak in the frequency spectrum.",
       "properties": {
+       "amplitude": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+        "title": "Amplitude"
+       },
+       "amplitude_reading": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound",
+           "unresolved",
+           "sidelobe"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+        "title": "Amplitude Reading"
+       },
        "frequency_hz": {
         "description": "Peak frequency in Hz",
         "title": "Frequency Hz",
         "type": "number"
+       },
+       "interpolated_frequency_hz": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+        "title": "Interpolated Frequency Hz"
        },
        "magnitude": {
         "description": "Peak magnitude (linear)",
@@ -934,13 +979,13 @@ CATALOG = r"""
         "type": "number"
        },
        "magnitude_db": {
-        "description": "Peak magnitude in dB (relative to max)",
+        "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
         "title": "Magnitude Db",
         "type": "number"
        },
        "note": {
         "default": "",
-        "description": "Optional annotation (e.g. harmonic label)",
+        "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
         "title": "Note",
         "type": "string"
        }
@@ -956,6 +1001,19 @@ CATALOG = r"""
     },
     "description": "FFT analysis result \u2014 compact summary (top peaks + stats, no full arrays).\n\nFull-length arrays are never returned to the LLM to avoid context overflow.\nUse generate_fft_report() for visual inspection.",
     "properties": {
+     "amplitude_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Unit of each peak's amplitude: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers",
+      "title": "Amplitude Unit"
+     },
      "freq_range_hz": {
       "description": "[min_freq, max_freq] of the spectrum",
       "items": {
@@ -995,7 +1053,7 @@ CATALOG = r"""
       "type": "number"
      },
      "top_peaks": {
-      "description": "Top spectral peaks sorted by magnitude",
+      "description": "Up to 20 spectral lines of the analyzed range (local maxima), sorted by frequency",
       "items": {
        "$ref": "#/$defs/SpectralPeak"
       },
@@ -1024,7 +1082,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Envelope-spectrum analysis of a stored signal (bearing fault screening).\n\n    THE unified envelope tool: bandpass filter -> Hilbert\n    envelope -> mean subtraction + Hann window -> FFT -> top peaks.\n    The mean subtraction/window step is an intentional U9 fix: the\n    envelope's DC leakage used to bury the low-frequency FTF zone.\n    Requires the signal loaded via load_signal() first; the sampling\n    rate comes from the stored signal metadata.\n\n    The requested band must fit the signal: an invalid band (low <= 0,\n    low >= high, high > Nyquist) raises a ValueError \u2014 it is NEVER\n    silently clamped. The band used is echoed in the result.\n\n    By default analyzes the LEADING 1.0-second segment (deterministic:\n    two identical calls return identical results). Set\n    segment_duration=None to analyze the entire signal, or pass\n    random_seed to sample a seeded random segment position instead.\n\n    No reference bearing frequencies are assumed: compare the returned\n    peaks against frequencies computed for the actual bearing and\n    shaft speed (check_bearing_faults or\n    calculate_bearing_characteristic_frequencies).\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        filter_low: Bandpass low edge in Hz (default: 500).\n        filter_high: Bandpass high edge in Hz (default: 5000). Must\n            not exceed the signal's Nyquist frequency.\n        num_peaks: Number of top peaks to return (default: 5).\n        segment_duration: Duration in seconds to analyze (default:\n            leading 1.0 s). None analyzes the full signal.\n        random_seed: Seed for random segment position (default: None =\n            deterministic leading segment).\n\n    Returns:\n        EnvelopeResult with the band actually used, top peaks, and\n        comparison guidance.\n\n    Raises:\n        ValueError: If the signal_id is not loaded, the stored signal\n            has no sampling rate, the band is invalid vs Nyquist, or the\n            analyzed segment has fewer than 28 samples.\n    ",
+   "description": "\n    Envelope-spectrum analysis of a stored signal (bearing fault screening).\n\n    THE unified envelope tool: bandpass filter -> Hilbert\n    envelope -> mean subtraction + Hann window -> FFT -> top peaks.\n    The mean subtraction/window step is an intentional U9 fix: the\n    envelope's DC leakage used to bury the low-frequency FTF zone.\n    Requires the signal loaded via load_signal() first; the sampling\n    rate comes from the stored signal metadata.\n\n    The requested band must fit the signal: an invalid band (low <= 0,\n    low >= high, high > Nyquist) raises a ValueError \u2014 it is NEVER\n    silently clamped. The band used is echoed in the result.\n\n    Amplitudes: each peak's magnitude is the value of the spectrum bin on\n    the server's envelope scale, which has no unit and grows with the\n    number of samples; the bearing line test and the asset history read the\n    same scale. Each peak's note, repeated in the diagnosis text, gives the\n    amplitude of that oscillation of the envelope in the signal's unit and\n    its frequency, interpolated from the peak bin and its larger neighbour.\n    For a stationary line the amplitude is the same for any record length;\n    a line whose frequency wanders over the record (bearing slip, speed\n    drift) is spread over several bins and reads lower as the record grows.\n    Two lines closer than about two bins are read as one. Where the\n    estimate is known not to hold, the note gives the largest bin, for a\n    single line a lower bound that can be up to 15 % low, and says why.\n    A note names the one stronger line that can add most to a peak; several\n    stronger lines together can add more, without a note.\n    A listed peak can be a maximum of broadband noise: it is read like a\n    line, and only its low level relative to the others tells it apart.\n\n    The note also gives the ratio of the line to the envelope mean. It\n    equals the modulation depth only for a sinusoidal modulation of depth\n    up to 1 with both sidebands inside the filter band; with one sideband\n    cut it is about half the depth. Above 1 the envelope is impulsive and\n    the ratio is not a depth. The diagnosis states the envelope mean and\n    the share of the signal's r.m.s. that lies in the filter band. When the\n    band holds no signal (a record of zeros, a constant) no peak is listed\n    and the diagnosis says so. A peak is a line of this spectrum, not a\n    finding about the machine.\n\n    By default analyzes the LEADING 1.0-second segment (deterministic:\n    two identical calls return identical results). Set\n    segment_duration=None to analyze the entire signal, or pass\n    random_seed to sample a seeded random segment position instead.\n\n    No reference bearing frequencies are assumed: compare the returned\n    peaks against frequencies computed for the actual bearing and\n    shaft speed (check_bearing_faults or\n    calculate_bearing_characteristic_frequencies).\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        filter_low: Bandpass low edge in Hz (default: 500).\n        filter_high: Bandpass high edge in Hz (default: 5000). Must\n            not exceed the signal's Nyquist frequency.\n        num_peaks: Number of top peaks to return (default: 5).\n        segment_duration: Duration in seconds to analyze (default:\n            leading 1.0 s). None analyzes the full signal.\n        random_seed: Seed for random segment position (default: None =\n            deterministic leading segment).\n\n    Returns:\n        EnvelopeResult with the band actually used, top peaks, and\n        comparison guidance.\n\n    Raises:\n        ValueError: If the signal_id is not loaded, the stored signal\n            has no sampling rate, the band is invalid vs Nyquist, or the\n            analyzed segment has fewer than 28 samples.\n    ",
    "inputSchema": {
     "properties": {
      "filter_high": {
@@ -1083,10 +1141,55 @@ CATALOG = r"""
      "SpectralPeak": {
       "description": "A single peak in the frequency spectrum.",
       "properties": {
+       "amplitude": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+        "title": "Amplitude"
+       },
+       "amplitude_reading": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound",
+           "unresolved",
+           "sidelobe"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+        "title": "Amplitude Reading"
+       },
        "frequency_hz": {
         "description": "Peak frequency in Hz",
         "title": "Frequency Hz",
         "type": "number"
+       },
+       "interpolated_frequency_hz": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+        "title": "Interpolated Frequency Hz"
        },
        "magnitude": {
         "description": "Peak magnitude (linear)",
@@ -1094,13 +1197,13 @@ CATALOG = r"""
         "type": "number"
        },
        "magnitude_db": {
-        "description": "Peak magnitude in dB (relative to max)",
+        "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
         "title": "Magnitude Db",
         "type": "number"
        },
        "note": {
         "default": "",
-        "description": "Optional annotation (e.g. harmonic label)",
+        "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
         "title": "Note",
         "type": "string"
        }
@@ -1116,6 +1219,19 @@ CATALOG = r"""
     },
     "description": "Unified envelope-spectrum analysis result (U9 merge).\n\nCompact summary: top peaks + the band ACTUALLY used \u2014 no full arrays.\nThe envelope FFT is computed after mean subtraction + Hann window\n(audit 2.8 fix), so low-frequency (FTF-zone) peaks are not buried by\nDC leakage.",
     "properties": {
+     "amplitude_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Unit of each peak's amplitude: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers",
+      "title": "Amplitude Unit"
+     },
      "diagnosis": {
       "description": "Peak listing and comparison guidance. No reference bearing frequencies are assumed \u2014 compare against frequencies computed for the actual bearing and shaft speed.",
       "title": "Diagnosis",
@@ -1391,10 +1507,55 @@ CATALOG = r"""
      "SpectralPeak": {
       "description": "A single peak in the frequency spectrum.",
       "properties": {
+       "amplitude": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Amplitude of the spectral line in the unit of the signal (see amplitude_unit of the result), the number the note states: in analyze_fft the amplitude of the sine, in analyze_envelope the amplitude of that oscillation of the envelope. For a stationary line it is the same for any record length, and it does not depend on where the line falls between two frequency bins; magnitude is the value of the peak bin on the tool's own scale, which in analyze_envelope grows with the number of samples. With amplitude_reading `interpolated` it is interpolated between frequency bins; with `lower_bound` it is the largest bin corrected for the window gain, which for a single line can be up to 18 % below the line in analyze_fft and 15 % in analyze_envelope. None when the peak is not read as a line of its own (amplitude_reading `unresolved` or `sidelobe`) and in compute_power_spectral_density",
+        "title": "Amplitude"
+       },
+       "amplitude_reading": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound",
+           "unresolved",
+           "sidelobe"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "How the peak was read as a line. `interpolated`: amplitude and interpolated_frequency_hz estimate the line. The note can add that the sidelobes of a stronger line put up to a stated amount in these bins; that bound has no typed field, so read the note before comparing a weak peak. `lower_bound`: the estimate does not hold (the note says why) and amplitude is the largest bin corrected for the window gain, for a single line a lower bound. `unresolved`: the peak is within two bins of a stronger line and includes part of it; no amplitude. `sidelobe`: the peak is within the window sidelobes of a stronger line and is not a separate line; no amplitude. None in compute_power_spectral_density",
+        "title": "Amplitude Reading"
+       },
        "frequency_hz": {
         "description": "Peak frequency in Hz",
         "title": "Frequency Hz",
         "type": "number"
+       },
+       "interpolated_frequency_hz": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Frequency of the line (Hz), interpolated between frequency bins. None unless amplitude_reading is `interpolated`: frequency_hz is the frequency of the peak bin",
+        "title": "Interpolated Frequency Hz"
        },
        "magnitude": {
         "description": "Peak magnitude (linear)",
@@ -1402,13 +1563,13 @@ CATALOG = r"""
         "type": "number"
        },
        "magnitude_db": {
-        "description": "Peak magnitude in dB (relative to max)",
+        "description": "Peak level in dB relative to the tool's reference: the strongest listed peak in analyze_fft, the largest value of the spectrum in analyze_envelope and compute_power_spectral_density",
         "title": "Magnitude Db",
         "type": "number"
        },
        "note": {
         "default": "",
-        "description": "Optional annotation (e.g. harmonic label)",
+        "description": "Text about the peak. In analyze_fft and analyze_envelope: the amplitude of the line in the unit of the signal and its frequency, or what limits that reading. Empty in compute_power_spectral_density",
         "title": "Note",
         "type": "string"
        }
@@ -1922,7 +2083,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Train ML-based anomaly detection model on healthy data (UNSUPERVISED/SEMI-SUPERVISED).\n\n    All signals are referenced by signal_id: load them first with\n    load_signal \u2014 its batch form accepts a list of file paths, e.g.\n    load_signal(filepath=[\"real_train/baseline_1.csv\", ...]). Each\n    signal's sampling rate comes from its stored metadata.\n\n    Complete pipeline:\n    1. Extract features from healthy signals (segmentation + time-domain features)\n    2. Standardize features (StandardScaler - fitted on training data only)\n    3. Dimensionality reduction (PCA with specified variance explained)\n    4. Train novelty detection model (OneClassSVM or LocalOutlierFactor) on HEALTHY DATA ONLY\n    5. Optional hyperparameter tuning using validation data (semi-supervised)\n    6. Save model, scaler, and PCA transformer\n\n    **Training Mode:**\n    - UNSUPERVISED: Train only on healthy data with automatic hyperparameters\n    - SEMI-SUPERVISED: Train on healthy data, tune hyperparameters using validation set (healthy + fault)\n    The model metadata records the mode as training_mode \"unsupervised\" or \"semi_supervised\".\n\n    **Note:** This is NOT supervised learning. OneClassSVM/LOF are trained ONLY on healthy data.\n    Fault data (if provided) are used to choose the hyperparameters, and the reported fault\n    detection rate is measured on the same fault windows, so it is not a held-out figure.\n\n    **Validation Strategy:**\n    - If healthy_validation_ids provided: Use those explicitly (no split). Without\n      fault_signal_ids, only the healthy rate (specificity) is reported, in validation_metrics.\n    - If healthy_validation_ids NOT provided and fault_signal_ids provided: the healthy rate is\n      measured on the last 20% of the training windows, which come from the same signals as the\n      windows the model is fit on. A OneClassSVM is refit on the first 80% and saved; a\n      LocalOutlierFactor keeps its fit on all training windows, so its healthy rate is measured on\n      windows it was fit on. The model metadata records how many windows the saved estimator was\n      fit on.\n    - If fault_signal_ids provided: Enable semi-supervised mode (hyperparameter tuning)\n    - With neither healthy_validation_ids nor fault_signal_ids: no validation is reported.\n    - With fault_signal_ids, validation_accuracy is the balanced accuracy, the mean of the healthy\n      rate and the fault detection rate, and validation_metrics also gives the pooled\n      overall_accuracy. validation_metrics gives the number of windows and signals behind each rate.\n\n    Args:\n        healthy_signal_ids: Stored signal IDs with healthy machine data (for training)\n        segment_duration: Segment duration in seconds, above 0 and at least one sample\n            period at each signal's rate (default: 0.1)\n        overlap_ratio: Overlap ratio, at least 0 and below 1 (default: 0.5)\n        model_type: 'OneClassSVM' or 'LocalOutlierFactor' (default: 'OneClassSVM')\n        pca_variance: Cumulative variance to explain with PCA, above 0 and below 1 (default: 0.95)\n        fault_signal_ids: Optional stored signal IDs for HYPERPARAMETER TUNING (semi-supervised);\n            the reported fault detection rate comes from the same signals\n        healthy_validation_ids: Optional stored healthy signal IDs for validation (specificity check).\n                                  If not provided and fault_signal_ids are given, the last 20% of\n                                  the training windows will be used.\n        model_name: Name for saved model files (default: 'anomaly_model')\n        overwrite: Replace an existing model of the same name (default: False,\n            which refuses to replace it)\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        AnomalyModelResult with model paths and performance metrics\n\n    Raises:\n        ValueError: If a signal_id is not loaded, has no sampling rate or\n            declares no unit, the signals declare different units, a model of\n            that name exists and overwrite is False, model_name/model_type is\n            invalid, overlap_ratio is not at least 0 and below 1,\n            segment_duration is not above 0 or holds no samples at a signal's\n            rate, or pca_variance is not above 0 and below 1.\n    ",
+   "description": "\n    Train an anomaly detection model on healthy data (unsupervised or semi-supervised).\n\n    All signals are referenced by signal_id: load them first with load_signal (its batch\n    form takes a list of paths). Each signal's sampling rate comes from its stored\n    metadata, and every signal must declare the same unit.\n\n    Pipeline: time-domain features of fixed segments, a StandardScaler fitted on\n    training data only, PCA to pca_variance, and a novelty model (OneClassSVM or\n    LocalOutlierFactor) trained ONLY on healthy data; model, scaler and PCA are saved.\n    This is NOT supervised learning. Fault signals, when given, only tune the\n    hyperparameters (training_mode \"semi_supervised\"; otherwise \"unsupervised\").\n\n    Validation, as reported:\n    - healthy_validation_ids given: used as given; without fault signals, only the\n      healthy rate (specificity) is reported.\n    - No healthy_validation_ids but fault signals: the healthy rate is measured on the\n      last 20% of the training windows, from the same signals as the fit. A OneClassSVM\n      is refit on the first 80% and saved; a LocalOutlierFactor keeps its fit on all\n      windows, so its healthy rate comes from windows it was fit on. The metadata\n      records the windows behind the saved estimator.\n    - The fault detection rate is measured on the same fault windows that chose the\n      hyperparameters: it is not a held-out figure.\n    - With fault signals, validation_accuracy is the balanced accuracy (mean of the\n      healthy rate and the fault detection rate); validation_metrics also gives the\n      pooled overall_accuracy and the windows and signals behind each rate. With neither\n      list, no validation is reported.\n\n    Args:\n        healthy_signal_ids: Stored signal IDs of healthy machine data (training).\n        segment_duration: Segment length in seconds, above 0 and at least one sample\n            period at each signal's rate (default 0.1).\n        overlap_ratio: Overlap ratio, at least 0 and below 1 (default 0.5).\n        model_type: 'OneClassSVM' (default) or 'LocalOutlierFactor'.\n        pca_variance: Cumulative variance kept by PCA, above 0 and below 1 (default\n            0.95).\n        fault_signal_ids: Optional fault signals for hyperparameter tuning; the reported\n            fault detection rate comes from the same signals.\n        healthy_validation_ids: Optional healthy signals for validation; if omitted with\n            fault signals, the last 20% of the training windows are used.\n        model_name: Name of the saved model files (default 'anomaly_model').\n        overwrite: Replace an existing model of the same name (default False refuses).\n\n    Returns:\n        AnomalyModelResult with model paths and performance metrics.\n\n    Raises:\n        ValueError: A signal not loaded, without a sampling rate or a unit, signals with\n            different units, an existing model without overwrite=True, an invalid\n            model_name or model_type, or overlap_ratio, segment_duration or pca_variance\n            out of range.\n    ",
    "inputSchema": {
     "properties": {
      "fault_signal_ids": {
@@ -2112,7 +2273,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Predict anomalies in a stored signal using a trained model.\n\n    Requires the signal loaded via load_signal() first and a model\n    trained via train_anomaly_model (its result echoes the model_name\n    to pass here). Pipeline: segment -> features -> scaler -> PCA ->\n    predict -> aggregate.\n\n    Output is BOUNDED: counts, anomaly ratio, score percentiles, and\n    up to 10 worst segments \u2014 never per-segment arrays, regardless of\n    signal length.\n\n    Args:\n        signal_id: ID of the stored signal to analyze (from load_signal)\n        model_name: Name of trained model (default: 'anomaly_model')\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        AnomalyPredictionResult with aggregate statistics and health\n        assessment.\n\n    Raises:\n        FileNotFoundError: If the model does not exist (the message\n            lists the models actually on disk).\n        ValueError: If the signal_id is not loaded; the signal has no stored\n            sampling rate or one the model was not trained at; it declares no\n            unit or another unit than the model's; the model was saved by an\n            earlier version, cannot be read, or does not match its manifest; a\n            segment of the model holds no samples at the signal's rate; or the\n            signal is shorter than one segment.\n    ",
+   "description": "\n    Predict anomalies in a stored signal using a trained model.\n\n    Requires the signal loaded via load_signal() first and a model\n    trained via train_anomaly_model (its result echoes the model_name\n    to pass here). Pipeline: segment -> features -> scaler -> PCA ->\n    predict -> aggregate.\n\n    Output is BOUNDED: counts, anomaly ratio, score percentiles, and\n    up to 10 worst segments \u2014 never per-segment arrays, regardless of\n    signal length.\n\n    overall_health labels the share of segments outside the learned\n    pattern at fixed cut-offs that are not calibrated to the model.\n    Report it with that limit: it does not identify a fault, a sound\n    machine can get 'Faulty' too, and 'Healthy' does not show that the\n    machine is free of faults.\n\n    Args:\n        signal_id: ID of the stored signal to analyze (from load_signal)\n        model_name: Name of trained model (default: 'anomaly_model')\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        AnomalyPredictionResult with aggregate statistics and\n        overall_health, a label of the anomaly ratio that does not\n        identify a fault.\n\n    Raises:\n        FileNotFoundError: If the model does not exist (the message\n            lists the models actually on disk).\n        ValueError: If the signal_id is not loaded; the signal has no stored\n            sampling rate or one the model was not trained at; it declares no\n            unit or another unit than the model's; the model was saved by an\n            earlier version, cannot be read, or does not match its manifest; a\n            segment of the model holds no samples at the signal's rate; or the\n            signal is shorter than one segment.\n    ",
    "inputSchema": {
     "properties": {
      "model_name": {
@@ -2175,7 +2336,7 @@ CATALOG = r"""
       "type": "integer"
      },
      "overall_health": {
-      "description": "Overall health status: 'Healthy', 'Suspicious', 'Faulty' (thresholded on anomaly_ratio: <0.1, <0.3, >=0.3)",
+      "description": "A label of anomaly_ratio, the share of segments outside the pattern the model learned: 'Healthy' below 0.1, 'Suspicious' below 0.3, 'Faulty' from 0.3. The cut-offs are fixed, not calibrated to this model. The label does not identify a fault: a sound machine can get 'Suspicious' or 'Faulty' too, for example after a change of speed, load or sensor mounting, or with a model trained on another machine. 'Healthy' does not show that the machine is free of faults.",
       "title": "Overall Health",
       "type": "string"
      },
@@ -2467,7 +2628,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Check expected fault frequencies in a stored signal's envelope spectrum.\n\n    THE unified bearing-check tool: catalog lookup, explicit\n    frequencies, or explicit geometry in one call. Requires the signal\n    loaded via load_signal() first.\n\n    Expected-frequency routes (exactly ONE required):\n    - bearing_id: catalog lookup (verified entries only) \u2014 BPFO/BPFI/BSF/\n      FTF computed from the catalog geometry; the entry's source citation\n      is echoed in the result.\n    - frequencies: explicit {label: hz} dict \u2014 for bearings not in the\n      catalog or non-bearing checks such as a gearbox GMF\n      (e.g. {\"GMF\": 350.0}). Labels BPFO/BPFI/BSF/FTF map to the\n      canonical fault vocabulary; other labels have no canonical form.\n      A BSF value is the ball spin frequency, as the catalog and\n      calculate_bearing_characteristic_frequencies compute it: the\n      rolling-element line is tested at twice it (line_frequency_hz), so a\n      published rolling-element defect frequency that is already doubled\n      must not be passed as BSF.\n    - explicit geometry: num_balls + ball_diameter_mm + pitch_diameter_mm\n      (+ contact_angle_deg) \u2014 frequencies computed from user-provided\n      geometry (out-of-catalog path).\n\n    Each check names the hypothesis it tests (fault_type_canonical:\n    outer_race / inner_race / ball / cage, alongside the acronym), whatever\n    its state: the name alone is not a finding.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal.\n        rpm: Shaft speed in RPM, positive and finite (the measured speed;\n            never estimated).\n        bearing_id: Bearing designation documented for this machine (nameplate,\n            drawing or maintenance record), for the catalog route. Do not pass\n            an example or a guessed designation: when only the geometry is\n            known, pass num_balls, ball_diameter_mm and pitch_diameter_mm.\n        frequencies: Explicit expected frequencies {label: hz}, all positive\n            and finite.\n        num_balls: Number of rolling elements (explicit-geometry route).\n        ball_diameter_mm: Ball/roller diameter Bd in mm.\n        pitch_diameter_mm: Pitch circle diameter Pd in mm.\n        contact_angle_deg: Contact angle in degrees (default 0.0).\n        tolerance_pct: Half-width of each fundamental search window, in\n            percent of its line frequency (default 5). A check repeated with\n            another value is a new test: the false-alarm budget applies to\n            one check, not to repeated checks.\n        corroboration_rule: Leave at 'any_line', the released rule, unless\n            the user asks for the experimental 'controlled_union_v1' by name.\n            That rule was evaluated on synthetic signals only; its result\n            names it in evidence_policy.corroboration_rule, carries each\n            check's aggregate_corroboration, and is not comparable with an\n            'any_line' result. It can support a line with no further line\n            counted on its own, which 'any_line' never does; that support\n            has evidence_strength 'low'. Say that the experimental rule was\n            used whenever you relay its result. A\n            check repeated under the other rule is a new test.\n\n    Returns:\n        BearingFaultsSummary with one check per expected frequency, the\n        claim, the overall assessment that follows it, most_likely_fault and\n        its canonical form, which no check sets from claim policy 3 (4 under\n        controlled_union_v1), and the provenance of the expected frequencies\n        (`source`). outcome is no_indication, inconclusive, indicated or\n        several_types; claim.level (withheld, qualified or\n        single_spectrum_evidence, the last not produced from claim policy 3),\n        not outcome, decides what may be said about a fault type, and an\n        indicated outcome carries a qualified or withheld claim. outcome_reason\n        and next_step describe the evidence outcome before the claim: do not\n        relay them to name a fault type or a single element. Neither\n        an outcome nor a claim level confirms a fault, and no_indication is\n        not evidence that the bearing is free of defects. Each check's\n        evidence_strength ('none', 'low', 'moderate' or 'high') grades lines\n        of one envelope spectrum: it is not a probability. candidates are\n        listed by level, which does not rank them.\n\n    Raises:\n        ValueError: If not exactly one route is given, if the geometry is\n            incomplete, if rpm is not a positive finite number, if the\n            signal is not loaded / has no sampling rate, if the bearing is\n            not in the catalog, or if frequencies is empty or holds a\n            non-positive or non-finite value.\n    ",
+   "description": "Check expected fault frequencies in a stored signal's envelope spectrum.\n\n    The unified bearing check, on a signal loaded with load_signal. Exactly ONE route:\n    bearing_id (verified catalog entries; the source is echoed), frequencies ({label:\n    hz}, also for non-bearing lines such as a gearbox GMF; BPFO/BPFI/BSF/FTF map to the\n    fault vocabulary), or the explicit geometry. BSF is the ball spin frequency: the\n    rolling-element line is tested at twice it, so never pass an already doubled defect\n    frequency as BSF. Each check names the hypothesis it tests (outer_race, inner_race,\n    ball, cage) whatever its state: the name alone is not a finding.\n\n    Args:\n        signal_id: ID of the stored signal.\n        rpm: Shaft speed in RPM, positive and finite: the speed measured during the\n            recording, not the nameplate value, and never estimated. A speed that is off\n            by a percent or two can make other lines, such as shaft or supply harmonics,\n            look like bearing lines. If the speed was not measured, say so with any\n            supported type. A measured speed removes this error only: a bearing in good\n            condition can still show bearing lines.\n        bearing_id: Bearing designation documented for this machine (nameplate, drawing\n            or maintenance record), for the catalog route. Do not pass an example or a\n            guessed designation: when only the geometry is known, pass num_balls,\n            ball_diameter_mm and pitch_diameter_mm.\n        frequencies: Expected frequencies {label: hz}, positive and finite.\n        num_balls: Rolling elements (geometry route).\n        ball_diameter_mm: Ball or roller diameter in mm.\n        pitch_diameter_mm: Pitch circle diameter in mm.\n        contact_angle_deg: Contact angle in degrees (default 0.0).\n        tolerance_pct: Search window half-width, percent of the line (default 5).\n            Another value is a new test: the false-alarm budget applies to one check,\n            not to repeated checks.\n        corroboration_rule: Keep 'any_line' unless the user names the experimental\n            'controlled_union_v1' (evaluated on synthetic signals only, not comparable\n            with 'any_line'; it can support a line with no further line counted on its\n            own, with evidence_strength 'low'). Say that the experimental rule was used\n            whenever you relay its result. A check repeated under the other rule is a\n            new test.\n        baseline_signal_id: Stored baseline record of the same machine; adds\n            baseline_comparison.\n\n    Returns:\n        BearingFaultsSummary with one check per frequency, the claim, its overall\n            assessment, and most_likely_fault and its canonical form, which no check\n            sets from claim policy 3 (4 under controlled_union_v1). outcome is\n            no_indication, inconclusive, indicated or several_types; claim.level\n            (withheld, qualified or single_spectrum_evidence), not outcome, decides what\n            may be said about a fault type. outcome_reason and next_step describe the\n            evidence outcome before the claim: do not relay them to name a fault type or\n            a single element. Neither an outcome nor a claim level confirms a fault, and\n            no_indication is not evidence that the bearing is free of defects. The\n            bearing evidence is experimental. A supported line is not a sign of a fault\n            by itself: a bearing in good condition can show it too. Each check's\n            evidence_strength ('none', 'low', 'moderate' or 'high') grades lines of one\n            envelope spectrum: it is not a probability. candidates are listed by level,\n            which does not rank them. speed_check: what the record's own spectrum shows\n            near the declared shaft speed; an estimate, not a measured speed.\n\n    Raises:\n    ",
    "inputSchema": {
     "properties": {
      "ball_diameter_mm": {
@@ -2481,6 +2642,18 @@ CATALOG = r"""
       ],
       "default": null,
       "title": "Ball Diameter Mm"
+     },
+     "baseline_signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Baseline Signal Id"
      },
      "bearing_id": {
       "anyOf": [
@@ -2698,6 +2871,332 @@ CATALOG = r"""
       "title": "BearingAggregateCorroboration",
       "type": "object"
      },
+     "BearingBaselineComparison": {
+      "properties": {
+       "amplitude_conversion_factor": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Factor from the unit of the current record to the unit of the baseline, applied to the current amplitude inside each ratio; null when both records declare the same unit or the records are not comparable.",
+        "title": "Amplitude Conversion Factor"
+       },
+       "baseline_signal_id": {
+        "description": "The stored signal the current record was compared with.",
+        "title": "Baseline Signal Id",
+        "type": "string"
+       },
+       "compared_duration_s": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The duration both records were read over, in seconds: the length of the shorter one. Each record is read over its first compared_duration_s seconds (its compared part), because a line whose frequency wanders over the record reads lower on a longer record. Null when a different asset_id or measurement_point_id, or the comparability rules, stopped the comparison.",
+        "title": "Compared Duration S"
+       },
+       "compared_duration_statement": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "One sentence saying that both records were read over their first compared_duration_s seconds and which record was shortened to that duration, given only when their lengths differ; null otherwise.",
+        "title": "Compared Duration Statement"
+       },
+       "length_in_baseline_s": {
+        "description": "Length of the baseline record, in seconds.",
+        "title": "Length In Baseline S",
+        "type": "number"
+       },
+       "length_now_s": {
+        "description": "Length of the current record, in seconds.",
+        "title": "Length Now S",
+        "type": "number"
+       },
+       "limitation": {
+        "description": "What one baseline recording cannot show. The same sentence always.",
+        "title": "Limitation",
+        "type": "string"
+       },
+       "lines": {
+        "description": "One row per frequency the check tests, in the order of the check. Empty when the records are not comparable.",
+        "items": {
+         "$ref": "#/$defs/BearingBaselineLine"
+        },
+        "title": "Lines",
+        "type": "array"
+       },
+       "not_compared": {
+        "description": "Declarations that were not compared because one record or both do not state them (asset_id, measurement_point_id, sensor_id, operating_state, load). That is not counted as a difference, and nothing here checked it. With asset_id or measurement_point_id in the list, that both records come from the same machine, or from the same measurement point, is the caller's statement only.",
+        "items": {
+         "type": "string"
+        },
+        "title": "Not Compared",
+        "type": "array"
+       },
+       "reasons": {
+        "description": "Why the records are not comparable: an asset_id or a measurement_point_id that the two records state with different values, every qualification the comparability rules give, in their words, or that the compared duration is too short for the check. Empty when compared.",
+        "items": {
+         "$ref": "#/$defs/BearingBaselineReason"
+        },
+        "title": "Reasons",
+        "type": "array"
+       },
+       "rpm_in_baseline": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The shaft speed stored with the baseline record; null when it stores none. The speed of the current record is never used in its place.",
+        "title": "Rpm In Baseline"
+       },
+       "rpm_now": {
+        "description": "The shaft speed of the current record: the rpm this check was given.",
+        "title": "Rpm Now",
+        "type": "number"
+       },
+       "status": {
+        "description": "`compared` when the two records do not state different asset_id or measurement_point_id values, the comparability rules of the asset history grade the current record against the baseline, and the baseline itself, as comparable, and the compared duration lets the check test at least one frequency; otherwise `not_comparable`, with the reasons and with no line, no amplitude and no ratio.",
+        "enum": [
+         "compared",
+         "not_comparable"
+        ],
+        "title": "Status",
+        "type": "string"
+       },
+       "unit_in_baseline": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Declared unit of the baseline record; null when not declared.",
+        "title": "Unit In Baseline"
+       },
+       "unit_now": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Declared unit of the current record; null when not declared.",
+        "title": "Unit Now"
+       }
+      },
+      "required": [
+       "baseline_signal_id",
+       "status",
+       "rpm_now",
+       "rpm_in_baseline",
+       "length_now_s",
+       "length_in_baseline_s",
+       "compared_duration_s",
+       "compared_duration_statement",
+       "unit_now",
+       "unit_in_baseline",
+       "amplitude_conversion_factor",
+       "reasons",
+       "not_compared",
+       "lines",
+       "limitation"
+      ],
+      "title": "BearingBaselineComparison",
+      "type": "object"
+     },
+     "BearingBaselineLine": {
+      "properties": {
+       "amplitude_in_baseline": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Amplitude of the envelope line in the compared part of the baseline record, in the unit of that record; null without a line.",
+        "title": "Amplitude In Baseline"
+       },
+       "amplitude_now": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Amplitude of the envelope line in the compared part of the current record, in the unit of that record; null without a line. It does not grow with the record length, unlike line_amplitude.",
+        "title": "Amplitude Now"
+       },
+       "compared_state_in_baseline": {
+        "description": "The state the same check gives this label on the compared part of the baseline record, at the baseline's own speed.",
+        "enum": [
+         "not_testable",
+         "absent",
+         "unconfirmed",
+         "shared",
+         "supported"
+        ],
+        "title": "Compared State In Baseline",
+        "type": "string"
+       },
+       "compared_state_now": {
+        "description": "The check's state for this label on the compared part of the current record. When the current record is longer than the baseline, that part is its first compared_duration_s seconds, and this state can differ from the state in the check's own row, which describes the whole record.",
+        "enum": [
+         "not_testable",
+         "absent",
+         "unconfirmed",
+         "shared",
+         "supported"
+        ],
+        "title": "Compared State Now",
+        "type": "string"
+       },
+       "label": {
+        "description": "Label of the tested frequency, as the check names it.",
+        "title": "Label",
+        "type": "string"
+       },
+       "line_frequency_in_baseline_hz": {
+        "description": "Frequency of the line tested in the baseline record (Hz), computed for the baseline's own speed. On the explicit-frequencies route it is the frequency given, scaled by the ratio of the two speeds.",
+        "title": "Line Frequency In Baseline Hz",
+        "type": "number"
+       },
+       "line_frequency_now_hz": {
+        "description": "Frequency of the line tested in the current record (Hz), computed for its own speed: the expected frequency, or twice the ball spin frequency for the rolling element.",
+        "title": "Line Frequency Now Hz",
+        "type": "number"
+       },
+       "ratio_db": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "20 log10 of the current amplitude over the baseline amplitude, both in the unit of the baseline; null unless both records have a line and both amplitudes were interpolated. No threshold applies to it. Repeated recordings of a machine in which nothing has changed also give ratios that differ from 0 dB.",
+        "title": "Ratio Db"
+       },
+       "reading_in_baseline": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The same for the baseline record.",
+        "title": "Reading In Baseline"
+       },
+       "reading_now": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which for a single line can be up to 15 % below the line; null without a line.",
+        "title": "Reading Now"
+       },
+       "statement": {
+        "description": "One sentence that restates the numbers of this row.",
+        "title": "Statement",
+        "type": "string"
+       },
+       "status": {
+        "description": "`line_in_both`, `line_only_now`, `line_only_in_baseline` or `no_line_in_either`. A record has a line when the check's own state for this label on the compared part of that record is `supported`; in every other state (`unconfirmed`, `shared`, `absent`, or a line the record cannot test) it has none here. The status states where a line was read and nothing about the machine.",
+        "enum": [
+         "line_in_both",
+         "line_only_now",
+         "line_only_in_baseline",
+         "no_line_in_either"
+        ],
+        "title": "Status",
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "status",
+       "line_frequency_now_hz",
+       "line_frequency_in_baseline_hz",
+       "compared_state_now",
+       "compared_state_in_baseline",
+       "amplitude_now",
+       "amplitude_in_baseline",
+       "reading_now",
+       "reading_in_baseline",
+       "ratio_db",
+       "statement"
+      ],
+      "title": "BearingBaselineLine",
+      "type": "object"
+     },
+     "BearingBaselineReason": {
+      "properties": {
+       "code": {
+        "description": "The code the comparability rules give this reason, or one of `asset_id_differs`, `measurement_point_id_differs` and `compared_duration_too_short`.",
+        "title": "Code",
+        "type": "string"
+       },
+       "detail": {
+        "description": "The rules' own text for it, with the values compared; for `asset_id_differs` and `measurement_point_id_differs`, a sentence that names the two values stated; for `compared_duration_too_short`, a sentence that names the duration.",
+        "title": "Detail",
+        "type": "string"
+       },
+       "record": {
+        "description": "`current`: found on the current record, graded against the baseline or read over the compared duration; every difference between the two records is given here, an asset_id or a measurement_point_id that differs included. `baseline`: something the baseline itself does not declare, or found on it over the compared duration.",
+        "enum": [
+         "current",
+         "baseline"
+        ],
+        "title": "Record",
+        "type": "string"
+       }
+      },
+      "required": [
+       "record",
+       "code",
+       "detail"
+      ],
+      "title": "BearingBaselineReason",
+      "type": "object"
+     },
      "BearingCandidate": {
       "description": "A hypothesis with a significant line of its own and at least one counted\ncorroborating line, or, under the experimental controlled_union_v1 rule\nonly, further lines that rule's combined test accepts.\n\nA significant corroborating line that is shared with another hypothesis or\nlies at a shaft order is not counted and does not make a candidate.\nEvidence in one envelope spectrum, not a confirmed fault.",
       "properties": {
@@ -2766,6 +3265,13 @@ CATALOG = r"""
         "const": "significance_tested",
         "description": "What the claim rests on: the significance-tested lines of one envelope spectrum",
         "title": "Basis",
+        "type": "string"
+       },
+       "condition_evidence": {
+        "const": "not_assessed",
+        "default": "not_assessed",
+        "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+        "title": "Condition Evidence",
         "type": "string"
        },
        "conditions": {
@@ -3156,8 +3662,51 @@ CATALOG = r"""
         "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
         "title": "Deviation Pct"
        },
+       "envelope_line_amplitude": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Amplitude of the envelope line at line_peak_hz, read on the whole record, in the unit of the signal (amplitude_unit of the summary): the amplitude of that oscillation of the envelope. For a stationary line it does not grow with the record length, unlike magnitude and line_amplitude; a line whose frequency wanders over the record (bearing slip, speed drift) reads lower as the record grows. Given when state is supported, unconfirmed or shared, the states in which the check read a significant line; None when state is absent or not_testable. It is the amplitude of one line of one envelope spectrum: no state, outcome or claim depends on it, no threshold applies to it, and it does not grade the bearing's condition.",
+        "title": "Envelope Line Amplitude"
+       },
+       "envelope_line_reading": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "`interpolated` when envelope_line_amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin corrected for the window gain, which for a single line can be up to 15 % below the line; None without envelope_line_amplitude.",
+        "title": "Envelope Line Reading"
+       },
+       "envelope_modulation_depth": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "envelope_line_amplitude divided by the mean of the envelope of the record, both read on the band-pass filtered record of this check (its envelope analysis band): a ratio with no unit, which the unit and the gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f t)) with both sidebands inside the band it is the modulation depth m; with one sideband outside the band it is about half of m. The envelope of a train of short impacts is not sinusoidal and its lines can exceed the mean (up to about twice it): a value above 1 is not a depth. The mean is that of everything the band holds, so noise and other components in the band lower the value. Given only when envelope_line_reading is `interpolated`; None in every other case (state absent or not_testable, or an amplitude that is a lower bound), never 0 for a value that was not read. A small value is not evidence that the bearing is healthy and a large value is not evidence of damage: no state, outcome, claim or recommendation depends on it, no threshold or level applies to it, and it does not grade the bearing's condition.",
+        "title": "Envelope Modulation Depth"
+       },
        "evidence_strength": {
-        "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+        "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
         "title": "Evidence Strength",
         "type": "string"
        },
@@ -3212,7 +3761,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+        "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
         "title": "Level Db"
        },
        "line_amplitude": {
@@ -3225,7 +3774,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Envelope amplitude at line_peak_hz; None when not testable",
+        "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both. It is the value of one bin of the windowed envelope spectrum: envelope_line_amplitude gives the line in the unit of the signal.",
         "title": "Line Amplitude"
        },
        "line_frequency_hz": {
@@ -3276,7 +3825,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
+        "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false. It is the value of one bin of the windowed envelope spectrum and grows with the record length: envelope_line_amplitude does not",
         "title": "Magnitude"
        },
        "shared_with": {
@@ -3338,7 +3887,7 @@ CATALOG = r"""
         "title": "State Reason"
        },
        "supports_fault_type": {
-        "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+        "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
         "title": "Supports Fault Type",
         "type": "boolean"
        },
@@ -3436,10 +3985,127 @@ CATALOG = r"""
       ],
       "title": "BearingLineTest",
       "type": "object"
+     },
+     "BearingSpeedCheck": {
+      "properties": {
+       "confirming_harmonics": {
+        "description": "Which of 2 and 3 confirmed the line.",
+        "items": {
+         "type": "integer"
+        },
+        "title": "Confirming Harmonics",
+        "type": "array"
+       },
+       "declared_rpm": {
+        "description": "The shaft speed this check was given. Every frequency in this result was computed for it.",
+        "title": "Declared Rpm",
+        "type": "number"
+       },
+       "declared_source": {
+        "description": "How the declared speed was obtained, as stated with the measurement or the measurement point: `measured`, `nominal`, `estimated` or `not_stated`. The server never guesses it.",
+        "enum": [
+         "measured",
+         "nominal",
+         "estimated",
+         "not_stated"
+        ],
+        "title": "Declared Source",
+        "type": "string"
+       },
+       "deviation_pct": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The estimate against the declared speed, in percent, signed. Null without an estimate.",
+        "title": "Deviation Pct"
+       },
+       "estimated_rpm": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "A speed estimated from this recording: the single line found near the declared shaft frequency that also has a line at twice or three times its frequency. An estimate supported by spectral evidence, not a measured speed. Null when no such line was found.",
+        "title": "Estimated Rpm"
+       },
+       "resolution_pct": {
+        "description": "One frequency bin of this recording's spectrum, as a percentage of the shaft frequency: the finest difference the estimate can show.",
+        "title": "Resolution Pct",
+        "type": "number"
+       },
+       "search_tolerance_pct": {
+        "description": "Half-width of the search around the declared shaft frequency, in percent.",
+        "title": "Search Tolerance Pct",
+        "type": "number"
+       },
+       "statement": {
+        "description": "One sentence that says the above in words.",
+        "title": "Statement",
+        "type": "string"
+       },
+       "status": {
+        "description": "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: what this recording's own spectrum says about the declared shaft speed.",
+        "enum": [
+         "consistent",
+         "deviates",
+         "not_observed",
+         "ambiguous",
+         "unconfirmed"
+        ],
+        "title": "Status",
+        "type": "string"
+       }
+      },
+      "required": [
+       "status",
+       "declared_rpm",
+       "declared_source",
+       "estimated_rpm",
+       "deviation_pct",
+       "resolution_pct",
+       "search_tolerance_pct",
+       "confirming_harmonics",
+       "statement"
+      ],
+      "title": "BearingSpeedCheck",
+      "type": "object"
      }
     },
     "description": "Summary of all expected-frequency checks for one bearing/machine.",
     "properties": {
+     "amplitude_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Unit of envelope_line_amplitude in fault_checks: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers.",
+      "title": "Amplitude Unit"
+     },
+     "baseline_comparison": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/BearingBaselineComparison"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Only with baseline_signal_id: the envelope line at each tested frequency in this record and in one baseline record of the same machine, each read at that record's own speed and both over the duration of the shorter record, as amplitudes in the unit of the signal and their ratio in dB. Numbers only: no other field of this result depends on it, no threshold applies, and a ratio says nothing about why two records differ. Given only when the two records do not state different machines or measurement points and the comparability rules of the asset history allow them to be compared; otherwise it names the reasons. None without baseline_signal_id."
+     },
      "bearing_frequencies": {
       "additionalProperties": {
        "type": "number"
@@ -3622,6 +4288,18 @@ CATALOG = r"""
       "default": null,
       "description": "Provenance of the expected frequencies: the catalog entry's source citation (bearing_id route), or a note for user-provided geometry/frequencies",
       "title": "Source"
+     },
+     "speed_check": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/BearingSpeedCheck"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "What this recording's own spectrum says about the declared shaft speed (rpm). A report only: no other field of this result depends on it, and every frequency is computed for the declared speed. None when the record cannot be given to this check."
      }
     },
     "required": [
@@ -3637,9 +4315,21 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.\n\n    Comprehensive vibration diagnostic pipeline. Loads signal from repository,\n    runs all analyses, and combines their results into one diagnosis.\n    The ISO severity block uses ISO 20816-3 machine group/support type\n    (zone boundaries from ISO 10816-3:2009, provenance noted in output).\n\n    The diagnosis DEGRADES instead of failing when the ISO verdict cannot\n    be produced honestly: if the stored signal has no declared unit (or\n    the sampling rate cannot cover the ISO evaluation band), the\n    iso_severity block is a structured refusal (status='refused' with\n    reason and remedy) while the spectral, bearing, and anomaly blocks\n    still run. Units are never guessed from amplitude \u2014 declare them via\n    load_signal(signal_unit=...) or the companion _metadata.json.\n\n    Diagnostic parameters default to the DECLARED context of the signal\n    (the result's parameter_sources block says where each value came\n    from): an explicit argument always wins; rpm then falls back to the\n    rpm declared in the companion's \"measurement\" object, then to the\n    nominal_rpm of the measurement point's current declaration in the\n    asset ledger (declare_measurement_point), and with no source anywhere\n    the call is refused, never defaulted; bearing_id, machine_group and\n    support_type fall back to the point's current declaration, and\n    machine_group / support_type then to the historical defaults 2 and\n    'rigid' (without a bearing anywhere the bearing block is skipped). A\n    point declared with fault_orders but no bearing_id gets no bearing\n    block in this stage \u2014 frequency sets are not supported here; the\n    result says so and names check_bearing_faults(frequencies=...). A\n    signal loaded without a measurement identity behaves exactly as\n    before: only the explicit arguments and the historical defaults apply.\n\n    The bearing_check block says whether the bearing check ran: 'assessed'\n    (see bearing_faults), 'not_requested' (no bearing_id, no geometry and no\n    fault_orders anywhere) or 'not_computed' (a check was requested, by a\n    bearing_id or by the point's fault_orders, but could not run) with\n    reason_code, reason and remedy. A sampling rate too low for the\n    envelope band, a bearing_id that is not in the bearing catalog, or a\n    point with fault_orders only is 'not_computed': the diagnosis text says\n    the check was not computed, the remedy is among the recommendations,\n    and the result says nothing about the bearing.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal.\n        rpm: Machine operating speed in RPM, positive and finite. Optional:\n            the measurement's declared rpm, then the point's nominal_rpm. An\n            explicit value that is zero, negative or not a finite number is\n            refused, never replaced by a declared speed.\n        bearing_id: Bearing designation documented for this machine (nameplate,\n            drawing or maintenance record), checked only when it is in the\n            bearing catalog (see bearing_check). Optional: the point's declared\n            bearing_id. Do not pass an example or a guessed designation: when\n            only the geometry is known, pass num_balls, ball_diameter_mm and\n            pitch_diameter_mm instead. An explicit geometry takes precedence\n            over the point's declared bearing_id.\n        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).\n            Optional: the point's declaration, then 2.\n        support_type: 'rigid' or 'flexible'. Optional: the point's\n            declaration, then 'rigid'.\n        num_balls: Number of rolling elements, for the explicit-geometry route.\n            Pass it with ball_diameter_mm and pitch_diameter_mm, taken from the\n            bearing manufacturer's data for this machine and never estimated.\n            The geometry route and bearing_id are alternatives: passing both is\n            refused.\n        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry\n            route).\n        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry\n            route).\n        contact_angle_deg: Contact angle in degrees (explicit-geometry route;\n            default 0.0).\n\n    Returns:\n        DiagnosisResult. overall_diagnosis and recommendations are server\n        sentences: quote them, never restate them more strongly. The bearing\n        sentence (\"Bearing analysis: ...\") and the \"Bearing\" entries of\n        recommendations follow bearing_faults.claim; those entries are\n        confirmation, comparison, reference, repeat or acquisition steps,\n        never a replacement, and there are none when the claim asks for\n        none. evidence_strength ('none', 'weak', 'moderate' or 'strong')\n        counts the findings of the analyses that ran, the ISO zone among\n        them, and a bearing finding once: it is not a confidence score or a\n        probability, it does not identify or confirm a fault type, and\n        'none' does not establish that the machine is healthy. When the\n        strongest line of the spectrum lies near 1x or 2x of the shaft\n        speed, overall_diagnosis states it as a measurement and names the\n        readings this check cannot distinguish: it attributes no fault, adds\n        nothing to evidence_strength and adds no recommendation. A strongest\n        line elsewhere excludes none of these readings. Another result that\n        reads the same spectral line of the same signal, from this tool or\n        another, repeats that observation and does not corroborate it.\n\n    Raises:\n        ValueError: If an explicit rpm is not a positive finite number, if\n            the stored signal has no sampling rate, if no rpm can be resolved\n            from the call, the measurement or the point (the message names\n            the three remedies), if the point's declaration carries a\n            malformed value, or if the bearing check refuses its input (an\n            expected frequency computed from rpm that rounds to zero, a\n            signal too short for the envelope filter).\n    ",
+   "description": "Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.\n\n    Without a declared unit or a rate covering the ISO band, iso_severity is refused\n    with a reason and remedy. A named anomaly model also needs the declared unit.\n\n    Omitted bearing_id, machine_group and support_type come from the point, then 2 and\n    'rigid'. bearing_check is 'assessed', 'not_requested' (no bearing_id, no geometry\n    and no fault_orders anywhere) or 'not_computed' with reason and remedy; when not\n    computed, the result says nothing about the bearing. The bearing evidence is\n    experimental: it reports lines that a bearing in good condition can show too.\n    asset_history: the point's change assessment from the asset history, or why none.\n\n    Args:\n        rpm: Machine operating speed in RPM, positive and finite. Optional: the\n            measurement's declared rpm, then the point's nominal_rpm. An explicit value\n            that is zero, negative or not a finite number is refused, never replaced by\n            a declared speed. Use the speed measured during the recording: nominal_rpm\n            is a design speed, and a speed that is off by a percent or two can make\n            other lines look like bearing lines. parameter_sources says where the speed\n            came from. If it was not measured, say so with any supported bearing type. A\n            measured speed removes this error only: a bearing in good condition can\n            still show bearing lines.\n        bearing_id: Bearing designation documented for this machine (nameplate, drawing\n            or maintenance record), used only when in the catalog. Do not pass an\n            example or a guessed designation: with only the geometry, pass num_balls,\n            ball_diameter_mm and pitch_diameter_mm.\n        machine_group: ISO 20816-3 group (zone boundaries from ISO 10816-3:2009), 1\n            (above 300 kW) or 2 (15-300 kW).\n        anomaly_model_name: Name of a model trained with train_anomaly_model on healthy\n            signals from this machine. Optional: without it no anomaly model is used or\n            loaded. Pass it only when the user names the model; never guess one. A named\n            model that is missing, or does not match the signal's sampling rate or unit,\n            gives an anomaly_detection section with status 'not_computed', a reason and\n            a remedy, and the rest of the diagnosis still runs.\n        num_balls: Number of rolling elements, from the bearing manufacturer's data,\n            never estimated. Geometry and bearing_id are alternatives: passing both is\n            refused.\n        ball_diameter_mm: Ball or roller diameter Bd in mm (explicit-geometry route).\n        pitch_diameter_mm: Pitch circle diameter Pd in mm (explicit-geometry route).\n        contact_angle_deg: Contact angle in degrees (explicit-geometry route; default\n            0.0).\n\n    Returns:\n        DiagnosisResult. Quote overall_diagnosis and recommendations, server sentences,\n            never more strongly. The \"Bearing\" entries follow the claim; those entries\n            are confirmation, comparison, reference, repeat or acquisition steps, never\n            a replacement, and there are none when the claim asks for none.\n            evidence_strength counts the findings of the analyses that ran, and only the\n            ISO zone counts as one: it is not a confidence score or a probability, it\n            does not identify or confirm a fault type, and 'none' does not establish\n            that the machine is healthy. A strongest line near 1x or 2x of the shaft\n            speed is stated as a measurement: it attributes no fault, adds nothing to\n            evidence_strength and adds no recommendation. A strongest line elsewhere\n            excludes none of these readings. Another result that reads the same spectral\n            line of the same signal, from this tool or another, repeats that observation\n            and does not corroborate it.\n    ",
    "inputSchema": {
     "properties": {
+     "anomaly_model_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Anomaly Model Name"
+     },
      "ball_diameter_mm": {
       "anyOf": [
        {
@@ -3722,6 +4412,7 @@ CATALOG = r"""
       "title": "Rpm"
      },
      "signal_id": {
+      "description": "ID of the stored signal.",
       "title": "Signal Id",
       "type": "string"
      },
@@ -3878,6 +4569,332 @@ CATALOG = r"""
       "title": "BearingAggregateCorroboration",
       "type": "object"
      },
+     "BearingBaselineComparison": {
+      "properties": {
+       "amplitude_conversion_factor": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Factor from the unit of the current record to the unit of the baseline, applied to the current amplitude inside each ratio; null when both records declare the same unit or the records are not comparable.",
+        "title": "Amplitude Conversion Factor"
+       },
+       "baseline_signal_id": {
+        "description": "The stored signal the current record was compared with.",
+        "title": "Baseline Signal Id",
+        "type": "string"
+       },
+       "compared_duration_s": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The duration both records were read over, in seconds: the length of the shorter one. Each record is read over its first compared_duration_s seconds (its compared part), because a line whose frequency wanders over the record reads lower on a longer record. Null when a different asset_id or measurement_point_id, or the comparability rules, stopped the comparison.",
+        "title": "Compared Duration S"
+       },
+       "compared_duration_statement": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "One sentence saying that both records were read over their first compared_duration_s seconds and which record was shortened to that duration, given only when their lengths differ; null otherwise.",
+        "title": "Compared Duration Statement"
+       },
+       "length_in_baseline_s": {
+        "description": "Length of the baseline record, in seconds.",
+        "title": "Length In Baseline S",
+        "type": "number"
+       },
+       "length_now_s": {
+        "description": "Length of the current record, in seconds.",
+        "title": "Length Now S",
+        "type": "number"
+       },
+       "limitation": {
+        "description": "What one baseline recording cannot show. The same sentence always.",
+        "title": "Limitation",
+        "type": "string"
+       },
+       "lines": {
+        "description": "One row per frequency the check tests, in the order of the check. Empty when the records are not comparable.",
+        "items": {
+         "$ref": "#/$defs/BearingBaselineLine"
+        },
+        "title": "Lines",
+        "type": "array"
+       },
+       "not_compared": {
+        "description": "Declarations that were not compared because one record or both do not state them (asset_id, measurement_point_id, sensor_id, operating_state, load). That is not counted as a difference, and nothing here checked it. With asset_id or measurement_point_id in the list, that both records come from the same machine, or from the same measurement point, is the caller's statement only.",
+        "items": {
+         "type": "string"
+        },
+        "title": "Not Compared",
+        "type": "array"
+       },
+       "reasons": {
+        "description": "Why the records are not comparable: an asset_id or a measurement_point_id that the two records state with different values, every qualification the comparability rules give, in their words, or that the compared duration is too short for the check. Empty when compared.",
+        "items": {
+         "$ref": "#/$defs/BearingBaselineReason"
+        },
+        "title": "Reasons",
+        "type": "array"
+       },
+       "rpm_in_baseline": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The shaft speed stored with the baseline record; null when it stores none. The speed of the current record is never used in its place.",
+        "title": "Rpm In Baseline"
+       },
+       "rpm_now": {
+        "description": "The shaft speed of the current record: the rpm this check was given.",
+        "title": "Rpm Now",
+        "type": "number"
+       },
+       "status": {
+        "description": "`compared` when the two records do not state different asset_id or measurement_point_id values, the comparability rules of the asset history grade the current record against the baseline, and the baseline itself, as comparable, and the compared duration lets the check test at least one frequency; otherwise `not_comparable`, with the reasons and with no line, no amplitude and no ratio.",
+        "enum": [
+         "compared",
+         "not_comparable"
+        ],
+        "title": "Status",
+        "type": "string"
+       },
+       "unit_in_baseline": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Declared unit of the baseline record; null when not declared.",
+        "title": "Unit In Baseline"
+       },
+       "unit_now": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Declared unit of the current record; null when not declared.",
+        "title": "Unit Now"
+       }
+      },
+      "required": [
+       "baseline_signal_id",
+       "status",
+       "rpm_now",
+       "rpm_in_baseline",
+       "length_now_s",
+       "length_in_baseline_s",
+       "compared_duration_s",
+       "compared_duration_statement",
+       "unit_now",
+       "unit_in_baseline",
+       "amplitude_conversion_factor",
+       "reasons",
+       "not_compared",
+       "lines",
+       "limitation"
+      ],
+      "title": "BearingBaselineComparison",
+      "type": "object"
+     },
+     "BearingBaselineLine": {
+      "properties": {
+       "amplitude_in_baseline": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Amplitude of the envelope line in the compared part of the baseline record, in the unit of that record; null without a line.",
+        "title": "Amplitude In Baseline"
+       },
+       "amplitude_now": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Amplitude of the envelope line in the compared part of the current record, in the unit of that record; null without a line. It does not grow with the record length, unlike line_amplitude.",
+        "title": "Amplitude Now"
+       },
+       "compared_state_in_baseline": {
+        "description": "The state the same check gives this label on the compared part of the baseline record, at the baseline's own speed.",
+        "enum": [
+         "not_testable",
+         "absent",
+         "unconfirmed",
+         "shared",
+         "supported"
+        ],
+        "title": "Compared State In Baseline",
+        "type": "string"
+       },
+       "compared_state_now": {
+        "description": "The check's state for this label on the compared part of the current record. When the current record is longer than the baseline, that part is its first compared_duration_s seconds, and this state can differ from the state in the check's own row, which describes the whole record.",
+        "enum": [
+         "not_testable",
+         "absent",
+         "unconfirmed",
+         "shared",
+         "supported"
+        ],
+        "title": "Compared State Now",
+        "type": "string"
+       },
+       "label": {
+        "description": "Label of the tested frequency, as the check names it.",
+        "title": "Label",
+        "type": "string"
+       },
+       "line_frequency_in_baseline_hz": {
+        "description": "Frequency of the line tested in the baseline record (Hz), computed for the baseline's own speed. On the explicit-frequencies route it is the frequency given, scaled by the ratio of the two speeds.",
+        "title": "Line Frequency In Baseline Hz",
+        "type": "number"
+       },
+       "line_frequency_now_hz": {
+        "description": "Frequency of the line tested in the current record (Hz), computed for its own speed: the expected frequency, or twice the ball spin frequency for the rolling element.",
+        "title": "Line Frequency Now Hz",
+        "type": "number"
+       },
+       "ratio_db": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "20 log10 of the current amplitude over the baseline amplitude, both in the unit of the baseline; null unless both records have a line and both amplitudes were interpolated. No threshold applies to it. Repeated recordings of a machine in which nothing has changed also give ratios that differ from 0 dB.",
+        "title": "Ratio Db"
+       },
+       "reading_in_baseline": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The same for the baseline record.",
+        "title": "Reading In Baseline"
+       },
+       "reading_now": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "`interpolated` when the amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin, which for a single line can be up to 15 % below the line; null without a line.",
+        "title": "Reading Now"
+       },
+       "statement": {
+        "description": "One sentence that restates the numbers of this row.",
+        "title": "Statement",
+        "type": "string"
+       },
+       "status": {
+        "description": "`line_in_both`, `line_only_now`, `line_only_in_baseline` or `no_line_in_either`. A record has a line when the check's own state for this label on the compared part of that record is `supported`; in every other state (`unconfirmed`, `shared`, `absent`, or a line the record cannot test) it has none here. The status states where a line was read and nothing about the machine.",
+        "enum": [
+         "line_in_both",
+         "line_only_now",
+         "line_only_in_baseline",
+         "no_line_in_either"
+        ],
+        "title": "Status",
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "status",
+       "line_frequency_now_hz",
+       "line_frequency_in_baseline_hz",
+       "compared_state_now",
+       "compared_state_in_baseline",
+       "amplitude_now",
+       "amplitude_in_baseline",
+       "reading_now",
+       "reading_in_baseline",
+       "ratio_db",
+       "statement"
+      ],
+      "title": "BearingBaselineLine",
+      "type": "object"
+     },
+     "BearingBaselineReason": {
+      "properties": {
+       "code": {
+        "description": "The code the comparability rules give this reason, or one of `asset_id_differs`, `measurement_point_id_differs` and `compared_duration_too_short`.",
+        "title": "Code",
+        "type": "string"
+       },
+       "detail": {
+        "description": "The rules' own text for it, with the values compared; for `asset_id_differs` and `measurement_point_id_differs`, a sentence that names the two values stated; for `compared_duration_too_short`, a sentence that names the duration.",
+        "title": "Detail",
+        "type": "string"
+       },
+       "record": {
+        "description": "`current`: found on the current record, graded against the baseline or read over the compared duration; every difference between the two records is given here, an asset_id or a measurement_point_id that differs included. `baseline`: something the baseline itself does not declare, or found on it over the compared duration.",
+        "enum": [
+         "current",
+         "baseline"
+        ],
+        "title": "Record",
+        "type": "string"
+       }
+      },
+      "required": [
+       "record",
+       "code",
+       "detail"
+      ],
+      "title": "BearingBaselineReason",
+      "type": "object"
+     },
      "BearingCandidate": {
       "description": "A hypothesis with a significant line of its own and at least one counted\ncorroborating line, or, under the experimental controlled_union_v1 rule\nonly, further lines that rule's combined test accepts.\n\nA significant corroborating line that is shared with another hypothesis or\nlies at a shaft order is not counted and does not make a candidate.\nEvidence in one envelope spectrum, not a confirmed fault.",
       "properties": {
@@ -4010,6 +5027,13 @@ CATALOG = r"""
         "const": "significance_tested",
         "description": "What the claim rests on: the significance-tested lines of one envelope spectrum",
         "title": "Basis",
+        "type": "string"
+       },
+       "condition_evidence": {
+        "const": "not_assessed",
+        "default": "not_assessed",
+        "description": "What this result says about the bearing's condition. 'not_assessed', the only value today: the check reports which lines are present, and a bearing in good condition can show them too. The bearing evidence is experimental. Other values may be added.",
+        "title": "Condition Evidence",
         "type": "string"
        },
        "conditions": {
@@ -4400,8 +5424,51 @@ CATALOG = r"""
         "description": "Deviation of detected_frequency_hz from line_frequency_hz, the line tested (%), not from expected_frequency_hz: for the rolling element the line tested is twice the ball spin frequency. None when detected is false",
         "title": "Deviation Pct"
        },
+       "envelope_line_amplitude": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Amplitude of the envelope line at line_peak_hz, read on the whole record, in the unit of the signal (amplitude_unit of the summary): the amplitude of that oscillation of the envelope. For a stationary line it does not grow with the record length, unlike magnitude and line_amplitude; a line whose frequency wanders over the record (bearing slip, speed drift) reads lower as the record grows. Given when state is supported, unconfirmed or shared, the states in which the check read a significant line; None when state is absent or not_testable. It is the amplitude of one line of one envelope spectrum: no state, outcome or claim depends on it, no threshold applies to it, and it does not grade the bearing's condition.",
+        "title": "Envelope Line Amplitude"
+       },
+       "envelope_line_reading": {
+        "anyOf": [
+         {
+          "enum": [
+           "interpolated",
+           "lower_bound"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "`interpolated` when envelope_line_amplitude was interpolated between frequency bins; `lower_bound` when it could not be and the value is the largest bin corrected for the window gain, which for a single line can be up to 15 % below the line; None without envelope_line_amplitude.",
+        "title": "Envelope Line Reading"
+       },
+       "envelope_modulation_depth": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "envelope_line_amplitude divided by the mean of the envelope of the record, both read on the band-pass filtered record of this check (its envelope analysis band): a ratio with no unit, which the unit and the gain of the signal do not change. For an envelope E0 (1 + m cos(2 pi f t)) with both sidebands inside the band it is the modulation depth m; with one sideband outside the band it is about half of m. The envelope of a train of short impacts is not sinusoidal and its lines can exceed the mean (up to about twice it): a value above 1 is not a depth. The mean is that of everything the band holds, so noise and other components in the band lower the value. Given only when envelope_line_reading is `interpolated`; None in every other case (state absent or not_testable, or an amplitude that is a lower bound), never 0 for a value that was not read. A small value is not evidence that the bearing is healthy and a large value is not evidence of damage: no state, outcome, claim or recommendation depends on it, no threshold or level applies to it, and it does not grade the bearing's condition.",
+        "title": "Envelope Modulation Depth"
+       },
        "evidence_strength": {
-        "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
+        "description": "Grade of the significance-tested evidence for this hypothesis, from its state: 'none' (absent or not_testable), 'low' (unconfirmed or shared, or, under the experimental controlled_union_v1 rule only, supported by that rule's combined test with no line counted: state supported, aggregate_corroboration.basis combined), 'moderate' (supported, one counted corroborating line), 'high' (supported, two or more). It counts lines of one envelope spectrum: it does not grade the bearing's condition, it is not a probability, and it does not confirm a fault. Each grade describes this hypothesis's own line test only and does not rank one hypothesis against another: in several_types, a higher grade does not make one type more likely than another.",
         "title": "Evidence Strength",
         "type": "string"
        },
@@ -4456,7 +5523,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable.",
+        "description": "Power at line_peak_hz over the local noise floor (dB), reported whether or not the line is significant: compare it with threshold_db. It can exceed threshold_db while state is absent when the strongest bin lies on the edge of the search window, where a line outside the window leaks in. None when not testable. It also grows with the record length.",
         "title": "Level Db"
        },
        "line_amplitude": {
@@ -4469,7 +5536,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Envelope amplitude at line_peak_hz; None when not testable",
+        "description": "Envelope amplitude at line_peak_hz; None when not testable. It grows with the record length and the sampling rate: compare it only between recordings that share both. It is the value of one bin of the windowed envelope spectrum: envelope_line_amplitude gives the line in the unit of the signal.",
         "title": "Line Amplitude"
        },
        "line_frequency_hz": {
@@ -4520,7 +5587,7 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false",
+        "description": "Envelope amplitude of the detected line (the same value as line_amplitude); None when detected is false. It is the value of one bin of the windowed envelope spectrum and grows with the record length: envelope_line_amplitude does not",
         "title": "Magnitude"
        },
        "shared_with": {
@@ -4582,7 +5649,7 @@ CATALOG = r"""
         "title": "State Reason"
        },
        "supports_fault_type": {
-        "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type.",
+        "description": "True only when state is supported: this hypothesis's line has a counted corroborating line of its own (or, under the experimental controlled_union_v1 rule only, that rule's combined test accepts its further lines). It is line evidence on one envelope spectrum, not a named fault: claim.level decides what may be said about a fault type. A bearing in good condition can have supported lines too.",
         "title": "Supports Fault Type",
         "type": "boolean"
        },
@@ -4614,6 +5681,31 @@ CATALOG = r"""
      "BearingFaultsSummary": {
       "description": "Summary of all expected-frequency checks for one bearing/machine.",
       "properties": {
+       "amplitude_unit": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Unit of envelope_line_amplitude in fault_checks: the declared unit of the signal ('g', 'm/s2', 'mm/s' or 'm/s'). None when no unit is declared: the amplitudes are then in the stored signal's own numbers.",
+        "title": "Amplitude Unit"
+       },
+       "baseline_comparison": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/BearingBaselineComparison"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Only with baseline_signal_id: the envelope line at each tested frequency in this record and in one baseline record of the same machine, each read at that record's own speed and both over the duration of the shorter record, as amplitudes in the unit of the signal and their ratio in dB. Numbers only: no other field of this result depends on it, no threshold applies, and a ratio says nothing about why two records differ. Given only when the two records do not state different machines or measurement points and the comparability rules of the asset history allow them to be compared; otherwise it names the reasons. None without baseline_signal_id."
+       },
        "bearing_frequencies": {
         "additionalProperties": {
          "type": "number"
@@ -4796,6 +5888,18 @@ CATALOG = r"""
         "default": null,
         "description": "Provenance of the expected frequencies: the catalog entry's source citation (bearing_id route), or a note for user-provided geometry/frequencies",
         "title": "Source"
+       },
+       "speed_check": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/BearingSpeedCheck"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "What this recording's own spectrum says about the declared shaft speed (rpm). A report only: no other field of this result depends on it, and every frequency is computed for the declared speed. None when the record cannot be given to this check."
        }
       },
       "required": [
@@ -4877,6 +5981,1033 @@ CATALOG = r"""
        "false_alarm_probability"
       ],
       "title": "BearingLineTest",
+      "type": "object"
+     },
+     "BearingSpeedCheck": {
+      "properties": {
+       "confirming_harmonics": {
+        "description": "Which of 2 and 3 confirmed the line.",
+        "items": {
+         "type": "integer"
+        },
+        "title": "Confirming Harmonics",
+        "type": "array"
+       },
+       "declared_rpm": {
+        "description": "The shaft speed this check was given. Every frequency in this result was computed for it.",
+        "title": "Declared Rpm",
+        "type": "number"
+       },
+       "declared_source": {
+        "description": "How the declared speed was obtained, as stated with the measurement or the measurement point: `measured`, `nominal`, `estimated` or `not_stated`. The server never guesses it.",
+        "enum": [
+         "measured",
+         "nominal",
+         "estimated",
+         "not_stated"
+        ],
+        "title": "Declared Source",
+        "type": "string"
+       },
+       "deviation_pct": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The estimate against the declared speed, in percent, signed. Null without an estimate.",
+        "title": "Deviation Pct"
+       },
+       "estimated_rpm": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "A speed estimated from this recording: the single line found near the declared shaft frequency that also has a line at twice or three times its frequency. An estimate supported by spectral evidence, not a measured speed. Null when no such line was found.",
+        "title": "Estimated Rpm"
+       },
+       "resolution_pct": {
+        "description": "One frequency bin of this recording's spectrum, as a percentage of the shaft frequency: the finest difference the estimate can show.",
+        "title": "Resolution Pct",
+        "type": "number"
+       },
+       "search_tolerance_pct": {
+        "description": "Half-width of the search around the declared shaft frequency, in percent.",
+        "title": "Search Tolerance Pct",
+        "type": "number"
+       },
+       "statement": {
+        "description": "One sentence that says the above in words.",
+        "title": "Statement",
+        "type": "string"
+       },
+       "status": {
+        "description": "`consistent`, `deviates`, `not_observed`, `ambiguous` or `unconfirmed`: what this recording's own spectrum says about the declared shaft speed.",
+        "enum": [
+         "consistent",
+         "deviates",
+         "not_observed",
+         "ambiguous",
+         "unconfirmed"
+        ],
+        "title": "Status",
+        "type": "string"
+       }
+      },
+      "required": [
+       "status",
+       "declared_rpm",
+       "declared_source",
+       "estimated_rpm",
+       "deviation_pct",
+       "resolution_pct",
+       "search_tolerance_pct",
+       "confirming_harmonics",
+       "statement"
+      ],
+      "title": "BearingSpeedCheck",
+      "type": "object"
+     },
+     "DiagnosisAssetHistory": {
+      "description": "The change assessment of the signal's measurement point, from the asset\nhistory, or why none was made.\n\nThe asset history compares the recorded acquisitions of one measurement\npoint with a reference (assess_asset_change). This block is that\nassessment in compact form, for the point the diagnosed signal declares.\nIt is a report: no other field of the diagnosis depends on it.",
+      "properties": {
+       "assessment_parameters": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DiagnosisHistoryParameters"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The settings the asset history was read with; null when it was not read (`no_measurement_point`, `unavailable`)."
+       },
+       "asset_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The asset the signal declares; null when it declares none.",
+        "title": "Asset Id"
+       },
+       "available": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Usable acquisitions available (`insufficient_history` only).",
+        "title": "Available"
+       },
+       "bearing_lines": {
+        "description": "The asset history's bearing evidence per label. Empty when the snapshots hold no bearing block or the status is not `assessed`.",
+        "items": {
+         "$ref": "#/$defs/DiagnosisHistoryBearingLine"
+        },
+        "title": "Bearing Lines",
+        "type": "array"
+       },
+       "classification": {
+        "anyOf": [
+         {
+          "enum": [
+           "no_change",
+           "isolated_episode",
+           "unconfirmed_single_acquisition",
+           "persistent_change"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The asset history's overall classification, unchanged; null unless the status is `assessed`. `no_change` is not evidence that the machine is free of defects.",
+        "title": "Classification"
+       },
+       "comparability": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DiagnosisHistoryComparability"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Counts of the point's acquisitions per comparability grade and qualification code; null for `not_found`, `no_measurement_point` and `unavailable`."
+       },
+       "criterion": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The asset history's criterion for the classification, in its words; null unless the status is `assessed`.",
+        "title": "Criterion"
+       },
+       "direction": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "`increase` or `decrease` of the driving amplitude indicator; null without one.",
+        "title": "Direction"
+       },
+       "envelope_quantity": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DiagnosisHistoryEnvelopeQuantity"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Which stored reading of the envelope the `envelope_<label>` indicators above and the bearing evidence below hold, as the asset history reports it; null unless the status is `assessed`."
+       },
+       "indicators": {
+        "description": "Each amplitude indicator the asset history reports, with its reference statistics, band and latest value, or why it is unavailable. Empty unless the status is `assessed`.",
+        "items": {
+         "$ref": "#/$defs/DiagnosisHistoryIndicator"
+        },
+        "title": "Indicators",
+        "type": "array"
+       },
+       "indicators_driving": {
+        "description": "The indicators that give the classification (`evidence_<label>` for bearing evidence); empty for `no_change` and for every other status.",
+        "items": {
+         "type": "string"
+        },
+        "title": "Indicators Driving",
+        "type": "array"
+       },
+       "limitation": {
+        "description": "What this block is and is not. The same sentence always.",
+        "title": "Limitation",
+        "type": "string"
+       },
+       "lineage": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DiagnosisHistoryLineage"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Which stored snapshots the assessment scored, as the asset history gives it; null unless the status is `assessed`."
+       },
+       "measurement_point_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The measurement point the signal declares; null when it declares none.",
+        "title": "Measurement Point Id"
+       },
+       "provisional": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "True when the classification is provisional because of the snapshots it was scored from: lineage.stale_context is above 0 (some evaluated acquisitions were scored from snapshots computed under a previous declaration, so the classification does not reflect the current declaration yet) or lineage.is_current is false. The statement then says so, and assess_asset_change says what re-processing needs. False otherwise; null unless the status is `assessed`. It is not reference.provisional, which is about the size of the reference.",
+        "title": "Provisional"
+       },
+       "reference": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DiagnosisHistoryReference"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The reference the history compared against; null for `not_found`, `no_measurement_point` and `unavailable`."
+       },
+       "remedy": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "How to get an assessment: the asset history's own remedy for `insufficient_history` and `processing_not_homogeneous`, its suggestion for `not_found`, and the steps that give a signal a history for `no_measurement_point`; null otherwise.",
+        "title": "Remedy"
+       },
+       "required": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Usable acquisitions required (`insufficient_history` only).",
+        "title": "Required"
+       },
+       "statement": {
+        "description": "Server sentences: quote them, never restate them more strongly. For `assessed`: the classification with its counts, one sentence for each reason that makes it provisional (see provisional), what the reference is and, when this record is not the latest assessed acquisition, that the history describes the point up to its latest assessed acquisition. For every other status: that no historical evidence was assessed, why, and that this says nothing about the condition of the machine.",
+        "title": "Statement",
+        "type": "string"
+       },
+       "status": {
+        "description": "`assessed`: the asset history classified the change of the point. `insufficient_history`: too few usable acquisitions (available, required, remedy). `processing_not_homogeneous`: no processing lineage covers every evaluated acquisition (remedy). `not_found`: the asset history has no such asset or point (remedy). `no_measurement_point`: the signal declares no asset_id and measurement_point_id (remedy). `unavailable`: the asset history could not be read or assessed. Only `assessed` holds an assessment; every other status says nothing about the machine.",
+        "enum": [
+         "assessed",
+         "insufficient_history",
+         "processing_not_homogeneous",
+         "not_found",
+         "no_measurement_point",
+         "unavailable"
+        ],
+        "title": "Status",
+        "type": "string"
+       },
+       "sudden": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Whether a driving amplitude indicator stepped by more than twice its band half-width between consecutive acquisitions; null unless the status is `assessed`.",
+        "title": "Sudden"
+       },
+       "suggested_verification": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "At most one verification sentence the asset history calls for. It belongs to this block and is not one of the recommendations of the diagnosis. Null when none is called for or nothing was assessed.",
+        "title": "Suggested Verification"
+       },
+       "this_record": {
+        "anyOf": [
+         {
+          "enum": [
+           "latest",
+           "earlier",
+           "not_among_assessed",
+           "not_identified"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Where the diagnosed record stands in the history, by its measurement id: `latest` (the latest assessed acquisition), `earlier` (one of the last acquisitions the assessment lists, not the latest), `not_among_assessed` (not among them: a reference acquisition, an older one, one left out, or a record the history does not hold) or `not_identified` (the signal carries no measurement id). Unless it is `latest`, the assessment describes the point up to its latest assessed acquisition, not this record. Null unless the status is `assessed`.",
+        "title": "This Record"
+       }
+      },
+      "required": [
+       "status",
+       "asset_id",
+       "measurement_point_id",
+       "statement",
+       "provisional",
+       "reference",
+       "lineage",
+       "this_record",
+       "classification",
+       "direction",
+       "sudden",
+       "criterion",
+       "indicators_driving",
+       "indicators",
+       "envelope_quantity",
+       "bearing_lines",
+       "comparability",
+       "assessment_parameters",
+       "suggested_verification",
+       "remedy",
+       "available",
+       "required",
+       "limitation"
+      ],
+      "title": "DiagnosisAssetHistory",
+      "type": "object"
+     },
+     "DiagnosisHistoryBearingLine": {
+      "description": "The ledger's evidence facts for one bearing label, and one word for them.",
+      "properties": {
+       "basis": {
+        "description": "`reference_relative`: classified against the reference band. `legacy`: recorded by an earlier algorithm version and not classified. `unavailable`: not classifiable; the criterion says why. Neither legacy nor unavailable is a negative result.",
+        "enum": [
+         "reference_relative",
+         "legacy",
+         "unavailable"
+        ],
+        "title": "Basis",
+        "type": "string"
+       },
+       "classification": {
+        "anyOf": [
+         {
+          "enum": [
+           "no_change",
+           "isolated_episode",
+           "unconfirmed_single_acquisition",
+           "persistent_change"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The ledger's classification of the label; null unless the basis is `reference_relative`. `no_change` is not evidence that the bearing is free of defects, and `persistent_change` is supported bearing evidence above the reference band in the acquisitions the criterion counts, not a confirmed fault.",
+        "title": "Classification"
+       },
+       "criterion": {
+        "description": "The ledger's criterion for this label.",
+        "title": "Criterion",
+        "type": "string"
+       },
+       "envelope_classification": {
+        "anyOf": [
+         {
+          "enum": [
+           "no_change",
+           "isolated_episode",
+           "unconfirmed_single_acquisition",
+           "persistent_change"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The ledger's classification of the indicator `envelope_<label>` (the same value as in indicators); null when the ledger classified none. An envelope amplitude at a fault frequency is not bearing evidence on its own.",
+        "title": "Envelope Classification"
+       },
+       "k": {
+        "description": "The last acquisitions scanned for this label.",
+        "title": "K",
+        "type": "integer"
+       },
+       "label": {
+        "description": "The bearing label, as the ledger names it.",
+        "title": "Label",
+        "type": "string"
+       },
+       "latest_relative_present": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Whether, in the latest assessed acquisition, the line is supported and its envelope amplitude is above the reference band. Null when that acquisition was not compared with the reference, or the basis is not `reference_relative`; null is unknown, never absent.",
+        "title": "Latest Relative Present"
+       },
+       "pattern": {
+        "description": "One word for the combination of the facts of this row; it adds no threshold and is derived from these fields alone: basis, classification, reference_present, reference_tested, reference_count, present_in_last_k, tested_in_last_k, k and envelope_classification (present means a count above zero). `not_classified`: the basis is `legacy` or `unavailable`. `increasing`: classified `persistent_change`, present in the reference. `emerging`: classified `persistent_change`, present in no reference acquisition, with a reference in which every acquisition tested the line. `unconfirmed`: classified `unconfirmed_single_acquisition` or `isolated_episode`; classified `persistent_change`, present in no reference acquisition, with a reference in which at least one acquisition did not test the line; or classified `no_change` while present in the last acquisitions, unless the row is `stable`. `stable`: classified `no_change`, present in the reference and in the last acquisitions, with envelope_classification `no_change`: a component this measurement point already showed in its reference. `absent`: classified `no_change`, tested in every one of the last k acquisitions and supported in none; this is not evidence that the bearing is free of defects. `not_assessed`: classified `no_change`, supported in none of the last k acquisitions, at least one of which did not test the line. Neither `emerging` nor `increasing` says that the latest acquisition is above the reference band: a persistent change is a run of consecutive acquisitions among the last k, and latest_relative_present says what the latest one holds. `not_assessed` and `not_classified` are never a negative result and say nothing about the machine. No word names a fault or a condition of the bearing.",
+        "enum": [
+         "stable",
+         "emerging",
+         "increasing",
+         "unconfirmed",
+         "absent",
+         "not_assessed",
+         "not_classified"
+        ],
+        "title": "Pattern",
+        "type": "string"
+       },
+       "present_in_last_k": {
+        "description": "Of the last k acquisitions, those in which the snapshots record the line as supported: a raw count, not the classification.",
+        "title": "Present In Last K",
+        "type": "integer"
+       },
+       "reference_count": {
+        "description": "Acquisitions in the reference.",
+        "title": "Reference Count",
+        "type": "integer"
+       },
+       "reference_present": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Reference acquisitions in which the snapshots record the line as supported, out of reference_count; null on the legacy basis.",
+        "title": "Reference Present"
+       },
+       "reference_tested": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Reference acquisitions whose snapshot tested the line, out of reference_count; null on the legacy basis. A snapshot tested the line when it holds a bearing block for the label and does not record the line as not testable. An acquisition that did not test the line says nothing about it. When it is below reference_count, the line was not looked for in every reference acquisition.",
+        "title": "Reference Tested"
+       },
+       "relative_k": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Acquisitions among the last k that were compared with the reference; one that was not compared is unknown, never counted as absent. Null unless the basis is `reference_relative`.",
+        "title": "Relative K"
+       },
+       "relative_present_in_last_k": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Of the relative_k acquisitions compared, those in which the line is supported and its envelope amplitude is above the reference band; null unless the basis is `reference_relative`.",
+        "title": "Relative Present In Last K"
+       },
+       "tested_in_last_k": {
+        "description": "Of the last k acquisitions, those whose snapshot tested the line (see reference_tested). When it is below k, the line was not looked for in every one of the last acquisitions.",
+        "title": "Tested In Last K",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "label",
+       "basis",
+       "classification",
+       "reference_present",
+       "reference_tested",
+       "reference_count",
+       "present_in_last_k",
+       "tested_in_last_k",
+       "k",
+       "relative_present_in_last_k",
+       "relative_k",
+       "latest_relative_present",
+       "envelope_classification",
+       "criterion",
+       "pattern"
+      ],
+      "title": "DiagnosisHistoryBearingLine",
+      "type": "object"
+     },
+     "DiagnosisHistoryComparability": {
+      "description": "How comparable the point's acquisitions are, as counts.",
+      "properties": {
+       "capture_left_out": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Evaluated acquisitions whose sampling rate or capture duration differs from the reference, or is not recorded: the bearing evidence does not compare them. Null unless the status is `assessed`.",
+        "title": "Capture Left Out"
+       },
+       "capture_list_truncated": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "True when the ledger lists fewer such acquisitions than it found, so capture_left_out and capture_reasons count the listed ones only. Null unless the status is `assessed`.",
+        "title": "Capture List Truncated"
+       },
+       "capture_reasons": {
+        "anyOf": [
+         {
+          "additionalProperties": {
+           "type": "integer"
+          },
+          "type": "object"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Those acquisitions by reason (`sampling_rate_differs`, `capture_duration_differs`, `capture_not_recorded`); one acquisition can carry two. Null unless the status is `assessed`.",
+        "title": "Capture Reasons"
+       },
+       "comparable": {
+        "description": "Acquisitions graded comparable.",
+        "title": "Comparable",
+        "type": "integer"
+       },
+       "non_comparable": {
+        "description": "Acquisitions the ledger left out of the assessment.",
+        "title": "Non Comparable",
+        "type": "integer"
+       },
+       "qualifications": {
+        "description": "Each qualification code with its count.",
+        "items": {
+         "$ref": "#/$defs/DiagnosisHistoryQualification"
+        },
+        "title": "Qualifications",
+        "type": "array"
+       },
+       "qualified": {
+        "description": "Acquisitions used with a qualification (see qualifications).",
+        "title": "Qualified",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "comparable",
+       "qualified",
+       "non_comparable",
+       "qualifications",
+       "capture_left_out",
+       "capture_reasons",
+       "capture_list_truncated"
+      ],
+      "title": "DiagnosisHistoryComparability",
+      "type": "object"
+     },
+     "DiagnosisHistoryEnvelopeQuantity": {
+      "description": "Which stored reading of the envelope one assessment of the asset history\nuses, the same for every acquisition, and the counts behind it.",
+      "properties": {
+       "slots_evaluated": {
+        "description": "Evaluated acquisitions (reference plus later ones).",
+        "title": "Slots Evaluated",
+        "type": "integer"
+       },
+       "slots_not_interpolated": {
+        "anyOf": [
+         {
+          "additionalProperties": {
+           "type": "integer"
+          },
+          "type": "object"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Per label, the evaluated acquisitions whose line amplitude was not interpolated: it is the amplitude of the largest bin, which for a single line can be up to 15 percent below the line, or the tested window holds no bin (amplitude 0, no reading). Null unless used is `line_amplitude`.",
+        "title": "Slots Not Interpolated"
+       },
+       "slots_with_bearing_labels": {
+        "description": "Evaluated acquisitions that have bearing labels.",
+        "title": "Slots With Bearing Labels",
+        "type": "integer"
+       },
+       "slots_with_line_amplitude": {
+        "description": "Evaluated acquisitions that hold the line amplitude.",
+        "title": "Slots With Line Amplitude",
+        "type": "integer"
+       },
+       "used": {
+        "anyOf": [
+         {
+          "enum": [
+           "line_amplitude",
+           "spectrum_bin"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Which stored reading the `envelope_<label>` indicators and the bearing evidence of this assessment hold. `line_amplitude`: the amplitude of the envelope oscillation in the unit of the point, used only when every evaluated acquisition with bearing labels holds it. `spectrum_bin`: the largest bin of the envelope spectrum, which grows with the record length. Null when no evaluated acquisition has bearing labels.",
+        "title": "Used"
+       }
+      },
+      "required": [
+       "used",
+       "slots_with_line_amplitude",
+       "slots_with_bearing_labels",
+       "slots_evaluated",
+       "slots_not_interpolated"
+      ],
+      "title": "DiagnosisHistoryEnvelopeQuantity",
+      "type": "object"
+     },
+     "DiagnosisHistoryIndicator": {
+      "description": "One amplitude indicator of the asset history: the ledger's numbers.",
+      "properties": {
+       "available": {
+        "description": "False when the ledger could not compare the indicator: it needs a usable value in every evaluated acquisition. Then the numbers are null and unavailable_reason, missing_in and evaluated say why.",
+        "title": "Available",
+        "type": "boolean"
+       },
+       "band_high": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Upper edge of the ledger's reference band for this indicator.",
+        "title": "Band High"
+       },
+       "band_low": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Lower edge of the ledger's reference band for this indicator.",
+        "title": "Band Low"
+       },
+       "classification": {
+        "anyOf": [
+         {
+          "enum": [
+           "no_change",
+           "isolated_episode",
+           "unconfirmed_single_acquisition",
+           "persistent_change"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The ledger's classification of this indicator against its band. An `envelope_<label>` indicator is context: it never drives the overall classification, and an envelope amplitude at a fault frequency is not bearing evidence on its own.",
+        "title": "Classification"
+       },
+       "evaluated": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Evaluated acquisitions (reference plus later ones) missing_in is counted out of; null when the indicator is available.",
+        "title": "Evaluated"
+       },
+       "latest": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Value in the latest assessed acquisition of the point, which is the diagnosed record only when this_record is `latest`.",
+        "title": "Latest"
+       },
+       "missing_in": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Evaluated acquisitions without a usable value of an unavailable indicator; null when it is available.",
+        "title": "Missing In"
+       },
+       "name": {
+        "description": "`rms`, `peak`, `one_x`, `iso_velocity`, or `envelope_<label>` for the envelope amplitude at the tested line of a bearing label.",
+        "title": "Name",
+        "type": "string"
+       },
+       "reference_mean": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Mean of the reference acquisitions.",
+        "title": "Reference Mean"
+       },
+       "reference_n": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Reference acquisitions the mean was taken over.",
+        "title": "Reference N"
+       },
+       "reference_std": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Standard deviation of the reference acquisitions.",
+        "title": "Reference Std"
+       },
+       "unavailable_reason": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Why the indicator is unavailable, in the ledger's words; null when it is available, or when the ledger records no reason.",
+        "title": "Unavailable Reason"
+       },
+       "unit": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Unit of the values below; null when not declared or unavailable.",
+        "title": "Unit"
+       }
+      },
+      "required": [
+       "name",
+       "available",
+       "unit",
+       "reference_mean",
+       "reference_std",
+       "reference_n",
+       "band_low",
+       "band_high",
+       "latest",
+       "classification",
+       "unavailable_reason",
+       "missing_in",
+       "evaluated"
+      ],
+      "title": "DiagnosisHistoryIndicator",
+      "type": "object"
+     },
+     "DiagnosisHistoryLineage": {
+      "description": "Which stored snapshots the asset history scored, as the ledger gives it.",
+      "properties": {
+       "algorithm_version": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "Algorithm version the snapshots of the lineage assessed record; null when they record none.",
+        "title": "Algorithm Version"
+       },
+       "covered": {
+        "description": "Evaluated acquisitions (the reference plus the later ones) that stale_context is counted out of.",
+        "title": "Covered",
+        "type": "integer"
+       },
+       "is_current": {
+        "description": "False when the assessment was made on a processing lineage of the stored snapshots other than the current one. The amplitude indicators are then classified as recorded and the bearing evidence is not classified (basis `legacy`).",
+        "title": "Is Current",
+        "type": "boolean"
+       },
+       "stale_context": {
+        "description": "Evaluated acquisitions scored from a snapshot computed under a previous declaration of the point or the measurement; 0 when every one was scored under its current declaration.",
+        "title": "Stale Context",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "is_current",
+       "stale_context",
+       "covered",
+       "algorithm_version"
+      ],
+      "title": "DiagnosisHistoryLineage",
+      "type": "object"
+     },
+     "DiagnosisHistoryParameters": {
+      "description": "The two assessment settings the diagnosis used, the defaults of\nassess_asset_change.",
+      "properties": {
+       "last_k": {
+        "description": "Latest acquisitions listed and scanned for bearing evidence.",
+        "title": "Last K",
+        "type": "integer"
+       },
+       "reference_measurements": {
+        "description": "Size of the automatic reference window.",
+        "title": "Reference Measurements",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "reference_measurements",
+       "last_k"
+      ],
+      "title": "DiagnosisHistoryParameters",
+      "type": "object"
+     },
+     "DiagnosisHistoryQualification": {
+      "description": "One comparability qualification code and how many acquisitions carry it.",
+      "properties": {
+       "code": {
+        "description": "The comparability rules' code.",
+        "title": "Code",
+        "type": "string"
+       },
+       "count": {
+        "description": "Acquisitions of the point that carry the code.",
+        "title": "Count",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "code",
+       "count"
+      ],
+      "title": "DiagnosisHistoryQualification",
+      "type": "object"
+     },
+     "DiagnosisHistoryReference": {
+      "description": "The reference the asset history compared against, as the ledger gives it.",
+      "properties": {
+       "acquired_from": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "acquired_at of the first reference acquisition; null without one.",
+        "title": "Acquired From"
+       },
+       "acquired_to": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "acquired_at of the last reference acquisition; null without one.",
+        "title": "Acquired To"
+       },
+       "count": {
+        "description": "Acquisitions in the reference.",
+        "title": "Count",
+        "type": "integer"
+       },
+       "health_declared": {
+        "description": "True only for a declared baseline. When False, the reference shows what the point looked like in its first comparable acquisitions and nothing about its condition then: no change means unchanged against those recordings.",
+        "title": "Health Declared",
+        "type": "boolean"
+       },
+       "kind": {
+        "description": "`declared_baseline`: the measurements somebody declared as the healthy reference of the point (declare_healthy_baseline). `automatic_window`: the first comparable acquisitions of the point, which nobody declared healthy.",
+        "enum": [
+         "automatic_window",
+         "declared_baseline"
+        ],
+        "title": "Kind",
+        "type": "string"
+       },
+       "provisional": {
+        "description": "True when the point has fewer usable acquisitions than the automatic window asks for plus one, so the reference is every usable acquisition but the latest.",
+        "title": "Provisional",
+        "type": "boolean"
+       },
+       "statistics_quality": {
+        "anyOf": [
+         {
+          "enum": [
+           "relative_only",
+           "provisional",
+           "full"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The ledger's label for the size of the reference: `relative_only` (fewer than 6 acquisitions), `provisional` (6 to 9) or `full` (10 or more); null for an empty reference.",
+        "title": "Statistics Quality"
+       }
+      },
+      "required": [
+       "kind",
+       "health_declared",
+       "count",
+       "acquired_from",
+       "acquired_to",
+       "provisional",
+       "statistics_quality"
+      ],
+      "title": "DiagnosisHistoryReference",
       "type": "object"
      },
      "ISOSeverityRefusal": {
@@ -5112,8 +7243,20 @@ CATALOG = r"""
        }
       ],
       "default": null,
-      "description": "Anomaly detection results (health, ratio, score) when a model gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was found. A section that is not computed adds no evidence.",
+      "description": "Anomaly detection results (health, ratio, score) when the model named in anomaly_model_name gave a verdict; with status 'not_computed', a reason and a remedy when it could not; None when no model was named. A verdict is reported, not counted in evidence_strength; neither None nor 'not_computed' says anything about the machine's condition.",
       "title": "Anomaly Detection"
+     },
+     "asset_history": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/DiagnosisAssetHistory"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The change assessment of the signal's measurement point from the asset history (the assessment assess_asset_change makes, in compact form), or why none was made; diagnose_vibration always sets it. A report only: no other field of this result depends on it, and a history that was not assessed says nothing about the machine."
      },
      "bearing_check": {
       "$ref": "#/$defs/BearingCheckOutcome",
@@ -5145,7 +7288,7 @@ CATALOG = r"""
       "title": "Bearing Id"
      },
      "evidence_strength": {
-      "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings (ISO severity zone C or D, the bearing claim, the anomaly model). Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. A bearing finding counts once: at claim level single_spectrum_evidence, or qualified from an indicated or several_types outcome; a withheld claim and one held back as inconclusive count nothing. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
+      "description": "Combined evidence across the analyses that ran: 'none', 'weak', 'moderate', or 'strong'. It counts findings, and only ISO severity zone C or D counts as one. Bearing lines and anomaly-model verdicts are reported, not counted. Severity alone grades it 'weak' (zone C) or 'moderate' (zone D), never 'strong'. A strongest spectral line at 1x or 2x shaft speed is reported in overall_diagnosis as a measurement and is not counted. It is not a probability and does not identify or confirm a fault type. 'none' means the analyses that ran found nothing to count, which does not establish that the machine is healthy; a bearing check that was not computed (bearing_check.status 'not_computed') adds nothing and says nothing about the bearing.",
       "title": "Evidence Strength",
       "type": "string"
      },
@@ -5164,7 +7307,7 @@ CATALOG = r"""
         "$ref": "#/$defs/ISOSeverityRefusal"
        }
       ],
-      "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The other diagnosis blocks (spectral, bearing, anomaly) still run.",
+      "description": "ISO severity assessment, or a structured refusal (status='refused' with reason + remedy) when the verdict cannot be produced honestly \u2014 e.g. undeclared signal unit or Nyquist below the ISO evaluation band. The spectral and bearing blocks still run; a named anomaly model also needs the declared unit.",
       "title": "Iso Severity"
      },
      "machine_group": {
@@ -5257,7 +7400,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "EXPERIMENTAL evidence assessment for unbalance, misalignment and looseness.\n\n    Measures the lines at integer and half shaft orders (0.5X up to max_order)\n    of one to six channels of one machine at one operating condition, tests\n    each against its local noise floor, and reports for each fault family\n    which observations match the pattern this assessment uses for it, what\n    conflicts with it, which measurements are missing and what else could\n    explain it. The patterns use fixed cut points of this assessment (each\n    hypothesis states its pattern_definition), not validated thresholds, and\n    are not validated as fault detectors. A significant line means a\n    periodic component stands above the noise floor, which is normal for\n    shaft orders, not that it is abnormal. Records at one operating\n    condition cannot establish any of these faults, and this version\n    attributes none: an observed pattern is 'inconclusive' with\n    pattern_observed true and the reason attribution_not_validated, an absent\n    one 'not_observed' with pattern_observed false; resonance is always\n    'not_assessable_from_record'. An observed pattern stays evidence. ISO\n    20816-3 severity, evaluated only with a declared unit, machine group and\n    support type, is reported per channel as context, never as evidence of a\n    specific fault. The limitations field states what the result cannot\n    establish, including the measured false-alarm rates of the line test.\n\n    A status here does not verify a fault: the fault_types of\n    generate_maintenance_recommendations are caller-supplied and unverified,\n    and passing a family from this result does not make it a finding. When\n    diagnose_vibration reports a strongest line near 1x or 2x of a signal\n    also passed here, it reads the same spectrum of that signal: a pattern\n    here that rests on that line repeats the observation, and the two\n    readings of that line do not corroborate each other.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_ids: One to six stored signals measured on one machine at one\n            operating condition (for example horizontal, vertical and axial\n            at a bearing).\n        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the\n            channels declare (companion \"measurement\" rpm, then the point's\n            nominal_rpm; channels that declare none take the speed the others\n            declare); never estimated or defaulted. parameter_sources says\n            where it came from.\n        directions: Direction of each channel, aligned with signal_ids\n            ('horizontal', 'vertical', 'axial', 'x', 'y', 'z', or null to use\n            the direction the measurement declares; an explicit value is used\n            as given and the channel's direction_source says so). Patterns on\n            a channel without a declared horizontal, vertical or axial\n            direction stay inconclusive.\n        machine_group: ISO 20816-3 machine group, 1 (large, above 300 kW) or 2\n            (medium, 15 to 300 kW). Optional: the points' declaration. No\n            default: without it the overall severity is not evaluated.\n        support_type: 'rigid' or 'flexible'. Optional: the points'\n            declaration. No default, as for machine_group.\n        machine_power_kw: Rated machine power in kW, if known. Optional: the\n            points' declaration. ISO 20816-3 covers machines above 15 kW;\n            below it the zone is not used as context.\n        speed_tolerance_pct: Uncertainty of the speed in percent (default 5,\n            at most 15); declare a smaller one for a measured speed.\n        max_order: Highest integer order tested, 2 to 20 (default 10).\n        line_frequency_hz: Electrical supply frequency in Hz, if known. For a\n            motor on a variable-frequency drive, declare the drive's output\n            frequency: when omitted, only 50 and 60 Hz are checked against the\n            order windows, which covers line-fed motors only.\n        detail: 'summary' (default) returns the hypotheses with their\n            observations and values, the severity context, the limitations\n            and each channel's speed, band, screening statistics and\n            significant lines; 'full' adds every order line, every\n            cross-channel comparison, the full line-test policy and what\n            each source supports.\n\n    Returns:\n        ShaftFaultEvidenceResult. summary and each hypothesis statement are\n        server sentences: quote them, never restate them more strongly.\n\n    Raises:\n        ValueError: If signal_ids is empty, longer than six or repeats an id,\n            if directions does not match signal_ids, if an explicit rpm, a\n            parameter or a sample is invalid, if no speed can be resolved, if\n            the channels declare different speeds or their points different\n            machine classes, if a point's declaration is malformed, or if a\n            stored signal has no sampling rate.\n    ",
+   "description": "EXPERIMENTAL evidence assessment for unbalance, misalignment and looseness.\n\n    Measures the lines at integer and half shaft orders (0.5X up to max_order) of one to\n    six channels of one machine at one operating condition, tests each against its local\n    noise floor, and reports for each fault family which observations match the pattern\n    this assessment uses for it, what conflicts with it, which measurements are missing\n    and what else could explain it. The patterns use fixed cut points of this assessment\n    (each hypothesis states its pattern_definition), not validated thresholds, and are\n    not validated as fault detectors. A significant line means a periodic component\n    stands above the noise floor, which is normal for shaft orders, not that it is\n    abnormal. Records at one operating condition cannot establish any of these faults,\n    and this version attributes none: an observed pattern is 'inconclusive'\n    (pattern_observed true, reason attribution_not_validated), an absent one\n    'not_observed'; resonance is always 'not_assessable_from_record'. An observed\n    pattern stays evidence. ISO 20816-3 severity, evaluated only with a declared unit,\n    machine group and support type, is per-channel context, never evidence of a specific\n    fault. The limitations field states what the result cannot establish, including the\n    measured false-alarm rates of the line test.\n\n    A status here does not verify a fault: passing a family to\n    generate_maintenance_recommendations does not make it a finding. When\n    diagnose_vibration reports a strongest line near 1x or 2x of a signal also passed\n    here, it reads the same spectrum of that signal: a pattern here that rests on that\n    line repeats the observation, and the two readings of that line do not corroborate\n    each other.\n\n    Args:\n        ctx: MCP context. Unused.\n        signal_ids: One to six stored signals of one machine at one operating condition\n            (for example horizontal, vertical and axial at a bearing).\n        rpm: Shaft speed in RPM, positive and finite. Optional: the speed the channels\n            declare (companion \"measurement\" rpm, then the point's nominal_rpm); never\n            estimated or defaulted. parameter_sources says where it came from.\n        directions: Direction of each channel, aligned with signal_ids ('horizontal',\n            'vertical', 'axial', 'x', 'y', 'z', or null for the declared one). Patterns\n            on a channel without a declared horizontal, vertical or axial direction stay\n            inconclusive.\n        machine_group: ISO 20816-3 group, 1 (above 300 kW) or 2 (15 to 300 kW).\n            Optional: the points' declaration. No default: without it no overall\n            severity.\n        support_type: 'rigid' or 'flexible'. Optional: the points' declaration. No\n            default.\n        machine_power_kw: Rated power in kW, if known. Below 15 kW the zone is not used\n            as context.\n        speed_tolerance_pct: Speed uncertainty in percent (default 5, at most 15);\n            smaller for a measured speed.\n        max_order: Highest integer order tested, 2 to 20 (default 10).\n        line_frequency_hz: Supply frequency in Hz, if known; for a variable-frequency\n            drive, its output frequency. When omitted only 50 and 60 Hz are checked,\n            which covers line-fed motors only.\n        detail: 'summary' (default) or 'full' (every order line and comparison, and the\n            full line-test policy).\n\n    Returns:\n        ShaftFaultEvidenceResult. summary and each hypothesis statement are server\n            sentences: quote them, never restate them more strongly.\n\n    Raises:\n        ValueError: Empty, over six or repeated signal_ids, mismatched directions, an\n            invalid rpm, parameter or sample, no speed, channels declaring different\n            speeds or classes, a malformed declaration, or no sampling rate.\n    ",
    "inputSchema": {
     "properties": {
      "detail": {
@@ -6775,9 +8918,21 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Generate the integrated diagnostic report \u2014 one document, whole case.\n\n    Runs the full diagnosis, then renders signal overview, ISO severity,\n    anomaly state, characteristic-frequency matching, spectral energy, and\n    recommended actions into a single self-contained document. An annotated\n    envelope spectrum is included when the default envelope band is usable;\n    otherwise, the report explains why the envelope spectrum figure is absent.\n\n    AUTHORSHIP CONTRACT \u2014 this matters more than it may appear. Every\n    evaluative sentence in the returned ``statements`` list was written by\n    this server. Reuse them verbatim when presenting the result. Do NOT coin\n    standard names, machine classes, severity zones, or confidence levels of\n    your own: this server deliberately publishes no confidence figure, and\n    the standards caveat that travels with every severity verdict must not be\n    dropped or paraphrased. If a question is not answered by these\n    statements, say so rather than filling the gap.\n\n    Unlike ``generate_diagnostic_report_docx``, this tool takes no content\n    sections from the caller. Supply the analysis inputs; the wording is the\n    server's.\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        rpm: Machine operating speed in RPM, positive and finite.\n        bearing_id: Bearing designation for characteristic-frequency\n            matching. Omitted means the matching section states why it was\n            not attempted rather than disappearing. A designation that is\n            not in the bearing catalog makes the section say the matching\n            was not computed and how to check the bearing instead.\n        machine_group: ISO 20816-3 group \u2014 1 (large, >300 kW) or 2 (medium,\n            15-300 kW). Default 2.\n        support_type: 'rigid' or 'flexible'. Default 'rigid'.\n        baseline_signal_id: Optional stored signal from the same machine in a\n            known-good state. Supplying it turns absolute readings into\n            deltas, which is what tells a reader whether a condition is new\n            or stable.\n        formats: Renderings to produce \u2014 any of 'html', 'pdf'. Defaults to\n            ['html']. 'pdf' requires\n            ``pip install predictive-maintenance-mcp[pdf]``.\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dict with ``statements`` (every authored sentence, in document\n        order), ``files`` (one entry per rendering), ``verdict``,\n        ``evidence_strength``, ``bearing_check`` (the same block\n        diagnose_vibration returns: whether the bearing check ran, and\n        why not), and ``provenance``.\n\n    Raises:\n        ValueError: If an unsupported format is requested, if rpm is not a\n            positive finite number, if a signal id is not loaded or has no\n            sampling rate, or if the bearing check refuses an expected\n            frequency computed from rpm.\n    ",
+   "description": "Generate the integrated diagnostic report \u2014 one document, whole case.\n\n    Runs the full diagnosis, then renders signal overview, ISO severity,\n    anomaly state, characteristic-frequency matching, spectral energy, and\n    recommended actions into a single self-contained document. An annotated\n    envelope spectrum is included when the default envelope band is usable;\n    otherwise, the report explains why the envelope spectrum figure is absent.\n\n    AUTHORSHIP CONTRACT \u2014 this matters more than it may appear. Every\n    evaluative sentence in the returned ``statements`` list was written by\n    this server. Reuse them verbatim when presenting the result. Do NOT coin\n    standard names, machine classes, severity zones, or confidence levels of\n    your own: this server deliberately publishes no confidence figure, and\n    the standards caveat that travels with every severity verdict must not be\n    dropped or paraphrased. If a question is not answered by these\n    statements, say so rather than filling the gap.\n\n    Unlike ``generate_diagnostic_report_docx``, this tool takes no content\n    sections from the caller. Supply the analysis inputs; the wording is the\n    server's.\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        rpm: Machine operating speed in RPM, positive and finite: the speed\n            measured during the recording, not the nameplate value. A speed\n            that is off by a percent or two can make other lines look like\n            bearing lines.\n        bearing_id: Bearing designation for characteristic-frequency\n            matching. Omitted means the matching section states why it was\n            not attempted rather than disappearing. A designation that is\n            not in the bearing catalog makes the section say the matching was\n            not computed and how to check the bearing instead. The bearing\n            evidence is experimental: it reports lines that a bearing in good\n            condition can show too.\n        machine_group: ISO 20816-3 group \u2014 1 (large, >300 kW) or 2 (medium,\n            15-300 kW). Default 2.\n        support_type: 'rigid' or 'flexible'. Default 'rigid'.\n        baseline_signal_id: Optional stored signal from the same machine in a\n            known-good state. Adds the difference in RMS velocity, and in the\n            share of anomalous segments when a model ran for both. It does not\n            compare bearing lines, and one pair of recordings does not show\n            whether a condition is new or stable.\n        anomaly_model_name: Name of a model trained with train_anomaly_model on\n            healthy signals from this machine. Optional: without it no anomaly\n            model is used or loaded, and the report says so. Pass it only when\n            the user names the model; never guess one. The same model is\n            applied to the baseline. A named model that cannot be used is\n            stated in the report with its reason and remedy.\n        formats: Renderings to produce \u2014 any of 'html', 'pdf'. Defaults to\n            ['html']. 'pdf' requires\n            ``pip install predictive-maintenance-mcp[pdf]``.\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dict with ``statements`` (every authored sentence, in document\n        order), ``files`` (one entry per rendering), ``verdict``,\n        ``evidence_strength``, ``bearing_check`` (the same block\n        diagnose_vibration returns: whether the bearing check ran, and\n        why not), ``asset_history`` (also as diagnose_vibration returns\n        it; shown in its own section, not in ``statements``), and\n        ``provenance``.\n\n    Raises:\n        ValueError: If an unsupported format is requested, if rpm is not a\n            positive finite number, if a signal id is not loaded or has no\n            sampling rate, or if the bearing check refuses an expected\n            frequency computed from rpm.\n    ",
    "inputSchema": {
     "properties": {
+     "anomaly_model_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Anomaly Model Name"
+     },
      "baseline_signal_id": {
       "anyOf": [
        {
@@ -7005,7 +9160,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Generate professional envelope analysis report (HTML) for a stored signal.\n\n    Generates a professional HTML report file instead of inline content.\n    Saves to reports/ directory. Requires the signal loaded via\n    load_signal() first; the sampling rate comes from the stored signal\n    metadata. Reference bearing frequencies (BPFO/BPFI/BSF/FTF) can be\n    passed explicitly or, if omitted, are read from the source file's\n    companion _metadata.json when present.\n\n    With reference frequencies, the report runs the bearing line test of\n    check_bearing_faults on the envelope spectrum it plots (same band) and\n    marks only the candidate lines of that test's claim; it states the claim\n    and draws each window at the line tested (2 x BSF for the rolling\n    element). The shaft speed of the sideband and shaft-order tests is the\n    rpm parameter when given, else the one the signal declares (the rpm of\n    the companion's \"measurement\" object, else the measurement point's\n    nominal_rpm); it is never estimated, and never inferred from the\n    reference frequencies. Without a speed those tests do not run, the\n    report and every label say so, and an indicated bearing type is stated\n    as qualified (shaft_tests_not_run), never as single-spectrum evidence.\n    Without reference frequencies no line test runs: the report shows the\n    spectrum and its peaks and states no claim, with or without rpm.\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        filter_low: Bandpass filter low cutoff (Hz). Default 500 Hz\n        filter_high: Bandpass filter high cutoff (Hz). Default (None)\n            adapts to the signal: min(5000, Nyquist-1). An explicit value\n            above Nyquist is rejected, never clamped.\n        max_freq: Max envelope spectrum frequency to display. Default 500 Hz\n        num_peaks: Number of peaks to detect. Default 15\n        bearing_freqs: Optional dict with BPFO, BPFI, BSF, FTF in Hz, each\n            positive and finite\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        rpm: Optional measured shaft speed in RPM for the line test's\n            sideband and shaft-order tests; it takes precedence over the\n            speed the signal declares. Omit it when unknown; a given value\n            must be positive and finite.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (NO HTML content):\n        bearing_matches holds one label per marked line, bearing_assessment\n        the line test's claim statement (None without reference\n        frequencies). metadata.rpm is the shaft speed the line test used and\n        metadata.rpm_source where it came from (\"explicit\", \"measurement\" or\n        \"point\", as diagnose_vibration's parameter_sources name them); both\n        None when no line test ran or it ran without a speed.\n\n    Raises:\n        ValueError: If a given rpm is not a positive finite number, if\n            bearing_freqs holds a value that is not a positive finite number\n            (every such label is listed), if the signal_id is not loaded, if\n            the stored signal has no sampling rate, or if no rpm is given and\n            the signal's declared speed is malformed.\n\n    Example:\n        >>> # Bearing frequencies computed for YOUR bearing and rpm (example values at 1797 RPM)\n        >>> result = generate_envelope_report(\n        ...     \"real_train_OuterRaceFault_1\",\n        ...     bearing_freqs={\"BPFO\": 107.36, \"BPFI\": 162.19, \"BSF\": 70.58, \"FTF\": 11.93},\n        ...     rpm=1797,\n        ... )\n    ",
+   "description": "\n    Generate professional envelope analysis report (HTML) for a stored signal.\n\n    Generates a professional HTML report file instead of inline content.\n    Saves to reports/ directory. Requires the signal loaded via\n    load_signal() first; the sampling rate comes from the stored signal\n    metadata. Reference bearing frequencies (BPFO/BPFI/BSF/FTF) can be\n    passed explicitly or, if omitted, are read from the source file's\n    companion _metadata.json when present.\n\n    With reference frequencies, the report runs the bearing line test of\n    check_bearing_faults on the envelope spectrum it plots (same band) and\n    marks only the candidate lines of that test's claim; it states the claim\n    and draws each window at the line tested (2 x BSF for the rolling\n    element). The shaft speed of the sideband and shaft-order tests is the\n    rpm parameter when given, else the one the signal declares (the rpm of\n    the companion's \"measurement\" object, else the measurement point's\n    nominal_rpm); it is never estimated, and never inferred from the\n    reference frequencies. Without a speed those tests do not run, the\n    report and every label say so, and an indicated bearing type is stated\n    as qualified (shaft_tests_not_run), never as single-spectrum evidence.\n    The bearing evidence is experimental: it reports lines that a bearing in\n    good condition can show too.\n    Without reference frequencies no line test runs: the report shows the\n    spectrum and its peaks and states no claim, with or without rpm.\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        filter_low: Bandpass filter low cutoff (Hz). Default 500 Hz\n        filter_high: Bandpass filter high cutoff (Hz). Default (None)\n            adapts to the signal: min(5000, Nyquist-1). An explicit value\n            above Nyquist is rejected, never clamped.\n        max_freq: Max envelope spectrum frequency to display. Default 500 Hz\n        num_peaks: Number of peaks to detect. Default 15\n        bearing_freqs: Optional dict with BPFO, BPFI, BSF, FTF in Hz, each\n            positive and finite\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        rpm: Optional measured shaft speed in RPM for the line test's\n            sideband and shaft-order tests; it takes precedence over the\n            speed the signal declares. Omit it when unknown; a given value\n            must be positive and finite.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (NO HTML content):\n        bearing_matches holds one label per marked line, bearing_assessment\n        the line test's claim statement (None without reference\n        frequencies). metadata.rpm is the shaft speed the line test used and\n        metadata.rpm_source where it came from (\"explicit\", \"measurement\" or\n        \"point\", as diagnose_vibration's parameter_sources name them); both\n        None when no line test ran or it ran without a speed.\n\n    Raises:\n        ValueError: If a given rpm is not a positive finite number, if\n            bearing_freqs holds a value that is not a positive finite number\n            (every such label is listed), if the signal_id is not loaded, if\n            the stored signal has no sampling rate, or if no rpm is given and\n            the signal's declared speed is malformed.\n\n    Example:\n        >>> # Bearing frequencies computed for YOUR bearing and rpm (example values at 1797 RPM)\n        >>> result = generate_envelope_report(\n        ...     \"real_train_OuterRaceFault_1\",\n        ...     bearing_freqs={\"BPFO\": 107.36, \"BPFI\": 162.19, \"BSF\": 70.58, \"FTF\": 11.93},\n        ...     rpm=1797,\n        ... )\n    ",
    "inputSchema": {
     "properties": {
      "bearing_freqs": {
@@ -7180,7 +9335,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Generate PCA visualization HTML report showing test data in 2D PCA space.\n\n    Creates interactive scatter plot with:\n    - Test/prediction data (green = predicted healthy, red = predicted anomaly)\n    - PC1 vs PC2 axes with variance explained\n    - Hover information showing segment details and prediction status\n\n    **IMPORTANT**: Labels show MODEL PREDICTIONS, not ground truth. Use `true_labels`\n    parameter to provide actual labels for validation visualization.\n\n    Requires the test signals loaded via load_signal() first; each\n    signal's sampling rate comes from its stored metadata. Each signal is\n    segmented with the model's training segment_duration and overlap_ratio,\n    at the signal's own stored rate, so both parameters must equal the values\n    the model recorded at training.\n\n    Args:\n        model_name: Name of trained model (e.g., 'bearing_health_model')\n        test_signal_ids: Optional list of stored signal IDs to predict and visualize\n        true_labels: Optional dict mapping signal_ids to true labels.\n                    Format: {\"real_test_baseline_3\": \"healthy\",\n                             \"real_test_InnerRaceFault_vload_6\": \"faulty\"}\n                    Accepted labels, in any case: healthy, normal or baseline for a\n                    healthy signal; faulty, fault, anomaly or anomalous for a faulty one.\n                    When provided, legend shows both true and predicted labels for validation.\n        segment_duration: Segment duration in seconds; must equal the model's\n            training segment_duration (default: 0.1, the training default)\n        overlap_ratio: Overlap ratio, at least 0 and below 1; must equal the\n            model's training overlap_ratio (default: 0.5, the training default)\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (includes validation metrics if true_labels provided)\n\n    Raises:\n        FileNotFoundError: If the model does not exist.\n        ValueError: If a signal_id is not loaded; a test signal has no stored\n            sampling rate or one the model was not trained at, or declares no\n            unit or another unit than the model's; the model was saved by an\n            earlier version, cannot be read, or does not match its manifest;\n            overlap_ratio is not at least 0 and below 1; segment_duration is\n            not above 0; segment_duration or overlap_ratio differs from the\n            model's training values; a true label is not one of the accepted\n            labels; or the model kept only one PCA component.\n\n    Example (with validation):\n        >>> generate_pca_visualization_report(\n        ...     model_name=\"bearing_health_model\",\n        ...     test_signal_ids=[\"real_test_baseline_3\", \"real_test_InnerRaceFault_vload_6\"],\n        ...     true_labels={\"real_test_baseline_3\": \"healthy\",\n        ...                  \"real_test_InnerRaceFault_vload_6\": \"faulty\"}\n        ... )\n    ",
+   "description": "\n    Generate PCA visualization HTML report showing test data in 2D PCA space.\n\n    Creates interactive scatter plot with:\n    - Test/prediction data (green = predicted healthy, red = predicted anomaly)\n    - PC1 vs PC2 axes with variance explained\n    - Hover information showing segment details and prediction status\n\n    **IMPORTANT**: Labels show MODEL PREDICTIONS, not ground truth. Use `true_labels`\n    parameter to provide actual labels for validation visualization.\n\n    Requires the test signals loaded via load_signal() first; each\n    signal's sampling rate comes from its stored metadata. Each signal is\n    segmented with the model's training segment_duration and overlap_ratio,\n    at the signal's own stored rate, so both parameters must equal the values\n    the model recorded at training.\n\n    Args:\n        model_name: Name of trained model (e.g., 'bearing_health_model')\n        test_signal_ids: Optional list of stored signal IDs to predict and visualize\n        true_labels: Optional dict mapping signal_ids to true labels.\n                    Format: {\"<signal id>\": \"healthy\", \"<other signal id>\": \"faulty\"}\n                    Accepted labels, in any case: healthy, normal or baseline for a\n                    healthy signal; faulty, fault, anomaly or anomalous for a faulty one.\n                    When provided, legend shows both true and predicted labels for validation.\n        segment_duration: Segment duration in seconds; must equal the model's\n            training segment_duration (default: 0.1, the training default)\n        overlap_ratio: Overlap ratio, at least 0 and below 1; must equal the\n            model's training overlap_ratio (default: 0.5, the training default)\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (includes validation metrics if true_labels provided)\n\n    Raises:\n        FileNotFoundError: If the model does not exist.\n        ValueError: If a signal_id is not loaded; a test signal has no stored\n            sampling rate or one the model was not trained at, or declares no\n            unit or another unit than the model's; the model was saved by an\n            earlier version, cannot be read, or does not match its manifest;\n            overlap_ratio is not at least 0 and below 1; segment_duration is\n            not above 0; segment_duration or overlap_ratio differs from the\n            model's training values; a true label is not one of the accepted\n            labels; or the model kept only one PCA component.\n\n    Example (with validation; each signal at a sampling rate and in the unit\n    the model was trained on):\n        >>> generate_pca_visualization_report(\n        ...     model_name=\"bearing_health_model\",\n        ...     test_signal_ids=[\"<signal id>\", \"<other signal id>\"],\n        ...     true_labels={\"<signal id>\": \"healthy\", \"<other signal id>\": \"faulty\"}\n        ... )\n    ",
    "inputSchema": {
     "properties": {
      "model_name": {
@@ -7295,7 +9450,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Estimate Remaining Useful Life from repeated measurements over time.\n\n    RUL is only physically meaningful when fitted on a degradation trend\n    across MULTIPLE measurements of the same machine taken at different\n    times (days/weeks/months apart). This tool refuses a single\n    recording or single point \u2014 for within-recording screening use\n    analyze_signal_trend instead.\n\n    Two mutually exclusive input routes (both need `timestamps`, one\n    entry per measurement, strictly increasing, in `time_unit`):\n    1. `feature_values`: the degradation indicator already measured\n       externally (e.g. RMS velocity trended by a data collector).\n    2. `signal_ids`: one stored signal per measurement session (loaded\n       via load_signal); each recording is reduced to a single\n       `feature_name` value, computed over the whole stored recording in\n       its declared unit, with no unit conversion and no frequency band.\n       The series is refused when its recordings declare different\n       units, assets, measurement points or measurement directions, or when their declared\n       acquisition times (acquired_at) do not follow the order of\n       `timestamps`. Only declared values are compared, so an accepted\n       series is not thereby shown to come from one asset or point, or\n       in acquisition order.\n\n    The degradation indicator is assumed to RISE toward\n    `failure_threshold`, a limit the caller sets; reaching it is not an\n    observed component failure. A series whose first measurement is\n    already at or above failure_threshold is refused, because no time to\n    the threshold can be estimated for an indicator assumed to rise\n    toward it. A statistically significant increasing trend (slope\n    p-value < 0.05) is required before any RUL is computed. Every value,\n    timestamp and the threshold must be finite numbers, and the\n    exponential method needs every value to be positive whenever it\n    fits; such input is refused, never dropped.\n\n    Outcomes (status): 'estimated' (time to the threshold computed);\n    'no_degradation_trend' (the slope test found no significant\n    increasing trend, or could not be computed; nothing about the\n    machine's health follows); 'model_threshold_crossed' (the latest\n    measurement is below the threshold, but the fitted model places the\n    indicator at or above it: a model estimate, not an observed\n    exceedance); 'model_not_rising' (a significant rise, but the\n    requested model's rate at the latest measurement is not positive);\n    'threshold_already_exceeded' (the latest measurement is at or above\n    the threshold).\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        failure_threshold: Indicator limit, in the same units as the\n            feature values; reaching it is not an observed component\n            failure. No default is imposed. An ISO 20816-3 zone C/D\n            boundary, as assess_severity reports it for the machine's\n            group and support (boundary values from ISO 10816-3:2009), is\n            a threshold only for values comparable with that assessment:\n            velocity RMS over its evaluation band, measured under\n            comparable conditions. The whole-recording feature of the\n            signal_ids route is not band-limited, so a zone boundary is\n            not a threshold for it.\n        timestamps: Measurement times in `time_unit`, strictly\n            increasing (e.g. hours since first measurement).\n        feature_values: Indicator values, one per measurement\n            (mutually exclusive with signal_ids).\n        signal_ids: Stored signal IDs, one per measurement session\n            (mutually exclusive with feature_values).\n        feature_name: Time-domain feature used to reduce each signal\n            (default: \"rms\"). Ignored for feature_values input, where\n            the result reports feature_name as None.\n        method: \"linear\" (default), \"exponential\", or \"kalman\"\n            (kalman needs approximately uniform measurement spacing; its\n            estimate can change with the time unit, and its interval has\n            no validated coverage).\n        time_unit: Label for the time axis; RUL and\n            observation_horizon are expressed in this unit.\n\n    Returns:\n        RULEstimationResult with status, rul and extrapolation_ratio\n        (only when estimated), modelled_current_value (only when\n        model_threshold_crossed), fit_r_squared (goodness of fit, NOT a\n        confidence), observation_horizon, measurements (signal_ids route\n        only: each recording's signal_id, value and declared unit), and\n        a plain-language message.\n    ",
+   "description": "Estimate Remaining Useful Life from repeated measurements over time.\n\n    RUL is only meaningful when fitted on a degradation trend across MULTIPLE\n    measurements of the same machine taken at different times (days, weeks or months\n    apart). A single recording or point is refused; for within-recording screening use\n    analyze_signal_trend.\n\n    Two exclusive input routes, both with `timestamps` (one per measurement, strictly\n    increasing, in `time_unit`):\n    1. `feature_values`: an indicator already measured elsewhere, for example RMS\n      velocity from a data collector.\n    2. `signal_ids`: one stored signal per measurement session, each reduced to one\n      `feature_name` value over the whole recording in its declared unit, with no unit\n      conversion and no frequency band. The series is refused when its recordings\n      declare different units, assets, measurement points or directions, or acquisition\n      times out of the order of `timestamps`. Only declared values are compared, so an\n      accepted series is not thereby shown to come from one asset or point, or in\n      acquisition order.\n\n    The indicator is assumed to RISE toward `failure_threshold`, a limit the caller\n    sets; reaching it is not an observed component failure. A series whose first\n    measurement is already at or above failure_threshold is refused. A significant\n    increasing trend (slope p-value < 0.05) is required before any RUL is computed.\n    Non-finite input, and a non-positive value for the exponential method, are refused,\n    never dropped.\n\n    status: 'estimated'; 'no_degradation_trend' (no significant rising trend, or none\n    computable: nothing about the machine's health follows); 'model_threshold_crossed'\n    (the latest measurement is below the threshold but the fitted model is above it: a\n    model estimate, not an observed exceedance); 'model_not_rising' (a significant rise,\n    but the model's rate at the latest measurement is not positive);\n    'threshold_already_exceeded' (the latest measurement is at or above it).\n\n    Args:\n        failure_threshold: Indicator limit in the units of the values; no default. An\n            ISO 20816-3 zone C/D boundary (as assess_severity reports it, boundary\n            values from ISO 10816-3:2009) is a threshold only for values comparable with\n            that assessment: velocity RMS over its evaluation band, measured under\n            comparable conditions. It is not one for the whole-recording feature of the\n            signal_ids route.\n        timestamps: Measurement times in `time_unit`, strictly increasing.\n        feature_values: Measured indicator values, one per measurement (excludes\n            signal_ids); never values projected by forecast_asset_indicator.\n        signal_ids: Stored signal IDs, one per session (excludes feature_values).\n        feature_name: Time-domain feature for each signal (default \"rms\"); None in the\n            result for feature_values input.\n        method: \"linear\" (default), \"exponential\" or \"kalman\" (needs roughly uniform\n            spacing; its estimate can change with the time unit and its interval has no\n            validated coverage).\n        time_unit: Label of the time axis; rul and observation_horizon use it.\n\n    Returns:\n        RULEstimationResult with status, rul and extrapolation_ratio (only when\n            estimated), modelled_current_value (only when model_threshold_crossed),\n            fit_r_squared (goodness of fit, NOT a confidence), observation_horizon,\n            measurements (signal_ids route: each recording's value and declared unit),\n            and a plain-language message.\n    ",
    "inputSchema": {
     "properties": {
      "failure_threshold": {
@@ -7612,7 +9767,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Within-recording screening: feature trend + degradation onset.\n\n    THE unified screening tool: feature trend AND degradation\n    onset in one call. Segments a single recording\n    (seconds of data), extracts the requested feature per segment,\n    tests whether the per-segment values show a statistically\n    significant trend (slope p < 0.05), and detects the first segment\n    AFTER the baseline window (first half of the series) whose value\n    exceeds baseline mean + onset_threshold_sigma standard deviations.\n    Onset inside the baseline window cannot be detected (the baseline\n    defines \"normal\"). Requires the signal loaded via load_signal()\n    first; the sampling rate comes from the stored signal metadata.\n\n    This is a SCREENING tool, not a prognosis: a trend inside seconds\n    of signal describes that recording, not how long the machine will\n    live, and 'stable' means only that no significant slope was found,\n    not that the recording is stationary. For Remaining Useful Life,\n    collect repeated measurements over days/weeks (one recording per\n    session) and pass them to estimate_rul \u2014 this tool returns the\n    per-segment feature series so each recording can be reduced to one\n    measurement point.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        feature_name: Time-domain feature to analyze (default: \"rms\").\n        segment_duration: Duration of each segment in seconds.\n        overlap_ratio: Overlap between segments, from 0 to 0.9\n            (default: 0.5).\n        onset_threshold_sigma: Baseline standard deviations above the\n            baseline mean that trigger onset detection, a finite number\n            greater than 0 (default: 3.0).\n\n    Returns:\n        TrendAnalysisResult with slope, direction (p-value based),\n        fit quality, the (truncated) per-segment feature series, and\n        the onset-detection outcome (onset_detected,\n        onset_segment_index, onset_time_s, baseline_segments).\n\n    Raises:\n        ValueError: If overlap_ratio or onset_threshold_sigma is out of\n            bounds, the signal_id is not loaded, or the stored signal has\n            no sampling rate.\n    ",
+   "description": "Within-recording screening: feature trend + degradation onset.\n\n    THE unified screening tool: feature trend AND degradation\n    onset in one call. Segments a single recording\n    (seconds of data), extracts the requested feature per segment,\n    tests whether the per-segment values show a statistically\n    significant trend (slope p < 0.05), and detects the first segment\n    AFTER the baseline window (first half of the series) whose value\n    exceeds baseline mean + onset_threshold_sigma standard deviations.\n    Onset inside the baseline window cannot be detected (the baseline\n    defines \"normal\"). Requires the signal loaded via load_signal()\n    first; the sampling rate comes from the stored signal metadata.\n\n    This is a SCREENING tool, not a prognosis: a trend inside seconds\n    of signal describes that recording, not how long the machine will\n    live, and 'stable' means only that no significant slope was found,\n    not that the recording is stationary. For Remaining Useful Life,\n    collect repeated measurements over days/weeks (one recording per\n    session) and pass them to estimate_rul \u2014 this tool returns the\n    per-segment feature series so each recording can be reduced to one\n    measurement point.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (from load_signal).\n        feature_name: Time-domain feature to analyze (default: \"rms\").\n        segment_duration: Duration of each segment in seconds. A call can\n            use at most 20000 segments. One that needs more is refused, and\n            the message names a segment_duration that fits.\n        overlap_ratio: Overlap between segments, from 0 to 0.9\n            (default: 0.5).\n        onset_threshold_sigma: Baseline standard deviations above the\n            baseline mean that trigger onset detection, a finite number\n            greater than 0 (default: 3.0).\n\n    Returns:\n        TrendAnalysisResult with slope, direction (p-value based),\n        fit quality, the (truncated) per-segment feature series, and\n        the onset-detection outcome (onset_detected,\n        onset_segment_index, onset_time_s, baseline_segments).\n\n    Raises:\n        ValueError: If overlap_ratio or onset_threshold_sigma is out of\n            bounds, the signal_id is not loaded, the stored signal has no\n            sampling rate, or the settings need more than\n            MAX_TREND_SEGMENTS segments.\n    ",
    "inputSchema": {
     "properties": {
      "feature_name": {
@@ -7781,7 +9936,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Project one condition indicator's future values from its own history.\n\n    Takes an indicator series the caller already has, for example velocity\n    RMS from a data collector or a bearing temperature exported from a\n    historian, and projects it forward on a regular UTC grid with a\n    statistical reference method or, where an operator has installed it,\n    the Chronos-2 forecasting model, returning P10, P50 and P90 per step. It\n    reads nothing the server holds, no signal_id and no asset history: only\n    the series passed in the call. The result is a projection of the\n    indicator, not a fault detection, a failure probability or a\n    remaining-useful-life estimate. Do not pass its values to estimate_rul\n    or assess_severity.\n\n    Args:\n        ctx: MCP context. Unused: see this module's docstring on logging.\n        observed_at: ISO 8601 instants, one per value, each with 'Z' or a\n            UTC offset (for example '2026-10-24T08:00:00Z'), strictly\n            increasing; at most 2048. An instant before 1971 or more than\n            one day after the server clock is refused. A missing\n            observation is expressed by omitting its instant and its value,\n            never by null, zero or an interpolated value.\n        values: The indicator's measured values, one finite number per\n            instant. The schema accepts null only so that the server can\n            refuse it with an explanation.\n        indicator: What the values measure, for example 'velocity RMS'.\n        unit: The unit recorded at the source, for example 'mm/s' or\n            'degC'. Never inferred: ask the user when it is unknown.\n        resolution: Grid step of at most 30 days, a whole number followed\n            by s, min, h, d or w, for example '10min' or '1h'. Bins are\n            aligned to the Unix epoch in UTC, so '1d' bins are UTC days and\n            '1w' bins start on Thursdays; the series may span at most\n            100000 bins.\n        horizon_steps: Steps to project, 1 to 256. A horizon longer than\n            30 days is refused as a call error; a horizon longer than the\n            observed history span (last instant minus first instant)\n            returns insufficient_history with the largest supported\n            horizon.\n        backend: 'naive' (default; repeats the last observed bin),\n            'seasonal_naive' (repeats the same phase of the declared season)\n            or 'chronos2' (the optional Chronos-2 model; available only where\n            an operator has installed and configured it, otherwise refused\n            with a remedy). With 'chronos2' the history needs at least 64\n            observed bins within its most recent 2,048 bins, horizon_steps is\n            at most 144, older bins are not used by the model, and the result\n            carries the reference backend's P10, P50 and P90 at the\n            forecast's anchor steps; season_length_steps, when given, selects\n            the seasonal_naive reference. The first 'chronos2' call in a\n            server process may be refused while the model loads; call again\n            as the refusal says.\n        aggregation: How several values in one bin combine: 'mean'\n            (default), 'median', 'max' or 'last'.\n        season_length_steps: Season in grid steps as the user states it,\n            required for 'seasonal_naive' (for example 24 when the user\n            says the pattern repeats daily at '1h') and never inferred;\n            omit it for 'naive'.\n\n    Returns:\n        IndicatorForecastResult with status 'forecast' (quantiles per step,\n        anchor steps with absolute times, warnings, history counts,\n        provenance and fixed interpretation texts) or\n        'insufficient_history' (reason_code, available and required\n        amounts, max_supported_horizon_steps and a remedy). Quote\n        interpretation, method_note and interval_note when reporting a\n        projection. The history needs at least 10 difference pairs;\n        seasonal naive also needs two full seasons. With 'chronos2', a call\n        whose reference cannot be computed is refused rather than answered\n        without its reference anchors. A call whose band is too\n        narrow to report at the level of its values is refused, with a\n        remedy. A forecast result exceeding the server's conservative\n        32,000-byte serialized-output limit is refused. When possible, the\n        refusal suggests a shorter horizon that has been recomputed and\n        checked to fit.\n    ",
+   "description": "Project one condition indicator's future values from its own history.\n\n    Takes a series the caller already has and projects it forward on a regular UTC grid\n    with a statistical reference method or, where an operator has installed it, the\n    Chronos-2 forecasting model, returning P10, P50 and P90 per step. It reads only the\n    series passed in the call: no signal_id and no asset history. The result is a\n    projection of the indicator, not a fault detection, a failure probability or a\n    remaining-useful-life estimate. Never derive a time to a threshold, a probability of\n    crossing one or an ISO zone from projected values, and never pass them to\n    estimate_rul or assess_severity: they treat every value as measured.\n\n    Relaying: quote interpretation, method_note and interval_note; report the backend\n    that ran and every warning. The band is nominal for the reference methods; with\n    chronos2 it comes from the model and its coverage on the series is not validated.\n    Report the reference anchors beside the model's values: they cover a few steps, not\n    every step. A flat naive median repeats the last bin by construction; it does not\n    mean the indicator will stay stable.\n\n    Args:\n        observed_at: ISO 8601 instants, one per value, each with 'Z' or a UTC offset,\n            strictly increasing; at most 2048. None before 1971 or more than one day\n            after the server clock. Omit a missing observation; never null, zero or\n            interpolated.\n        values: Measured values, one finite number per instant.\n        indicator: What the values measure ('velocity RMS').\n        unit: The unit recorded at the source ('mm/s', 'degC'); never inferred: ask the\n            user when it is unknown.\n        resolution: Grid step of at most 30 days: a whole number and s, min, h, d or w\n            ('10min', '1h'), aligned to the Unix epoch in UTC ('1w' starts on\n            Thursdays); the series may span at most 100000 bins.\n        horizon_steps: Steps to project, 1 to 256. A horizon longer than 30 days is\n            refused; one longer than the observed span returns insufficient_history with\n            the largest one supported.\n        backend: 'naive' (default; repeats the last observed bin), 'seasonal_naive'\n            (repeats the same phase of the declared season) or 'chronos2' (the optional\n            Chronos-2 model; available only where an operator has installed and\n            configured it, otherwise refused with a remedy). With 'chronos2' the history\n            needs at least 64 observed bins within its most recent 2,048 bins,\n            horizon_steps is at most 144, older bins are not used by the model, and the\n            result carries the reference backend's P10, P50 and P90 at the forecast's\n            anchor steps; season_length_steps, when given, selects the seasonal_naive\n            reference. The first 'chronos2' call in a server process may be refused\n            while the model loads; call again as the refusal says.\n        aggregation: 'mean' (default), 'median', 'max' or 'last' within a bin.\n        season_length_steps: The season in grid steps as the user states it, required\n            for 'seasonal_naive' and never inferred.\n\n    Returns:\n        IndicatorForecastResult with status 'forecast' (quantiles per step, anchors,\n            warnings, provenance and interpretation texts) or 'insufficient_history'\n            (with the amounts, max_supported_horizon_steps and a remedy). The history\n            needs at least 10 difference pairs; seasonal naive also needs two full\n            seasons. With 'chronos2', a call whose reference cannot be computed is\n            refused rather than answered without its reference anchors. A forecast\n            result exceeding the server's conservative 32,000-byte serialized-output\n            limit is refused. When possible, the refusal suggests a shorter horizon\n            checked to fit.\n    ",
    "inputSchema": {
     "properties": {
      "aggregation": {
@@ -9259,7 +11414,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Assess the change of one measurement point against its reference.\n\n    Needs nothing but the asset and the point: the measurements, their\n    snapshots and the declarations are read from the ledger. The reference\n    is the active declared baseline when one exists (health_declared True,\n    declarer cited), else the first reference_measurements comparable\n    acquisitions of the point, reported as a relative comparison whose\n    health is not declared. For every amplitude indicator (rms, peak, 1x,\n    ISO velocity, envelope amplitude at each tested bearing line, twice the\n    ball spin frequency for the rolling element) the\n    reference band is mean plus or minus max(3 sigma, 25 percent) and the\n    post-reference acquisitions are classified as no_change,\n    isolated_episode, unconfirmed_single_acquisition or persistent_change\n    with the criterion spelled out. Bearing evidence over the last_k\n    acquisitions is reported as recorded and, on the current processing\n    lineage, classified against the reference: a label counts in an\n    acquisition when its evidence state is supported and the envelope\n    amplitude at its tested line is above the reference band. Acquisitions\n    whose sampling rate or capture duration differs from the reference\n    median by more than 1 percent, or is not recorded, are listed with their\n    reasons in observed.capture_comparison. An envelope indicator needs a usable value\n    in every evaluated acquisition, so one such acquisition, like a missing\n    value, makes it unavailable while it stays in the evaluated history. The\n    bearing evidence does not compare such an acquisition: it is unknown,\n    never counted as absent, and interrupts consecutive presence of bearing\n    evidence. Evidence of an earlier lineage is reported\n    as legacy and not classified; evidence that cannot be classified is\n    reported as unavailable, never as absent. The overall verdict is the\n    most severe across the available rms, peak, 1x and ISO velocity\n    indicators and the classified bearing evidence; unavailable indicators\n    and legacy or unavailable evidence are not part of it and are named in\n    the criterion, and each label's basis is in assessed.evidence. The\n    envelope indicators are classified in derived.per_indicator as context\n    and never drive the verdict: an envelope amplitude at a fault frequency\n    is not bearing evidence on its own, and one whose change the verdict\n    does not count is named in the criterion. A significant drift is\n    reported but makes no change persistent on its own. On every basis,\n    present_in_last_k and latest_evidence_strength are the raw presence and\n    the per-check grade the snapshots recorded, under the lineage's own\n    algorithm version; neither is the classification. For\n    reference_relative evidence quote relative_present_in_last_k of\n    relative_k and its classification against the reference band; a\n    no_change classification is not evidence that the bearing is free of\n    defects. For legacy and unavailable evidence quote the criterion: it is\n    not classified, never absent, and never evidence of no fault or of no\n    change; a legacy presence or grade, recorded by an earlier algorithm,\n    is never current evidence for a fault type. A persistent_change driven\n    by an evidence_<label> indicator is supported bearing evidence above\n    the reference band in the acquisitions its criterion counts, not a\n    confirmed fault.\n    Every\n    comparability qualification is reported and non-comparable\n    acquisitions are listed, never silently dropped. The result carries at\n    most one suggested_verification, no list of recommendations.\n\n    Snapshots are comparable only on one processing lineage. When no\n    lineage covers every evaluated acquisition the status is\n    processing_not_homogeneous; the remedy names this call with\n    reprocess=True while a call can act on an evaluated acquisition that\n    lacks the current lineage, else the actions that close the gap, with\n    counts and measurement ids. reprocess=True first runs one call of a\n    re-processing sequence over the point's stale measurements, reference\n    members first, then the most recent: the ones it cannot re-process are\n    found from the ledger and from file metadata without an attempt, and\n    the others are attempted (hash verified against the ledger, decoded,\n    computed, appended), at most 10 attempts, 500 file checks and 50\n    failures per call. Each failure is listed by the call that finds it\n    with its reason_code, location and action_id, and needs_action gives\n    the text of each action once, under its reason code; nothing is\n    written for a failure and old snapshots are never deleted.\n\n    Re-processing stop rule. A call without reprocess_cursor starts a new\n    re-processing sequence, including the call a message, a remedy or a\n    declaration names: start one only when no sequence of the point has\n    ended in this conversation, after the user took an action a sequence\n    listed, after a load or a declaration changed the point, once after an\n    environment fix, or when the user asks to list the blocked measurements\n    again; a named call is an attempt, not a promise that it succeeds.\n    While the reprocess block gives a next_call, make exactly that call,\n    with every argument it shows (reprocess_cursor included). When it gives\n    none, read sequence_state: complete means every stale measurement that\n    represents an acquisition slot now has a current snapshot (recordings\n    superseded in their acquisition slot are listed apart and need\n    nothing); exhausted means the measurements under needs_action stay\n    stale until their action is taken: report them grouped by action and\n    ask the user before any action that is theirs. When the response says\n    some earlier failures are not detailed there, their reasons are in the\n    responses of the calls that found them, or one new sequence lists them\n    again. A new sequence attempts again the failures only an attempt finds\n    (a file rewritten with the same size, a file that no longer decodes).\n\n    The lineage assessed holds a snapshot of every evaluated acquisition\n    (when no lineage does, the status is processing_not_homogeneous, as\n    above, and nothing is classified). On it, each evaluated acquisition is\n    scored from the snapshot its current declaration and the point's\n    current declaration produce, so restoring an earlier declaration\n    reuses the snapshots already computed under it. An acquisition whose\n    current declarations never produced a snapshot on that lineage (for\n    example one loaded while another declaration was active) is scored\n    from its latest snapshot there and counts in lineage stale_context.\n    When stale_context is above 0, that many evaluated acquisitions were\n    scored from snapshots computed under a previous declaration: the\n    message opens by saying so, the classification is provisional, and\n    suggested_verification asks to check the lineage assessed and whether\n    the snapshots match the current declarations. The re-processing call\n    is named when an evaluated acquisition lacks the snapshot of its\n    current declarations on the current lineage, the test re-processing\n    uses to select measurements, and nothing re-processing reads from the\n    ledger (or, with reprocess=True, its reprocess block found) stops it;\n    the others are counted by what they need. The call is an attempt, and\n    a measurement it cannot re-process keeps its previous snapshot. A\n    declared baseline compares each member's declaration version, so a\n    member re-loaded with another declaration is superseded even when the\n    original one is restored.\n\n    Args:\n        ctx: MCP context. Unused, see this module's docstring on logging.\n        asset_id: The asset (ledger id).\n        measurement_point_id: The point (ledger id).\n        acquired_since: ISO 8601 lower bound of the assessed post-reference\n            acquisitions (the reference is always used), or None.\n        acquired_until: ISO 8601 upper bound, or None.\n        last_k: Acquisitions listed for drill-down and scanned for bearing\n            evidence (1 to 50).\n        reference_measurements: Size of the automatic reference window\n            when no baseline is declared (3 to 100).\n        reprocess: Run one call of a re-processing sequence (at most 10\n            attempts) before assessing.\n        reprocess_cursor: The continuation token a reprocess block's\n            next_call carries; pass it exactly as given, with\n            reprocess=True, or leave it out to start a new sequence.\n\n    Returns:\n        AssetChangeAssessment with status 'assessed', 'not_found',\n        'insufficient_history' or 'processing_not_homogeneous'.\n\n    Raises:\n        ValueError: Invalid ids, last_k or reference_measurements outside\n            their range, a bound that is not ISO 8601, or a ledger that\n            cannot be read.\n    ",
+   "description": "Assess the change of one measurement point against its reference.\n\n    The reference is the active declared baseline (health_declared True), else the first\n    reference_measurements comparable acquisitions: a relative comparison whose health\n    is not declared.\n\n    Each amplitude indicator (rms, peak, 1x, ISO velocity, envelope amplitude at each\n    tested bearing line) gets a band of mean plus or minus max(3 sigma, 25 percent);\n    later acquisitions are classified no_change, isolated_episode,\n    unconfirmed_single_acquisition or persistent_change, with the criterion. A drift\n    alone never makes a change persistent. The verdict is the most severe of rms, peak,\n    1x, ISO velocity and the classified bearing evidence; envelope indicators are\n    context only.\n\n    Bearing evidence counts only when its state is supported and its envelope amplitude\n    is above the band. An acquisition whose sampling rate or duration differs from the\n    reference by more than 1 percent, or is not recorded, is listed in\n    observed.capture_comparison; its bearing evidence is unknown. present_in_last_k and\n    latest_evidence_strength are the raw presence and per-check grade; neither is the\n    classification. For reference_relative evidence quote relative_present_in_last_k of\n    relative_k; a no_change classification is not evidence that the bearing is free of\n    defects. For legacy and unavailable evidence quote the criterion: it is not\n    classified, never absent, and never evidence of no fault or of no change; a legacy\n    presence or grade, recorded by an earlier algorithm, is never current evidence for a\n    fault type. A persistent_change driven by an evidence_<label> indicator is supported\n    bearing evidence above the reference band in the acquisitions its criterion counts,\n    not a confirmed fault.\n\n    Comparability qualifications are all reported and non-comparable acquisitions\n    listed. At most one suggested_verification, never a list of actions. When\n    stale_context is above 0 the classification is provisional: say so.\n\n    Snapshots compare only on one lineage; otherwise the status is\n    processing_not_homogeneous, nothing is classified, and the remedy names this call or\n    the actions that close the gap. reprocess=True runs one call of a sequence: at most\n    10 attempts, 500 file checks and 50 failures; a failure writes nothing. A call\n    without reprocess_cursor starts a new re-processing sequence, including the call a\n    message, a remedy or a declaration names: start one only when no sequence of the\n    point has ended in this conversation, after the user took an action a sequence\n    listed, after a load or a declaration changed the point, once after an environment\n    fix, or when the user asks to list the blocked measurements again; a named call is\n    an attempt, not a promise. While the reprocess block gives a next_call, make exactly\n    that call. Without one, sequence_state 'complete' means every stale acquisition slot\n    has a current snapshot; 'exhausted' means the measurements under needs_action stay\n    stale: report them grouped by action and ask the user before any action that is\n    theirs. A new sequence attempts again the failures only an attempt finds.\n\n    Args:\n        asset_id: The asset (ledger id).\n        measurement_point_id: The point (ledger id).\n        acquired_since: ISO 8601 lower bound of the assessed acquisitions, or None.\n        acquired_until: ISO 8601 upper bound, or None.\n        last_k: Acquisitions listed and scanned for bearing evidence (1 to 50).\n        reference_measurements: Automatic reference size, without a baseline (3 to 100).\n        reprocess: Run one re-processing call first.\n        reprocess_cursor: The token of a next_call: pass it exactly, with\n            reprocess=True.\n\n    Returns:\n        AssetChangeAssessment with status 'assessed', 'not_found',\n            'insufficient_history' or 'processing_not_homogeneous'.\n    ",
    "inputSchema": {
     "properties": {
      "acquired_since": {
@@ -9499,7 +11654,7 @@ CATALOG = r"""
        }
       ],
       "default": null,
-      "description": "Observed values: reference_statistics per indicator (mean, std, n, band, unit), latest values, latest_measurement_id, latest_acquired_at, evidence_presence per bearing label over the last K acquisitions (the raw presence the snapshots record: present_in_last_k, k, presence, latest_evidence_strength; relative_presence, true when the label's state is supported and its envelope amplitude is above the reference band and null for an acquisition not compared (left out by capture_comparison or without an envelope amplitude), and relative_present_in_last_k of relative_k compared acquisitions, all three null unless the label's basis in assessed.evidence is reference_relative; reference_present, the reference acquisitions with raw presence out of reference.count, null on a lineage other than the current one), capture_comparison (the reference median sampling rate and capture duration, the tolerance in percent, and the acquisitions whose capture differs or is not recorded, with their reasons: sampling_rate_differs, capture_duration_differs, capture_not_recorded), indicators_unavailable with reasons (an envelope indicator needs a usable value in every evaluated acquisition: one missing, or listed in capture_comparison, makes it unavailable while it stays in the evaluated history), acquisitions_assessed, slots_assessed, measurement_ids_assessed; None unless assessed",
+      "description": "Observed values: reference_statistics per indicator (mean, std, n, band, unit), latest values, latest_measurement_id, latest_acquired_at, evidence_presence per bearing label over the last K acquisitions (the raw presence the snapshots record: present_in_last_k, k, presence, latest_evidence_strength; relative_presence, true when the label's state is supported and its envelope amplitude is above the reference band and null for an acquisition not compared (left out by capture_comparison or without an envelope amplitude), and relative_present_in_last_k of relative_k compared acquisitions, all three null unless the label's basis in assessed.evidence is reference_relative; reference_present, the reference acquisitions with raw presence out of reference.count, null on a lineage other than the current one; tested_in_last_k and reference_tested, the last K and the reference acquisitions whose snapshot tested the label's line, that is, holds the label's bearing block and does not record the line as not testable, reference_tested null where reference_present is; an acquisition that did not test the line is unknown, never absent), capture_comparison (the reference median sampling rate and capture duration, the tolerance in percent, and the acquisitions whose capture differs or is not recorded, with their reasons: sampling_rate_differs, capture_duration_differs, capture_not_recorded), envelope_quantity (which stored reading of the envelope the envelope indicators and the bearing evidence of this assessment use, the same for every acquisition: used is 'line_amplitude', the amplitude of the envelope oscillation in the unit of the point, 'spectrum_bin', the largest bin of the envelope spectrum, which grows with the record length, or null when no evaluated acquisition has bearing labels; the line amplitude is used only when every evaluated acquisition with bearing labels holds it: slots_with_line_amplitude of slots_with_bearing_labels, out of slots_evaluated; slots_not_interpolated, per label the evaluated acquisitions whose line amplitude was not interpolated: the amplitude of the largest bin, which for a single line can be up to 15 percent below the line, or a tested window that holds no bin (amplitude 0, no reading); null for 'spectrum_bin'), indicators_unavailable with reasons (an envelope indicator needs a usable value in every evaluated acquisition: one missing, or listed in capture_comparison, makes it unavailable while it stays in the evaluated history), acquisitions_assessed, slots_assessed, measurement_ids_assessed; None unless assessed",
       "title": "Observed"
      },
      "reference": {
@@ -10618,7 +12773,7 @@ CATALOG = r"""
     "$defs": {
      "AttestationInput": {
       "additionalProperties": false,
-      "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, and an optional declared_by.",
+      "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, the speed reference the user\nstates for defaults.rpm, and an optional declared_by.",
       "properties": {
        "bases": {
         "anyOf": [
@@ -10688,6 +12843,17 @@ CATALOG = r"""
         ],
         "default": null,
         "title": "Schema"
+       },
+       "speed_reference": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/SpeedReferenceInput"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
        }
       },
       "title": "AttestationInput",
@@ -11390,6 +13556,49 @@ CATALOG = r"""
        }
       },
       "title": "SensitivityInput",
+      "type": "object"
+     },
+     "SpeedReferenceInput": {
+      "additionalProperties": false,
+      "description": "What the user states about the shaft speed in defaults.rpm: where it\ncomes from and, optionally, how accurate it is. source is 'measured'\n(measured during this recording), 'nominal' (the machine's nominal speed)\nor 'estimated'. accuracy_pct is the stated uncertainty of that speed: plus\nor minus that many percent of its value, so \"0.5\" means the speed is\nstated to be within 0.5 percent of defaults.rpm. It is a decimal string\nabove 0 and at most 100, and it has no default. Allowed only when\ndefaults.rpm is set. A speed accepted from the measurement point's\ndeclaration, directly or through an earlier import that took it from\nthere, can only be 'nominal'. The server records this statement as given\nand does not verify it; it shows it with the stored signal and the import\nrecord. It never guesses either value and never changes the speed, and no\ndiagnosis reads them yet. Never send a source or an accuracy the user did\nnot give.",
+      "properties": {
+       "accuracy_pct": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Accuracy Pct"
+       },
+       "source": {
+        "anyOf": [
+         {
+          "enum": [
+           "measured",
+           "nominal",
+           "estimated"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Source"
+       }
+      },
+      "title": "SpeedReferenceInput",
       "type": "object"
      },
      "TimeBaseInput": {
@@ -12157,12 +14366,12 @@ CATALOG = r"""
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Import a validated configuration, or restore a recorded import.\n\n    New import: pass filepath, config and the import_digest that\n    validate_signal_import returned with 'ready'. The file is read and\n    validated again: anything that changed since (a byte of the file, a\n    value, a basis) is refused with 'validate again'. The import record is\n    written first, then every channel is stored (all or none) as\n    <stem>_c<index> (or <signal_id_prefix>_c<index>), then each bound\n    channel is recorded in the asset ledger with its own interpretation.\n    Repeating the same import returns 'already_imported' with the same ids.\n\n    Restore: pass only import_id (64 lowercase hex characters, from\n    get_signal_imports) to store the channels of a recorded import again,\n    with no new confirmation; the original file must still hold the\n    recorded bytes at a recorded location.\n\n    Mixing import_id with filepath, config or import_digest is refused.\n\n    Args:\n        filepath: The file, as validated.\n        config: The configuration, as validated.\n        import_digest: The digest validation returned with 'ready'.\n        import_id: A recorded import to restore.\n        overwrite: Replace stored signals that hold the same ids.\n        signal_id_prefix: Store channels as <prefix>_c<index>.\n\n    Returns:\n        ImportResult: status, import_id, and per channel its signal id,\n        whether it is stored, and its asset-ledger outcome.\n    ",
+   "description": "Import a validated configuration, or restore a recorded import.\n\n    New import: pass filepath, config and the import_digest that\n    validate_signal_import returned with 'ready'. The file is read and\n    validated again: anything that changed since (a byte of the file, a\n    value, a basis) is refused with 'validate again'. The import record is\n    written first, then every channel is stored (all or none) as\n    <stem>_c<index> (or <signal_id_prefix>_c<index>), then each bound\n    channel is recorded in the asset ledger with its own interpretation.\n    Repeating the same import returns 'already_imported' with the same ids.\n    Repeating it with another attestation.speed_reference, or with none,\n    updates the import record and the stored signals without overwrite, and\n    a notice says so.\n\n    Restore: pass only import_id (64 lowercase hex characters, from\n    get_signal_imports) to store the channels of a recorded import again,\n    with no new confirmation; the original file must still hold the\n    recorded bytes at a recorded location. A signal that is still stored is\n    brought in line with the speed statement the record carries, and a\n    notice says so.\n\n    Mixing import_id with filepath, config or import_digest is refused.\n\n    Args:\n        filepath: The file, as validated.\n        config: The configuration, as validated.\n        import_digest: The digest validation returned with 'ready'.\n        import_id: A recorded import to restore.\n        overwrite: Replace stored signals that hold the same ids.\n        signal_id_prefix: Store channels as <prefix>_c<index>.\n\n    Returns:\n        ImportResult: status, import_id, and per channel its signal id,\n        whether it is stored, and its asset-ledger outcome.\n    ",
    "inputSchema": {
     "$defs": {
      "AttestationInput": {
       "additionalProperties": false,
-      "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, and an optional declared_by.",
+      "description": "Who confirmed what: one basis per field path (``time_base``,\n``dialect``, ``data_lines``, ``companion``, ``defaults.acquired_at``,\n``defaults.rpm``, ``defaults.load``, ``defaults.operating_state``,\n``channels[<column>].unit``, ``.scaling``, ``.dc_policy``, ``.binding``),\nthe overrides of file declarations with their reasons, keyed by the same\npaths, the exclusions the user acknowledged, the speed reference the user\nstates for defaults.rpm, and an optional declared_by.",
       "properties": {
        "bases": {
         "anyOf": [
@@ -12232,6 +14441,17 @@ CATALOG = r"""
         ],
         "default": null,
         "title": "Schema"
+       },
+       "speed_reference": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/SpeedReferenceInput"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
        }
       },
       "title": "AttestationInput",
@@ -12936,6 +15156,49 @@ CATALOG = r"""
       "title": "SensitivityInput",
       "type": "object"
      },
+     "SpeedReferenceInput": {
+      "additionalProperties": false,
+      "description": "What the user states about the shaft speed in defaults.rpm: where it\ncomes from and, optionally, how accurate it is. source is 'measured'\n(measured during this recording), 'nominal' (the machine's nominal speed)\nor 'estimated'. accuracy_pct is the stated uncertainty of that speed: plus\nor minus that many percent of its value, so \"0.5\" means the speed is\nstated to be within 0.5 percent of defaults.rpm. It is a decimal string\nabove 0 and at most 100, and it has no default. Allowed only when\ndefaults.rpm is set. A speed accepted from the measurement point's\ndeclaration, directly or through an earlier import that took it from\nthere, can only be 'nominal'. The server records this statement as given\nand does not verify it; it shows it with the stored signal and the import\nrecord. It never guesses either value and never changes the speed, and no\ndiagnosis reads them yet. Never send a source or an accuracy the user did\nnot give.",
+      "properties": {
+       "accuracy_pct": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Accuracy Pct"
+       },
+       "source": {
+        "anyOf": [
+         {
+          "enum": [
+           "measured",
+           "nominal",
+           "estimated"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Source"
+       }
+      },
+      "title": "SpeedReferenceInput",
+      "type": "object"
+     },
      "TimeBaseInput": {
       "additionalProperties": false,
       "description": "Where the sampling rate comes from and its value in Hz (a decimal\nstring).",
@@ -13479,6 +15742,17 @@ CATALOG = r"""
         "title": "Recorded At",
         "type": "string"
        },
+       "speed_reference": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/ImportSpeedReferenceView"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
        "transport": {
         "anyOf": [
          {
@@ -13610,7 +15884,7 @@ CATALOG = r"""
      },
      "ImportRecordView": {
       "additionalProperties": false,
-      "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    unreadable_lines: Later lines that could not be read.",
+      "description": "One import record.\n\nAttributes:\n    import_id: The interpretation's identity.\n    source_sha256: SHA-256 of the file bytes.\n    size_bytes: The file size.\n    interpretation: The canonical interpretation it imports.\n    locations: Every location the file was imported from, as file text,\n        most recent first.\n    attestations: Every confirmation recorded, in order.\n    channels: Column and signal id per channel of its latest outcome.\n    acquisition_completeness: The result of the check for rows left out of\n        the data range, from its latest outcome; null when that outcome was\n        recorded before the check existed, which says nothing about rows\n        left out.\n    speed_reference: The source and accuracy stated for the shaft speed\n        (defaults.rpm of the interpretation), from its latest outcome;\n        null when none is stated, or when its channels do not carry the\n        same statement. It is what the user states: the server records\n        it as given and does not verify it, and no diagnosis reads it yet.\n    unreadable_lines: Later lines that could not be read.",
       "properties": {
        "acquisition_completeness": {
         "anyOf": [
@@ -13661,6 +15935,17 @@ CATALOG = r"""
         "title": "Source Sha256",
         "type": "string"
        },
+       "speed_reference": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/ImportSpeedReferenceView"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
        "unreadable_lines": {
         "items": {
          "type": "integer"
@@ -13676,6 +15961,45 @@ CATALOG = r"""
        "interpretation"
       ],
       "title": "ImportRecordView",
+      "type": "object"
+     },
+     "ImportSpeedReferenceView": {
+      "additionalProperties": false,
+      "description": "What a configuration states about the shaft speed of an import. The\nserver records this statement as given and does not verify it.\n\nAttributes:\n    rpm: The shaft speed the statement describes (defaults.rpm of the\n        interpretation), unchanged.\n    source: Where the speed comes from, as stated: 'measured' (during\n        this recording), 'nominal' or 'estimated'.\n    accuracy_pct: The stated uncertainty of the speed: plus or minus that\n        many percent of its value (\"0.5\" means within 0.5 percent); null\n        when none was stated.",
+      "properties": {
+       "accuracy_pct": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Accuracy Pct"
+       },
+       "rpm": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Rpm"
+       },
+       "source": {
+        "title": "Source",
+        "type": "string"
+       }
+      },
+      "required": [
+       "source"
+      ],
+      "title": "ImportSpeedReferenceView",
       "type": "object"
      },
      "ImportedChannelEntry": {
