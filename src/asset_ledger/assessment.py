@@ -83,7 +83,14 @@ Vocabulary of the assessment
       recorded (``legacy``, with the algorithm version), never classified
       and never a driver; on the current lineage without a reference band
       for ``envelope_<label>`` it is ``unavailable``. Neither is a negative
-      result.
+      result. Beside the presence, ``evidence_presence`` counts the slots
+      whose snapshot tested the label's line: ``tested_in_last_k`` over the
+      last K slots and ``reference_tested`` over the reference slots (None
+      on a ``legacy`` basis, like ``reference_present``). A snapshot tested
+      the line when it holds the label's bearing block and, from algorithm
+      version 2, its state is not ``not_testable``. The two counts tell a
+      line that was tested and not supported from one that was not tested;
+      no classification or criterion reads them.
     * **Classification** per indicator over the post-reference slots:
       ``persistent_change`` when the last >= 3 slots are outside the band on
       the same side, or at least 4 of the last max(K, 5) slots are outside
@@ -1040,6 +1047,27 @@ def _evidence_present(snapshot: dict[str, Any], label: str) -> bool:
     return bool(block.get("detected")) and _number(block.get("magnitude")) is not None
 
 
+def _evidence_tested(snapshot: dict[str, Any], label: str) -> bool:
+    """Whether the snapshot tested the line of *label*.
+
+    It did not when it holds no bearing block for the label. A snapshot of
+    algorithm version 2 or later records the evidence state: the line was
+    tested unless that state is ``not_testable`` (the record could not test
+    it). An earlier snapshot that holds the label's block counts as tested:
+    its analyzer recorded no such state. A line that was not tested is
+    unknown, never absent.
+    """
+    bearing = snapshot.get("bearing")
+    labels = bearing.get("labels") if isinstance(bearing, dict) else None
+    block = labels.get(label) if isinstance(labels, dict) else None
+    if not isinstance(block, dict):
+        return False
+    version = (snapshot.get("processing") or {}).get("algorithm_version")
+    if isinstance(version, int) and version >= _STATE_EVIDENCE_VERSION:
+        return bool(block.get("state") != "not_testable")
+    return True
+
+
 def _evidence_strength(snapshot: dict[str, Any], label: str) -> Optional[str]:
     bearing = snapshot.get("bearing")
     labels = bearing.get("labels") if isinstance(bearing, dict) else None
@@ -1393,7 +1421,13 @@ def _label_evidence(
     classified evidence started (None when it is not classified).
 
     Every basis keeps the raw presence the snapshots record
-    (:func:`_evidence_present`). Not on the *current* lineage the basis is
+    (:func:`_evidence_present`) and ``tested_in_last_k``, how many of the
+    last K slots hold a snapshot that tested the label's line
+    (:func:`_evidence_tested`); ``reference_tested`` is the same count over
+    the reference slots, set where ``reference_present`` is (None on the
+    ``legacy`` basis). Both are facts reported beside the presence: no
+    classification, criterion or count of the assessment reads them. Not on
+    the *current* lineage the basis is
     ``legacy``: the recorded evidence of an earlier lineage, not
     classified. On it without a reference band for ``envelope_<label>``
     (*stats* None) the basis is ``unavailable``, with the *reason* the
@@ -1413,6 +1447,9 @@ def _label_evidence(
         basis = "reference_relative"
     raw = [_evidence_present(snapshots[s["measurement_id"]], label) for s in window]
     raw_count = sum(1 for present in raw if present)
+    tested_count = sum(
+        1 for s in window if _evidence_tested(snapshots[s["measurement_id"]], label)
+    )
     presence: dict[str, Any] = {
         "present_in_last_k": raw_count,
         "k": len(raw),
@@ -1424,6 +1461,8 @@ def _label_evidence(
         "relative_present_in_last_k": None,
         "relative_k": None,
         "reference_present": None,
+        "tested_in_last_k": tested_count,
+        "reference_tested": None,
     }
     assessed: dict[str, Any] = {
         "classification": None,
@@ -1448,6 +1487,11 @@ def _label_evidence(
         1
         for s in reference_slots
         if _evidence_present(snapshots[s["measurement_id"]], label)
+    )
+    presence["reference_tested"] = sum(
+        1
+        for s in reference_slots
+        if _evidence_tested(snapshots[s["measurement_id"]], label)
     )
     name = f"{ENVELOPE_INDICATOR_PREFIX}{label}"
     if stats is None:

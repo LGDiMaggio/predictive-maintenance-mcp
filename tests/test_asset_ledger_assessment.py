@@ -1579,6 +1579,102 @@ class TestBearingEvidence:
         )
 
 
+class TestEvidenceTested:
+    """Beside the presence, ``evidence_presence`` counts the slots whose
+    snapshot tested the label's line: ``tested_in_last_k`` over the last K
+    slots and ``reference_tested`` over the reference slots. A snapshot
+    without the label's bearing block did not test it, and neither did one of
+    algorithm version 2 that records the state ``not_testable``. The counts
+    are facts beside the assessment: nothing else in the payload reads them."""
+
+    @staticmethod
+    def counts(result: dict[str, Any], label: str = "BPFO") -> tuple[Any, Any]:
+        presence = result["observed"]["evidence_presence"][label]
+        return presence["tested_in_last_k"], presence["reference_tested"]
+
+    def test_every_slot_that_holds_the_block_counts_as_tested(self):
+        result = assess(view_of(current_events(STABLE * 2)))
+        assert set(result["observed"]["evidence_presence"]) == {
+            "BPFO",
+            "BPFI",
+            "BSF",
+            "FTF",
+        }
+        for label in result["observed"]["evidence_presence"]:
+            assert self.counts(result, label) == (5, 10)
+
+    def test_a_snapshot_without_a_bearing_block_did_not_test_the_line(self):
+        events = current_events(
+            STABLE * 2, bearing_of=lambda i: None if i in (3, 17, 18) else state_block()
+        )
+        result = assess(view_of(events))
+        presence = result["observed"]["evidence_presence"]["BPFO"]
+        assert self.counts(result) == (3, 9)
+        # Supported in none of the last five, and tested in three of them
+        # only: the raw presence alone does not tell the two apart.
+        assert presence["presence"] == [False] * 5
+        assert presence["present_in_last_k"] == 0
+        assert presence["relative_presence"] == [False, None, None, False, False]
+
+    def test_a_line_recorded_as_not_testable_was_not_tested(self):
+        def bearing_of(index: int) -> dict[str, Any]:
+            if index in (2, 4, 19):
+                return state_block(BPFO=("not_testable", 0.4))
+            return state_block()
+
+        result = assess(view_of(current_events(STABLE * 2, bearing_of=bearing_of)))
+        assert self.counts(result) == (4, 8)
+        # The other labels of the same snapshots were tested.
+        assert self.counts(result, "BPFI") == (5, 10)
+
+    @pytest.mark.parametrize("state", ["absent", "unconfirmed", "shared", "supported"])
+    def test_every_other_state_is_a_tested_line(self, state):
+        events = current_events(
+            STABLE * 2, bearing_of=lambda i: state_block(BPFO=(state, 0.5))
+        )
+        assert self.counts(assess(view_of(events))) == (5, 10)
+
+    def test_an_earlier_snapshot_with_the_block_counts_as_tested(self):
+        """Algorithm version 1 recorded no state: a snapshot that holds the
+        label's block is read as having tested it, whatever it detected. On
+        the legacy basis the reference count is not given, like
+        reference_present."""
+        result = assess(view_of(series_events(STABLE * 2)))
+        presence = result["observed"]["evidence_presence"]["BPFO"]
+        assert result["assessed"]["evidence"]["BPFO"]["basis"] == "legacy"
+        assert self.counts(result) == (5, None)
+        assert presence["reference_present"] is None
+
+    def test_the_counts_are_given_when_the_evidence_is_unavailable(self):
+        events = current_events(
+            STABLE * 2,
+            capture_of=lambda i: (10000.0, 40000) if i == 20 else (10000.0, 20000),
+        )
+        result = assess(view_of(events))
+        assert result["assessed"]["evidence"]["BPFO"]["basis"] == "unavailable"
+        assert self.counts(result) == (5, 10)
+
+    def test_the_counts_change_nothing_else_in_the_payload(self):
+        """The same history with one line not testable in two slots: the
+        payload differs by the two counts and by nothing else, because a
+        line that is not testable is recorded as not supported either way.
+        (0.5 is the envelope amplitude :func:`state_block` gives BPFO.)"""
+
+        def with_gaps(index: int) -> dict[str, Any]:
+            if index in (4, 18):
+                return state_block(BPFO=("not_testable", 0.5))
+            return state_block()
+
+        plain = assess(view_of(current_events(STABLE * 2)))
+        gaps = assess(view_of(current_events(STABLE * 2, bearing_of=with_gaps)))
+        assert self.counts(plain) == (5, 10)
+        assert self.counts(gaps) == (4, 9)
+        for result in (plain, gaps):
+            presence = result["observed"]["evidence_presence"]["BPFO"]
+            del presence["tested_in_last_k"], presence["reference_tested"]
+        assert gaps == plain
+
+
 def capture_differs(count: int, total: int) -> str:
     """The unavailable reason of an envelope indicator with *count* of
     *total* evaluated acquisitions left out for their capture."""

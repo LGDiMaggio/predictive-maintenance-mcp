@@ -428,9 +428,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "BPFO": {
           "k": 5,
@@ -444,9 +446,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "BSF": {
           "k": 5,
@@ -460,9 +464,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "FTF": {
           "k": 5,
@@ -476,9 +482,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         }
       },
       "indicators_unavailable": {},
@@ -1140,9 +1148,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "BPFO": {
           "k": 5,
@@ -1156,9 +1166,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "BSF": {
           "k": 5,
@@ -1172,9 +1184,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         },
         "FTF": {
           "k": 5,
@@ -1188,9 +1202,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 5
         }
       },
       "indicators_unavailable": {},
@@ -1809,9 +1825,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "BPFO": {
           "k": 1,
@@ -1821,9 +1839,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "BSF": {
           "k": 1,
@@ -1833,9 +1853,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "FTF": {
           "k": 1,
@@ -1845,9 +1867,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         }
       },
       "indicators_unavailable": {},
@@ -2431,9 +2455,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "BPFO": {
           "k": 1,
@@ -2443,9 +2469,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "BSF": {
           "k": 1,
@@ -2455,9 +2483,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         },
         "FTF": {
           "k": 1,
@@ -2467,9 +2497,11 @@
           ],
           "present_in_last_k": 0,
           "reference_present": null,
+          "reference_tested": null,
           "relative_k": null,
           "relative_presence": null,
-          "relative_present_in_last_k": null
+          "relative_present_in_last_k": null,
+          "tested_in_last_k": 1
         }
       },
       "indicators_unavailable": {},

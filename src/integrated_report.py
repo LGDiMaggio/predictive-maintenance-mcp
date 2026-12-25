@@ -2,7 +2,8 @@
 
 This module places strings; it never composes them. Every evaluative sentence
 it renders arrives already written from
-:mod:`.decision_support.advisory`, and the template's only job is layout.
+:mod:`.decision_support.advisory`, or, for the asset history section, from
+:mod:`.asset_ledger.history_summary`, and the template's only job is layout.
 
 The analogy that shaped it is the radiology report: an annotated image, the
 findings, the impression, the recommendation — and nobody expects the imaging
@@ -202,6 +203,104 @@ def _baseline_card(baseline: dict[str, Any]) -> str:
     )
 
 
+def _count_of(count: Any, total: Any) -> str:
+    """``count of total``, or a dash for a count the asset history does not give."""
+    if count is None or total is None:
+        return "&mdash;"
+    return f"{_esc(count)} of {_esc(total)}"
+
+
+def _asset_history_card(history: Optional[dict[str, Any]]) -> str:
+    """The asset history of the signal's measurement point, or why it has none.
+
+    The block is the one diagnose_vibration returns
+    (``DiagnosisResult.asset_history``); its sentences were written by
+    ``asset_ledger.history_summary`` and the asset history itself, and are
+    placed here unchanged. A history that was not assessed still renders,
+    with its statement and remedy: an omitted section would read as nothing
+    to report. Without a block (a caller that passes none) there is no
+    section.
+    """
+    if not history:
+        return ""
+    reference = history.get("reference") or {}
+    facts = ""
+    if history.get("status") == "assessed":
+        classification = _esc(history.get("classification"))
+        if history.get("direction"):
+            classification += f" ({_esc(history['direction'])})"
+        fields = [
+            ("Classification", classification),
+            ("Reference", _esc(reference.get("kind"))),
+            ("Reference acquisitions", _esc(reference.get("count"))),
+            (
+                "Reference period",
+                f"{_esc(reference.get('acquired_from'))} to "
+                f"{_esc(reference.get('acquired_to'))}",
+            ),
+            (
+                "Declared healthy",
+                "yes" if reference.get("health_declared") is True else "no",
+            ),
+        ]
+        cells = "".join(
+            '<div class="info-item">'
+            f'<div class="info-label">{_esc(label)}</div>'
+            f'<div class="info-value" style="font-size:1rem;">{value}</div>'
+            "</div>"
+            for label, value in fields
+        )
+        facts = (
+            f'<div class="info-grid" style="margin-top:0.75rem;">{cells}</div>'
+            f'<p style="margin-top:0.75rem;"><strong>Criterion:</strong> '
+            f'{_esc(history.get("criterion"))}</p>'
+        )
+
+    rows = "".join(
+        "<tr>"
+        f"<td>{_esc(row.get('label'))}</td>"
+        f"<td>{_esc(row.get('pattern'))}</td>"
+        f"<td>{_count_of(row.get('reference_present'), row.get('reference_count'))}</td>"
+        f"<td>{_count_of(row.get('present_in_last_k'), row.get('k'))}</td>"
+        "<td>"
+        f"{_count_of(row.get('relative_present_in_last_k'), row.get('relative_k'))}"
+        "</td>"
+        "</tr>"
+        for row in history.get("bearing_lines") or []
+    )
+    table = (
+        '<table style="width:100%;border-collapse:collapse;margin-top:0.75rem;">'
+        '<thead><tr style="text-align:left;border-bottom:2px solid var(--border-color);">'
+        "<th>Bearing label</th><th>Pattern</th><th>Supported in the reference</th>"
+        "<th>Supported in the last acquisitions</th>"
+        "<th>Above the reference band</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
+        if rows
+        else ""
+    )
+    verification = (
+        f'<p style="margin-top:0.75rem;"><strong>Suggested verification:</strong> '
+        f'{_esc(history["suggested_verification"])}</p>'
+        if history.get("suggested_verification")
+        else ""
+    )
+    remedy = (
+        f'<p style="margin-top:0.75rem;{_MUTED}">{_esc(history["remedy"])}</p>'
+        if history.get("remedy")
+        else ""
+    )
+    return (
+        '<div class="card">'
+        '<h2 class="card-title">Asset history'
+        f'{_status_badge(history.get("status"))}</h2>'
+        f'<p>{_esc(history.get("statement"))}</p>'
+        f"{facts}{table}{verification}{remedy}"
+        f'<p style="margin-top:0.75rem;font-size:0.875rem;{_MUTED}">'
+        f'{_esc(history.get("limitation"))}</p>'
+        "</div>"
+    )
+
+
 def _iso_card(iso: dict[str, Any]) -> str:
     note = (
         f'<p style="margin-top:0.75rem;font-size:0.875rem;{_MUTED}">'
@@ -267,18 +366,24 @@ def create_integrated_diagnostic_report(
     advisory: dict[str, Any],
     figure: Optional[dict[str, Any]] = None,
     generated_at: str = "",
+    asset_history: Optional[dict[str, Any]] = None,
 ) -> str:
     """Render the server-authored advisory as one integrated document.
 
     Args:
         advisory: Payload from
             :func:`.decision_support.advisory.build_advisory`. Every
-            evaluative string rendered here comes from it.
+            evaluative string rendered here comes from it, except those of
+            the asset history section.
         figure: Optional description from
             :func:`.figures.build_annotated_envelope_figure`.
         generated_at: Generation timestamp, passed in rather than read from
             the clock. Reproducibility is a claim about content, and a
             template that reads the clock cannot make it.
+        asset_history: Optional ``asset_history`` block of the diagnosis of
+            the same signal (``DiagnosisResult.asset_history`` as a dict).
+            Its sentences are rendered unchanged in an "Asset history"
+            section; without it the document has no such section.
 
     Returns:
         A complete, self-contained HTML document with no external references.
@@ -307,6 +412,7 @@ def create_integrated_diagnostic_report(
         f"{_block_card('Anomaly detection', advisory['anomaly'])}"
         f"{_block_card('Spectral energy distribution', advisory['spectral_energy'])}"
         f"{_baseline_card(advisory['baseline_comparison'])}"
+        f"{_asset_history_card(asset_history)}"
         f"{_recommendations_card(advisory['recommendations'])}"
         f"{_provenance_card(advisory['provenance'], generated_at)}"
         "</div>"

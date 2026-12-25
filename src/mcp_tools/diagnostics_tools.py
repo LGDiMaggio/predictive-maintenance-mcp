@@ -30,7 +30,7 @@ from sklearn.decomposition import PCA
 from sklearn.svm import OneClassSVM
 from sklearn.neighbors import LocalOutlierFactor
 from mcp.server.mcpserver import MCPServer, Context
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from ..asset_ledger.service import resolve_point_context
 from ..asset_ledger.snapshot import (
@@ -38,6 +38,14 @@ from ..asset_ledger.snapshot import (
     resolve_context as _resolve_declared_context,
 )
 from ..asset_ledger.store import LedgerStore
+from ..asset_ledger.assessment import AssessmentParams, assess_change
+from ..asset_ledger.history_summary import (
+    STATUS_NO_MEASUREMENT_POINT,
+    STATUS_UNAVAILABLE,
+    UNEXPECTED_ERROR_REASON,
+    not_assessed_block,
+    summarize_assessment,
+)
 from ..config import MODELS_DIR, RESOURCES_DIR, get_ledger_dir
 from ..models import (
     AnomalyModelResult,
@@ -49,6 +57,7 @@ from ..models import (
     BearingFaultsSummary,
     VibrationSeverityResult,
     ISOSeverityRefusal,
+    DiagnosisAssetHistory,
     DiagnosisParameterSource,
     DiagnosisResult,
     ShaftDetail,
@@ -2276,6 +2285,19 @@ class _DiagnosisParameters(NamedTuple):
     geometry: Optional[dict[str, Any]]
 
 
+def _declared_point(
+    identity: Optional[dict[str, Any]],
+) -> Optional[tuple[str, str]]:
+    """The asset id and measurement point id *identity* declares, or None."""
+    if not isinstance(identity, dict):
+        return None
+    asset_id = identity.get("asset_id")
+    point_id = identity.get("measurement_point_id")
+    if not isinstance(asset_id, str) or not isinstance(point_id, str):
+        return None
+    return asset_id, point_id
+
+
 def _point_context_for(
     signal_id: str, identity: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
@@ -2288,12 +2310,10 @@ def _point_context_for(
     the measurement's own declaration and the historical defaults, and
     ``parameter_sources`` says so.
     """
-    if not isinstance(identity, dict):
+    declared = _declared_point(identity)
+    if declared is None:
         return None
-    asset_id = identity.get("asset_id")
-    point_id = identity.get("measurement_point_id")
-    if not isinstance(asset_id, str) or not isinstance(point_id, str):
-        return None
+    asset_id, point_id = declared
     try:
         return resolve_point_context(LedgerStore(get_ledger_dir()), asset_id, point_id)
     except ValueError as exc:  # LedgerError is a ValueError
@@ -2302,6 +2322,108 @@ def _point_context_for(
             f"available ({exc}); diagnosing without it"
         )
         return None
+
+
+def asset_history_of(
+    signal_id: str, identity: Optional[dict[str, Any]]
+) -> DiagnosisAssetHistory:
+    """The ``asset_history`` block of a diagnosis of a stored signal.
+
+    The change assessment the asset history makes of the measurement point
+    the signal declares (ISO 13374 Block 3, ``asset_ledger.assessment.
+    assess_change``, the function behind assess_asset_change, with that
+    tool's default settings), summarized by
+    ``asset_ledger.history_summary``. It reads the ledger and nothing else:
+    it records no measurement, appends no event, re-processes nothing and
+    creates no directory. The diagnosis and the diagnostic report both call
+    it, so they show the same block.
+
+    A signal without an asset and a measurement point gives the status
+    ``no_measurement_point``. A ledger that cannot be read (``LedgerError``)
+    or an id the store refuses (``ValueError``) is logged and gives the
+    status ``unavailable`` with the reason. Any other failure of the
+    assessment, of its summary or of the typed block is logged with its
+    traceback and gives ``unavailable`` with one fixed sentence
+    (``UNEXPECTED_ERROR_REASON``): the failure's own text stays in the log.
+    The block is a report, so it never fails the diagnosis.
+
+    Args:
+        signal_id: The stored signal (for the log).
+        identity: ``StoredSignalInfo.measurement`` (None without identity).
+
+    Returns:
+        The block, typed.
+    """
+    declared = _declared_point(identity)
+    if declared is None:
+        return DiagnosisAssetHistory(**not_assessed_block(STATUS_NO_MEASUREMENT_POINT))
+    asset_id, point_id = declared
+    params = AssessmentParams()
+    try:
+        store = LedgerStore(get_ledger_dir())
+        view = store.read_view(asset_id)
+        verdict = assess_change(view, asset_id, point_id, params=params)
+        if verdict["status"] == "not_found":
+            # Only this verdict carries the known assets, and listing them
+            # opens the ledger file of every asset.
+            verdict = assess_change(
+                view,
+                asset_id,
+                point_id,
+                params=params,
+                known_assets=store.list_assets(),
+            )
+        measurement_id = identity.get("measurement_id")
+        return DiagnosisAssetHistory(
+            **summarize_assessment(
+                verdict,
+                measurement_id=(
+                    measurement_id if isinstance(measurement_id, str) else None
+                ),
+                params=params,
+            )
+        )
+    except ValidationError:
+        # A block the model refuses. A pydantic ValidationError is a
+        # ValueError, and its text is not the ledger's refusal: it goes to the
+        # log like any other unexpected failure.
+        return _asset_history_failed(signal_id, asset_id, point_id)
+    except ValueError as exc:
+        logger.warning(
+            f"Asset history {asset_id}/{point_id} of signal '{signal_id}' not "
+            f"available ({exc}); diagnosing without it"
+        )
+        return DiagnosisAssetHistory(
+            **not_assessed_block(
+                STATUS_UNAVAILABLE,
+                asset_id=asset_id,
+                measurement_point_id=point_id,
+                reason=str(exc),
+            )
+        )
+    except Exception:  # noqa: BLE001 - a report never takes the diagnosis down
+        return _asset_history_failed(signal_id, asset_id, point_id)
+
+
+def _asset_history_failed(
+    signal_id: str, asset_id: str, point_id: str
+) -> DiagnosisAssetHistory:
+    """The ``unavailable`` block of an asset history whose assessment failed
+    unexpectedly, logged with the traceback of the exception being handled.
+
+    The block carries one fixed sentence and never the exception's text."""
+    logger.exception(
+        f"Asset history {asset_id}/{point_id} of signal '{signal_id}' failed "
+        f"unexpectedly; diagnosing without it"
+    )
+    return DiagnosisAssetHistory(
+        **not_assessed_block(
+            STATUS_UNAVAILABLE,
+            asset_id=asset_id,
+            measurement_point_id=point_id,
+            reason=UNEXPECTED_ERROR_REASON,
+        )
+    )
 
 
 def _point_machine_group(value: object, signal_id: str) -> Literal[1, 2]:
@@ -2566,14 +2688,14 @@ async def diagnose_vibration(
     """Full integrated diagnosis: FFT + PSD + STFT + bearing faults + ISO severity.
 
     Without a declared unit or a rate covering the ISO band, iso_severity is refused
-    with a reason and remedy while the spectral and bearing blocks still run. A named
-    anomaly model also needs the declared unit.
+    with a reason and remedy. A named anomaly model also needs the declared unit.
 
     Omitted bearing_id, machine_group and support_type come from the point, then 2 and
     'rigid'. bearing_check is 'assessed', 'not_requested' (no bearing_id, no geometry
     and no fault_orders anywhere) or 'not_computed' with reason and remedy; when not
     computed, the result says nothing about the bearing. The bearing evidence is
     experimental: it reports lines that a bearing in good condition can show too.
+    asset_history: the point's change assessment from the asset history, or why none.
 
     Args:
         rpm: Machine operating speed in RPM, positive and finite. Optional: the
@@ -2812,6 +2934,7 @@ async def diagnose_vibration(
         evidence_strength=result["evidence_strength"],
         recommendations=recommendations,
         parameter_sources=sources,
+        asset_history=asset_history_of(signal_id, identity),
     )
 
 
