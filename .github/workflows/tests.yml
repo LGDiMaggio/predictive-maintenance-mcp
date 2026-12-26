@@ -46,19 +46,68 @@ jobs:
       run: |
         pytest --cov=src --cov-report=xml --cov-report=term -v
 
+    # The upload runs in the coverage-upload job, the only job here that can
+    # mint an OIDC token; this job runs the project and its dependencies
+    # without that permission.
+    - name: Keep the coverage report for the upload job
+      uses: actions/upload-artifact@v7
+      if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+      with:
+        name: coverage-xml
+        path: coverage.xml
+        retention-days: 1
+        # A re-run replaces the report rather than failing on the name.
+        overwrite: true
+
+  coverage-upload:
+    name: Upload coverage to Codecov
+    needs: test
+    runs-on: ubuntu-latest
+    # id-token: write lets a job mint OIDC tokens, which other services than
+    # Codecov may accept too. So this job runs no project code and installs
+    # nothing: it checks out, downloads the report and uploads it.
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          /*
+          !/data/real_bearings/
+          !/data/signals/real_train/
+          !/data/signals/real_test/
+        sparse-checkout-cone-mode: false
+
+    - name: Download the coverage report
+      uses: actions/download-artifact@v8
+      with:
+        name: coverage-xml
+        # Untrusted: the test job wrote it. Unpacked in the checkout, it
+        # could replace .git/config, which makes git run a program.
+        path: ${{ runner.temp }}/coverage-report
+
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7
-      if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
       continue-on-error: true
       with:
-        # Codecov refuses tokenless uploads from this repository's own
-        # branches; the token is a repository secret (empty until it is
-        # created, and on Dependabot pull requests, which get no secrets).
-        token: ${{ secrets.CODECOV_TOKEN }}
-        files: ./coverage.xml
+        # OIDC instead of a stored token. A pull request from a fork gets no
+        # OIDC token and uploads without one, which Codecov accepts for a
+        # public repository.
+        use_oidc: true
+        # This one file is sent as it is. No search for others, and no
+        # plugin, which could run coverage.py or gcov on what it finds.
+        files: ${{ runner.temp }}/coverage-report/coverage.xml
+        disable_search: true
+        plugins: noop
         flags: unittests
         name: codecov-umbrella
-        fail_ci_if_error: false
+        # Unless this is true, the action runs the Codecov CLI even when
+        # its signature check fails. A failed upload still blocks nothing:
+        # continue-on-error above covers it.
+        fail_ci_if_error: true
 
   lint:
     name: Lint with flake8
