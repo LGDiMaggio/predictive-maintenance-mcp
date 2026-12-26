@@ -977,6 +977,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transport.
 - The README, the project page, `SECURITY.md` and the Ollama guide describe
   a local model through Ollama as local execution, without an offline claim.
+- `SECURITY.md` states which versions get security fixes, how to report a
+  vulnerability privately, which files a client can open and when the server
+  uses the network.
+- The README states a known limit of the severity reading: a vibration near
+  10 Hz or 1000 Hz reads too low, so a machine turning at 600 to 900 rpm can
+  be placed in a better zone than it should be. No result changes.
+- The deployment guide asks for `mcp` 2.2.0 or newer on a server that others
+  reach over a network. It also says that, on Windows, `list_signals` with
+  `scope="disk"` can show the names of files behind a directory junction.
 - Bearing recommendations after single-spectrum envelope evidence, including
   results that list several possible fault types, no longer suggest inspecting
   a bearing element, and they do not present a repeated measurement as

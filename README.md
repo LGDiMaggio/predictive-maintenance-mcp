@@ -78,6 +78,8 @@ The AI doesn't guess: it calls **48 specialized MCP endpoints** (44 tools + 4 pr
 
 Full endpoint reference, grouped by category: **[Tool Catalog](docs/TOOL_CATALOG.md)**.
 
+**Known limit of the severity reading.** The vibration velocity reads too low near the ends of the 10 to 1000 Hz band. A vibration at 10 Hz reads half of its true value, at 12.5 Hz 86 %, and at 15 Hz 96 %. This mainly affects machines turning at 600 to 900 rpm, which can be placed in a better zone than they should be.
+
 ---
 
 ## Quick Start

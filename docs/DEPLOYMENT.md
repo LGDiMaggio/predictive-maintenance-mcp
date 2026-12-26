@@ -566,6 +566,7 @@ Replace `YOUR_TENANT_ID` and `YOUR_CLIENT_ID` with your actual Azure AD values.
 - Add **authentication** (API key or OAuth) for any server exposed outside your private network
 - The server binds to `127.0.0.1` by default; use `--host 0.0.0.0` only behind a reverse proxy or firewall. The container image starts over stdio, and the compose recipe publishes its port on `127.0.0.1` only
 - Signal files are closed to network clients unless the operator opts in: see [Signal Files over a Network Connection](#signal-files-over-a-network-connection). That setting is not authentication
+- For a server that others reach over a network, use `mcp` 2.2.0 or newer. Older versions that this package still accepts have known security flaws
 - In corporate environments, coordinate with your IT security team for network policies and firewall rules
 - Rotate API keys periodically; use OAuth 2.0 for production multi-user environments
 
@@ -585,7 +586,7 @@ PMM_ALLOW_NETWORK_DATA_DIR_ACCESS=1
 
 **This setting is not authentication.** The server cannot tell who is calling, or whether a reverse proxy authenticated them. Set it only on a server whose network access you control, for example behind a reverse proxy that authenticates every request, or on a private network.
 
-With the setting on, network clients reach only the data directory: absolute paths outside it, paths that leave it and links out of it stay refused, and re-processing reads no recorded location outside it. The signal import tools stay refused over network connections whatever this setting says. The accepted values are `1`, `true`, `yes` and `on`; anything else leaves signal files closed. Stdio and direct loopback connections do not need it. Signals already held in memory, loaded by a local caller or created with `generate_test_signal`, stay available to every client, with their metadata.
+With the setting on, network clients reach only the data directory: absolute paths outside it, paths that leave it and links out of it stay refused (on Windows, `list_signals` with `scope="disk"` can still show the names of files behind a directory junction), and re-processing reads no recorded location outside it. The signal import tools stay refused over network connections whatever this setting says. The accepted values are `1`, `true`, `yes` and `on`; anything else leaves signal files closed. Stdio and direct loopback connections do not need it. Signals already held in memory, loaded by a local caller or created with `generate_test_signal`, stay available to every client, with their metadata.
 
 The Caddy and nginx examples of Option A, the API-key examples and the Caddyfile of Option C were checked with these rules on one machine, over plain HTTP. The OAuth, TLS and remote-machine deployment examples have not been validated end-to-end.
 
