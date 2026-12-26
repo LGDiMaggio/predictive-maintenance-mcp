@@ -82,7 +82,7 @@ QUANTILE_LEVELS = (0.1, 0.5, 0.9)
 SUPPORTED_RANGES: tuple[tuple[str, str], ...] = (
     ("chronos-forecasting", "==2.3.2"),
     ("torch", ">=2.13,<2.15"),
-    ("transformers", ">=5.14,<5.21"),
+    ("transformers", ">=5.14,<5.28"),
 )
 #: Distributions whose installed versions every projection records; each must
 #: be installed for the backend to be available.
