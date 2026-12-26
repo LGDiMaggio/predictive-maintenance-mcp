@@ -38,6 +38,7 @@ from .assessment import (
     AMPLITUDE_INDICATORS,
     ASSESSMENT_STATUSES,
     CAPTURE_EXCLUSION_CODES,
+    CHANGE_VALIDATION_NOTE,
     ENVELOPE_INDICATOR_PREFIX,
     MIN_REFERENCE_MEASUREMENTS,
     MIN_USABLE_SLOTS,
@@ -229,12 +230,13 @@ RECORD_PLACE: dict[str, str] = {
 _TIME_NOT_RECORDED = "a time the history does not record"
 
 #: The same sentence in every block: what the block is, what it leaves
-#: untouched in the diagnosis, and what a result of no change does not show.
+#: untouched in the diagnosis, what a result of no change does not show, and
+#: what the change assessment was tested on.
 LIMITATION = (
     "This block reports the change assessment of the asset history; it does not "
     "change the bearing check, the evidence strength or the recommendations of this "
     "diagnosis, and a result of no change is not evidence that the machine is free "
-    "of defects."
+    f"of defects. {CHANGE_VALIDATION_NOTE}"
 )
 
 #: Keys of the ledger's reference block the summary passes through.

@@ -86,7 +86,8 @@ LIMITATION = (
     "This block reports the change assessment of the asset history; it does not "
     "change the bearing check, the evidence strength or the recommendations of this "
     "diagnosis, and a result of no change is not evidence that the machine is free "
-    "of defects."
+    "of defects. The change assessment was tested only on synthetic, steady-speed "
+    "sequences and has not been validated on real machines."
 )
 UNDECLARED_TEN = (
     "The reference is the first 10 comparable acquisition(s) of the point: nobody "

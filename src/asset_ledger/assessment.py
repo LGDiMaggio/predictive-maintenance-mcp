@@ -195,6 +195,7 @@ __all__ = [
     "ENVELOPE_QUANTITIES",
     "CAPTURE_EXCLUSION_CODES",
     "BASELINE_QUALIFICATION_CODES",
+    "CHANGE_VALIDATION_NOTE",
     "MIN_REFERENCE_MEASUREMENTS",
     "MIN_USABLE_SLOTS",
     "MAX_LISTED_ITEMS",
@@ -900,6 +901,13 @@ def collect_point_slots(
 # Lineage
 # ---------------------------------------------------------------------------
 
+
+#: What the change assessment was tested on. It closes the message of every
+#: assessment, and the ``asset_history`` block of a diagnosis carries it.
+CHANGE_VALIDATION_NOTE = (
+    "The change assessment was tested only on synthetic, steady-speed sequences "
+    "and has not been validated on real machines."
+)
 
 #: Closes the message of an assessment of an experimental lineage.
 _EXPERIMENTAL_ASSESSMENT_NOTE = (
@@ -3361,6 +3369,7 @@ def assess_change(
             )
             opening = opening[0].upper() + opening[1:]
         message = opening + ". " + message
+    message += " " + CHANGE_VALIDATION_NOTE
     if experimental:
         message += " " + _EXPERIMENTAL_ASSESSMENT_NOTE.format(rule=rule)
 

@@ -61,6 +61,10 @@ descriptions of ``assess_severity`` lost their closing advice ("Plan
 maintenance soon.", "Immediate action required!"), because the zone entries of
 the recommendation table say what to do. The five ``zone_description`` values
 lost the same words; every other key and golden case is unchanged.
+
+Deliberate change (2026-12-26): ``threshold_provenance`` of a severity assessed
+from a signal gained the sentence on components near the band edges. The five
+values gained the same sentence; every number, zone and other key is unchanged.
 """
 
 import json

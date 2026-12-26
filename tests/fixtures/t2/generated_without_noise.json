@@ -44,7 +44,7 @@
       "statements": [
         "The signal's companion metadata declares a generated signal with an additive noise level of 0; the line test assumes a recording with measurement noise, so no bearing fault type is assessed. Broadband vibration is elevated (Zone D), and the envelope evidence names no bearing fault type, so bearing and non-bearing sources both remain possible.",
         "ISO 20816-3: RMS velocity 12.68 mm/s places this machine in Zone D (Unacceptable) for machine group 2 on a rigid support. Vibration severity may cause damage.",
-        "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+        "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
         "Experimental envelope line test for bearing 6205 at 29.9 Hz shaft speed. The signal's companion metadata declares a generated signal with an additive noise level of 0; the line test assumes a recording with measurement noise, so no bearing fault type is assessed.",
         "The largest share of STFT energy is in the 0-100 Hz band (93% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
         "not assessed",
@@ -89,7 +89,7 @@
         "statement": "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "remedy": "To compare RMS velocity, re-run the diagnosis with a baseline signal id from the same measurement point under the same declared conditions, in a known-good state. Both recordings need the same declared unit and a severity result. To judge a change over time, use assess_asset_change, which compares a measurement point with several reference measurements and needs a declared unit on every recording."
       },
-      "iso_standard_note": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "iso_standard_note": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "disagreements": [],
       "statements_missing_from_html": []
     }

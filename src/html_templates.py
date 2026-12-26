@@ -8,6 +8,8 @@ All templates are self-contained with inline CSS and use Plotly.js CDN for inter
 from html import escape
 from typing import Dict, List, Any, Optional
 
+from .diagnostics.iso20816 import BAND_EDGE_NOTE
+
 
 def get_base_template(
     title: str,
@@ -818,6 +820,7 @@ def create_iso_report(
         <p style="font-size: 1.1rem; line-height: 1.8; color: var(--text-primary);">
             {iso_result['zone_description']}
         </p>
+        <p>{BAND_EDGE_NOTE}</p>
     </div>
     """
 
