@@ -1134,6 +1134,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first use.
 
 ### Fixed
+- The installed package includes the bearing catalog, so
+  `search_bearing_catalog` finds its three bearings (6203, 6205 and UER204)
+  without a clone of the repository.
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed
   line in the unit of the signal.** The numbers of a peak did not say how
   large the line is: `magnitude` of `analyze_fft` is on a scale where a sine of

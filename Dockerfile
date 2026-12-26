@@ -15,8 +15,10 @@ WORKDIR /app
 
 # Copy dependency files first for layer caching. The LICENSE goes into the
 # installed package's metadata; README.md is the package's long description.
+# The package also carries the bearing catalog.
 COPY pyproject.toml README.md LICENSE ./
 COPY docker/requirements-cpu.txt ./docker/requirements-cpu.txt
+COPY resources/bearing_catalogs/common_bearings_catalog.json ./resources/bearing_catalogs/
 COPY src/ ./src/
 
 # Install the package (with uvicorn for SSE/HTTP transport). The cpu variant

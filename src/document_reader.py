@@ -21,6 +21,7 @@ Supports:
 import json
 import re
 from datetime import datetime
+from importlib.resources import files
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import logging
@@ -311,12 +312,15 @@ def _catalog_candidate_paths() -> List[Path]:
 
     Order:
     1. Configured resources directory (``config.RESOURCES_DIR``).
-    2. Package-relative path (repository checkout layout), used when the
-       configured directory does not contain the catalog (e.g. the server
-       was launched from an arbitrary working directory).
+    2. The catalog inside the installed package, used when the configured
+       directory does not contain one.
+    3. The repository checkout layout, where the package has no copy of its
+       own (e.g. an editable install launched from an arbitrary working
+       directory).
     """
     return [
         RESOURCES_DIR / _CATALOG_RELATIVE_PATH,
+        Path(str(files(__package__))) / _CATALOG_RELATIVE_PATH,
         Path(__file__).resolve().parent.parent / "resources" / _CATALOG_RELATIVE_PATH,
     ]
 
