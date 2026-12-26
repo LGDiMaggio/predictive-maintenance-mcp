@@ -80,6 +80,12 @@ Full endpoint reference, grouped by category: **[Tool Catalog](docs/TOOL_CATALOG
 
 **Known limit of the severity reading.** The vibration velocity reads too low near the ends of the 10 to 1000 Hz band. A vibration at 10 Hz reads half of its true value, at 12.5 Hz 86 %, and at 15 Hz 96 %. This mainly affects machines turning at 600 to 900 rpm, which can be placed in a better zone than they should be.
 
+**What is tested, experimental and not validated.** A part can be in more than one group.
+
+- **Implemented and tested:** all tools and prompts. Automated tests call every tool and every prompt. The severity, the statistics, the spectra, the envelope spectra and the bearing check are also tested on generated signals with a known answer. These tests check the software. They do not show that a result is right for a real machine.
+- **Experimental:** the bearing check, the shaft-order and gear assessments, the asset health ledger, the signal import, the projection of one indicator and the Word report. They are the most likely to change or be removed, or need the most further testing. The [tool catalog](docs/TOOL_CATALOG.md) names each entry.
+- **Not validated:** no part has been validated on real machines in operation. The bearing check did not pass the scientific acceptance tests set for it. The change assessment of the asset health ledger was tested on synthetic, steady-speed sequences only.
+
 ---
 
 ## Quick Start
@@ -227,6 +233,8 @@ All analysis tools generate **interactive HTML reports** you can open in any bro
 ## Asset Health Ledger
 
 A single diagnosis answers "what does this signal show". The asset health ledger answers "what changed on this machine since the reference": every measurement loaded with a declared identity (asset, measurement point, acquisition instant, operating conditions) is recorded in a local append-only ledger with its derived indicators, compared with the healthy baseline the engineer declares, and judged against the reference band with the rule it applied stated in the result. Four tools carry the workflow: `declare_measurement_point`, `declare_healthy_baseline`, `get_asset_history` and `assess_asset_change`. Contract and operations: [Adapter Guide](docs/ADAPTER_GUIDE.md#declaring-a-measurement) · worked flow: [Examples](EXAMPLES.md#example-8-asset-history) · reference adapter: [STWIN.box](examples/adapters/stwinbox/README.md).
+
+Experimental: its tools and results can change. Its change alarms have been tested on synthetic, steady-speed sequences only, and a complete run from a connected sensor has not been recorded yet.
 
 ---
 

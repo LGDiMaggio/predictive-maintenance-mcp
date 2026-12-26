@@ -4,6 +4,16 @@ The complete endpoint reference for the Predictive Maintenance MCP server: every
 
 **Total: 48 MCP endpoints, 44 tools and 4 prompts.**
 
+## State of Each Entry
+
+An entry can be in more than one group.
+
+**Implemented and tested:** all entries. Automated tests call every tool and every prompt. The severity, the statistics, the spectra, the envelope spectra and the bearing check are also tested on generated signals with a known answer. These tests check the software. They do not show that a result is right for a real machine.
+
+**Experimental:** the entries most likely to change or be removed, or whose results need the most further testing. They are the asset health ledger (`declare_measurement_point`, `declare_healthy_baseline`, `get_asset_history`, `assess_asset_change`), the signal import (`inspect_signal_file`, `validate_signal_import`, `import_signal_file`, `get_signal_imports` and the `guided_signal_import` prompt), `check_bearing_faults`, `assess_shaft_fault_evidence`, `forecast_asset_indicator`, `generate_diagnostic_report_docx`, and the `diagnose_bearing` and `diagnose_gear` prompts. The bearing results, `speed_check` and `asset_history` inside other tools are experimental too. Before version 1.0 the other entries can also change; the changelog names every change.
+
+**Not validated:** no entry has been validated on real machines in operation. The bearing check did not pass the scientific acceptance tests set for it. The change assessment of the asset health ledger was tested on synthetic, steady-speed sequences only.
+
 ## Signal Lifecycle (5)
 
 | Tool | Description |
