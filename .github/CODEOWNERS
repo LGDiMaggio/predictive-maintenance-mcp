@@ -1,0 +1,83 @@
+# Paths that always need the owner's review. The routine-path gate excludes the same paths
+# (.github/scripts/mandate_gate.py, EXCLUDED); a test keeps the two lists equal.
+
+# Scientific criteria and evidence
+/benchmarks/ @LGDiMaggio
+/src/asset_ledger/assessment* @LGDiMaggio
+/src/asset_ledger/comparability* @LGDiMaggio
+/src/decision_support/advisory* @LGDiMaggio
+/src/decision_support/alerts* @LGDiMaggio
+/src/decision_support/diagnosis_pipeline* @LGDiMaggio
+/src/decision_support/statements* @LGDiMaggio
+/src/diagnostics/ @LGDiMaggio
+/src/prognostics/trend_analyzer* @LGDiMaggio
+/tests/fixtures/t2/ @LGDiMaggio
+/tests/test_diagnostic_invariants.py @LGDiMaggio
+
+# Security: package entry points, path handling and the modules that call it, call origin, network, file
+# access, agent configuration, and the tests that hold them
+/.claude/ @LGDiMaggio
+/src/__init__* @LGDiMaggio
+/src/__main__* @LGDiMaggio
+/src/asset_ledger/service* @LGDiMaggio
+/src/asset_ledger/store* @LGDiMaggio
+/src/config* @LGDiMaggio
+/src/document_reader* @LGDiMaggio
+/src/file_text* @LGDiMaggio
+/src/mcp_tools/ @LGDiMaggio
+/src/path_safety* @LGDiMaggio
+/src/rag* @LGDiMaggio
+/src/report_generator* @LGDiMaggio
+/src/server* @LGDiMaggio
+/src/signal_acquisition/ @LGDiMaggio
+/src/signal_import/ @LGDiMaggio
+/tests/test_audit_security.py @LGDiMaggio
+/tests/test_document_reader.py @LGDiMaggio
+/tests/test_file_text.py @LGDiMaggio
+/tests/test_network_file_access.py @LGDiMaggio
+/tests/test_security_paths.py @LGDiMaggio
+
+# CI, release and supply chain
+/.dockerignore @LGDiMaggio
+/.github/ @LGDiMaggio
+/Caddyfile @LGDiMaggio
+/Dockerfile* @LGDiMaggio
+/MANIFEST.in @LGDiMaggio
+/codecov.yml @LGDiMaggio
+/docker-compose.yml @LGDiMaggio
+/docker/ @LGDiMaggio
+/pyproject.toml @LGDiMaggio
+/scripts/ @LGDiMaggio
+/server.json @LGDiMaggio
+/setup_claude.ps1 @LGDiMaggio
+/setup_venv.py @LGDiMaggio
+/smithery.yaml @LGDiMaggio
+/tests/conftest* @LGDiMaggio
+/tests/test_ci_gates.py @LGDiMaggio
+/tests/test_workflow_policy.py @LGDiMaggio
+/tests/test_workflows.py @LGDiMaggio
+/tools/ @LGDiMaggio
+/uv.lock @LGDiMaggio
+/validate_server.py @LGDiMaggio
+
+# Public contract and model-facing text
+/.claude-plugin/ @LGDiMaggio
+/EXAMPLES.md @LGDiMaggio
+/INSTALL.md @LGDiMaggio
+/README.md @LGDiMaggio
+/docs/ @LGDiMaggio
+/plugin/ @LGDiMaggio
+/src/models* @LGDiMaggio
+/tests/fixtures/plugin_content_digest.json @LGDiMaggio
+/tests/fixtures/plugin_frozen/ @LGDiMaggio
+/tests/fixtures/tool_output_schemas.json @LGDiMaggio
+
+# Disclosure, publication and data
+/SECURITY.md @LGDiMaggio
+/data/ @LGDiMaggio
+/models/ @LGDiMaggio
+/resources/ @LGDiMaggio
+
+# The gate's own tests
+/tests/test_mandate_gate.py @LGDiMaggio
+/tests/test_mandate_workflows.py @LGDiMaggio
