@@ -87,8 +87,8 @@ def test_the_operator_guide_carries_the_approved_text(paragraph):
 )
 def test_the_changelog_entry_is_the_approved_one(paragraph):
     text = (REPO_ROOT / "CHANGELOG.md").read_text("utf-8")
-    unreleased = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    assert _flat(paragraph) in _flat(unreleased)
+    shipped = text.split("\n## [0.14.0]", 1)[1].split("\n## [", 1)[0]
+    assert _flat(paragraph) in _flat(shipped)
 
 
 def test_the_guide_points_to_the_refusals_name_for_it():

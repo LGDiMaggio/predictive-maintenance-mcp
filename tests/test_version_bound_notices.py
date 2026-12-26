@@ -10,14 +10,16 @@ synthetic copies, so every rule is shown to report what it guards:
 * **The version notices.** The INSTALL.md section ``## Which Version to Install``
   and the plugin README section ``## Prerequisites`` name only the published
   versions that keep the single-record fault type behaviour
-  (``NOTICE_VERSIONS``). Each section's notice names every one of them; the
+  (``NOTICE_VERSIONS``). Each section's notice names every one of them, and the
   sentence that gives the main branch's development version matches
-  ``pyproject.toml``; and a ``server.json`` version newer than every notice
-  version fails, so a release of the main branch forces these texts to be
-  rewritten.
+  ``pyproject.toml``. The governed sections say how to install the server, so they
+  are rewritten once a release is published and its installation checked: the
+  release build may keep its last development version in that sentence, and the
+  next development version on the main branch fails until the texts are rewritten.
 
-The README and Pages copies of the notice are outside this guard: they carry
-the same approved text and change in the same edit as the governed sections.
+The README and Pages copies of the notice are outside this guard. The README is
+the package's page on PyPI and cannot be corrected there, so both change with
+the release itself.
 
 The guard cannot see a publication on PyPI: the main branch keeps its own
 version number while a patch of an earlier line is published from another
@@ -124,6 +126,17 @@ def ledger_marker_violations(
     ]
 
 
+def names_the_main_version(sentences: list[str], main_version: str) -> bool:
+    """Whether the main branch's sentence fits the version this tree builds.
+
+    Between releases it names exactly that version. A release build may still name
+    a development version of the same release, or have no sentence.
+    """
+    if ".dev" in main_version:
+        return sentences == [main_version]
+    return [s.split(".dev")[0] for s in sentences] in ([], [main_version])
+
+
 def notice_violations(
     name: str,
     notice_section: str | None,
@@ -136,7 +149,7 @@ def notice_violations(
         return [f"{name}: section {heading!r} not found"]
     problems = []
     sentences = MAIN_VERSION_SENTENCE_RE.findall(notice_section)
-    if sentences != [main_version]:
+    if not names_the_main_version(sentences, main_version):
         problems.append(
             f"{name}: the main branch's version sentence names {sentences}, but "
             f"pyproject.toml says {main_version}"
@@ -163,13 +176,13 @@ def notice_violations(
 
 
 def main_version_violations(
-    main_version: str, notice_versions: tuple[str, ...]
+    released: str, notice_versions: tuple[str, ...], built: str
 ) -> list[str]:
-    """A main-branch version past every notice version means the notices are stale."""
+    """Development after a release past every notice version means stale notices."""
     newest = max(notice_versions, key=_version_key)
-    if _version_key(main_version) > _version_key(newest):
+    if built != released and _version_key(released) > _version_key(newest):
         return [
-            f"server.json says {main_version}, newer than every notice version "
+            f"server.json says {released}, newer than every notice version "
             f"{notice_versions}: rewrite or remove the version-bound notices"
         ]
     return []
@@ -200,7 +213,8 @@ def test_version_notices_follow_the_notice_versions(name):
 
 
 def test_main_branch_version_is_not_past_the_notices():
-    assert main_version_violations(_server_version(), NOTICE_VERSIONS) == []
+    released, built = _server_version(), _build_version()
+    assert main_version_violations(released, NOTICE_VERSIONS, built) == []
 
 
 # ---------------------------------------------------------------------------
@@ -232,34 +246,35 @@ _NOTICE_SECTION = (
 )
 
 
+#: The two sets as they are while the ledger tools are unreleased.
+_BEFORE = (RELEASED_TOOLS - LEDGER_TOOLS, UNRELEASED_TOOLS | LEDGER_TOOLS)
+
+
 class TestLedgerMarkerChecker:
     def test_clean_section_is_green(self):
-        assert (
-            ledger_marker_violations(_LEDGER_SECTION, RELEASED_TOOLS, UNRELEASED_TOOLS)
-            == []
-        )
+        assert ledger_marker_violations(_LEDGER_SECTION, *_BEFORE) == []
 
     def test_a_missing_section_is_reported(self):
-        problems = ledger_marker_violations(None, RELEASED_TOOLS, UNRELEASED_TOOLS)
+        problems = ledger_marker_violations(None, *_BEFORE)
         assert problems and "no '## Asset Health Ledger' section" in problems[0]
 
     def test_a_deleted_marker_is_reported(self):
         without = _LEDGER_SECTION.replace(UNRELEASED_MARKER, "Ledger")
-        problems = ledger_marker_violations(without, RELEASED_TOOLS, UNRELEASED_TOOLS)
+        problems = ledger_marker_violations(without, *_BEFORE)
         assert problems and "does not state" in problems[0]
 
     def test_a_stale_marker_is_reported(self):
+        released, unreleased = _BEFORE
         problems = ledger_marker_violations(
-            _LEDGER_SECTION,
-            RELEASED_TOOLS | LEDGER_TOOLS,
-            UNRELEASED_TOOLS - LEDGER_TOOLS,
+            _LEDGER_SECTION, released | LEDGER_TOOLS, unreleased - LEDGER_TOOLS
         )
         assert problems and "still states" in problems[0]
 
     def test_a_split_set_is_reported_with_the_tools_named(self):
         moved = frozenset({"get_asset_history"})
+        released, unreleased = _BEFORE
         problems = ledger_marker_violations(
-            _LEDGER_SECTION, RELEASED_TOOLS | moved, UNRELEASED_TOOLS - moved
+            _LEDGER_SECTION, released | moved, unreleased - moved
         )
         assert (
             problems and "split" in problems[0] and "get_asset_history" in problems[0]
@@ -338,9 +353,14 @@ class TestNoticeChecker:
         problems = notice_violations("INSTALL.md", without, NOTICE_VERSIONS, _DEV)
         assert any("no notice paragraph" in problem for problem in problems), problems
 
-    @pytest.mark.parametrize("built", [f"{_NEXT}.dev1", _NEXT])
+    def test_a_release_build_may_keep_its_last_development_version(self):
+        problems = notice_violations(
+            "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, _NEXT
+        )
+        assert problems == []
+
+    @pytest.mark.parametrize("built", [f"{_NEXT}.dev1", "99.0.0", "99.0.0.dev0"])
     def test_a_main_version_sentence_off_the_build_version_is_reported(self, built):
-        # A release build (no suffix) also outdates the sentence.
         problems = notice_violations(
             "INSTALL.md", _NOTICE_SECTION, NOTICE_VERSIONS, built
         )
@@ -365,9 +385,13 @@ class TestNoticeChecker:
 
 
 class TestMainVersionChecker:
-    def test_a_main_version_past_the_notices_is_reported(self):
-        problems = main_version_violations(_NEXT, NOTICE_VERSIONS)
+    def test_development_after_a_release_past_the_notices_is_reported(self):
+        problems = main_version_violations(_NEXT, NOTICE_VERSIONS, "99.0.0.dev0")
         assert problems and "newer than every notice version" in problems[0]
 
+    def test_the_release_build_itself_passes(self):
+        assert main_version_violations(_NEXT, NOTICE_VERSIONS, _NEXT) == []
+
     def test_the_newest_notice_version_passes(self):
-        assert main_version_violations(NOTICE_VERSIONS[-1], NOTICE_VERSIONS) == []
+        newest = NOTICE_VERSIONS[-1]
+        assert main_version_violations(newest, NOTICE_VERSIONS, _DEV) == []

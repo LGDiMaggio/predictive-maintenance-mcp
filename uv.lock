@@ -2010,7 +2010,7 @@ wheels = [
 
 [[package]]
 name = "predictive-maintenance-mcp"
-version = "0.14.0.dev0"
+version = "0.14.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp", extra = ["cli"] },

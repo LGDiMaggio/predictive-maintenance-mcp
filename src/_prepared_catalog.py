@@ -11,7 +11,7 @@ CATALOG = r"""
  "key": {
   "mcp": "2.3.0",
   "mcp-types": "2.3.0",
-  "predictive-maintenance-mcp": "0.14.0.dev0",
+  "predictive-maintenance-mcp": "0.14.0",
   "pydantic": "2.12.0",
   "pydantic-core": "2.41.1"
  },
