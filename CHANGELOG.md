@@ -1132,6 +1132,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is a precaution: our checks saw no such download by document search. To allow
   it, set `USE_HUB_KERNELS=YES`. The search model itself is still downloaded on
   first use.
+- **The server no longer starts when `PDM_PROJECT_DIR` names a folder that does
+  not exist.** It used to fall back, without a message, to the folder it was
+  started in, or to the clone for an editable install, and to read and write
+  signals, reports and the asset history there. It now stops and says why. An
+  unset or empty setting works as before. Before 1.0 this is a change of startup
+  behaviour: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
 - The installed package includes the bearing catalog, so

@@ -35,6 +35,7 @@ from .config import (
     get_import_dir,
     get_import_roots,
     get_ledger_dir,
+    project_dir_refusal,
 )
 
 logger = logging.getLogger(__name__)
@@ -823,6 +824,11 @@ def main():
         MCP_TRANSPORT=sse  MCP_HOST=0.0.0.0  MCP_PORT=8080
     """
     args = build_parser().parse_args()
+    # First of all: over stdio the server answers before its tools load, and
+    # everything below reads or creates folders under the project root.
+    wrong_folder = project_dir_refusal()
+    if wrong_folder is not None:
+        raise SystemExit(wrong_folder)
     in_background = args.transport == "stdio" and not _tools.ready
     if in_background:
         unusable = _prepared.refusal()
