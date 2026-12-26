@@ -19,7 +19,7 @@ The complete endpoint reference for the Predictive Maintenance MCP server: every
 | Tool | Description |
 |------|-------------|
 | `analyze_fft` | Frequency spectrum with automatic peak detection |
-| `analyze_envelope` | Envelope analysis for bearing fault detection (default band 500–5000 Hz) |
+| `analyze_envelope` | Envelope analysis for bearing frequencies (default band 500–5000 Hz) |
 | `analyze_statistics` | Time-domain features (RMS, kurtosis, crest factor) |
 | `extract_features_from_signal` | Segmented statistical feature extraction |
 | `compute_power_spectral_density` | Power spectral density (Welch method) |
@@ -101,7 +101,7 @@ Delimited-text exports (`.csv`, `.txt`) with a header, a units row, a preamble o
 
 | Prompt | Description |
 |--------|-------------|
-| `diagnose_bearing` | Complete bearing fault diagnostic decision tree |
+| `diagnose_bearing` | Guided bearing check: lines, severity and next step (experimental) |
 | `diagnose_gear` | Gear spectrum inspection (experimental) |
 | `quick_diagnostic_report` | Fast health screening |
 | `guided_signal_import` | Step-by-step import of a text export: inspect, confirmations, validation, statements, import (unreleased: main branch only) |
