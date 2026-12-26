@@ -507,6 +507,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `declare_measurement_point` and `declare_healthy_baseline` still read it as
   no value, because they store what they receive. The supported range is
   unchanged: `mcp>=2.0.0,<3.0.0`.
+- **Two limits now come with the results they apply to.** A severity assessed from a
+  signal says that components near either edge of the evaluation band read too low,
+  so the zone can be better than it should be. `assess_severity`,
+  `diagnose_vibration`, `generate_diagnostic_report`, `generate_iso_report` and
+  `assess_shaft_fault_evidence` state it. A direct RMS velocity reading passes no band
+  filter and does not state it. A change assessment of the asset history says that it
+  was tested only on synthetic, steady-speed sequences and has not been validated on
+  real machines. `assess_asset_change`, `diagnose_vibration` and
+  `generate_diagnostic_report` state it. No value, zone or classification changes.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or

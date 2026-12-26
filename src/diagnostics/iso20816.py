@@ -35,6 +35,15 @@ THRESHOLD_PROVENANCE = (
     "the A/B boundary is kept here for practitioner familiarity."
 )
 
+#: The limit of every severity computed from a signal. The band filter runs
+#: forward and backward, so it halves a component at a band edge (its -3 dB
+#: corner, applied twice), and the zone follows the reduced velocity. A direct
+#: RMS velocity reading passes no filter and does not carry this sentence.
+BAND_EDGE_NOTE = (
+    "Components near either edge of the evaluation band read too low (about half "
+    "at the edge itself), so the zone can be better than it should be."
+)
+
 #: Standard gravity, m/s^2 per g (ISO 80000-3). The single source for the
 #: g -> m/s^2 conversion; the asset ledger's unit comparisons import it.
 G_TO_M_S2 = 9.80665
@@ -307,7 +316,7 @@ def assess_severity_raw(
     Returns:
         Dict with zone, severity, RMS velocity, boundaries, the REAL
         integration band used (``frequency_range``), and the threshold
-        provenance note.
+        provenance note followed by :data:`BAND_EDGE_NOTE`.
 
     Raises:
         ValueError: If the machine group/support combination is invalid,
@@ -395,7 +404,7 @@ def assess_severity_raw(
         "original_unit": original_unit,
         "operating_speed_rpm": operating_speed_rpm,
         "machine_power_kw": machine_power_kw,
-        "threshold_provenance": THRESHOLD_PROVENANCE,
+        "threshold_provenance": f"{THRESHOLD_PROVENANCE} {BAND_EDGE_NOTE}",
     }
 
 
