@@ -191,6 +191,44 @@ A backup of the ledger is a copy of its directory. Deleting the history of one a
 
 ---
 
+## For Claude Code Users
+
+The [plugin](plugin/README.md) adds skills, commands and agents. It does not install or register the server, so do that once.
+
+1. Clone the repository and install the server. You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+   ```bash
+   git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+   cd predictive-maintenance-mcp
+   uv sync --locked
+   ```
+
+2. In the same folder, register the server under the name `predictive-maintenance`. The plugin's agent finds the tools only under that name.
+
+   Windows (PowerShell):
+
+   ```powershell
+   claude mcp add --scope user predictive-maintenance "$PWD\.venv\Scripts\predictive-maintenance-mcp.exe" -e "PDM_PROJECT_DIR=$PWD"
+   ```
+
+   macOS and Linux (not yet tested there):
+
+   ```bash
+   claude mcp add --scope user predictive-maintenance "$PWD/.venv/bin/predictive-maintenance-mcp" -e "PDM_PROJECT_DIR=$PWD"
+   ```
+
+3. Start `claude` in the same folder, confirm that you trust the folder, and type `/mcp`. It should show `predictive-maintenance` as connected.
+
+**Failed to connect?** The first start after installing or restarting the computer can take longer than the 30 seconds Claude Code waits. Choose the server in `/mcp`, then Reconnect. To give it more time, set `MCP_TIMEOUT` in the terminal before you start Claude Code: `$env:MCP_TIMEOUT = "120000"` in PowerShell, `export MCP_TIMEOUT=120000` in Bash.
+
+**"Connection closed"?** The server stopped at start, for example because `PDM_PROJECT_DIR` names a folder that does not exist. Claude Code keeps the reason in its log for the server. On Windows, open `%LOCALAPPDATA%\claude-cli-nodejs\Cache`, then the folder named after the one you started `claude` in, then `mcp-logs-predictive-maintenance`.
+
+**Slow first answer?** The server loads its libraries before the first analysis after a start, which can take half a minute or more. Later analyses do not wait for this.
+
+No version on PyPI can run every workflow of the plugin yet: see [Server versions](plugin/README.md#server-versions).
+
+---
+
 ## For Developers
 
 ### Install Development Dependencies

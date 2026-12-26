@@ -471,6 +471,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `get_signal_info`, `list_signals` and `get_signal_imports` show the
   statement with the speed it describes. The server records it as given and
   does not verify it, and no analysis result depends on it.
+- INSTALL.md explains how to register the server in Claude Code for the plugin, which does not install or register it.
 
 ### Changed
 - **`analyze_fft` lists spectral lines instead of the 20 largest bins.**

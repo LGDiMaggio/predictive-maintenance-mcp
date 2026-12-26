@@ -35,6 +35,8 @@ Before a workflow starts, the plugin compares the tools it needs with the tools 
 
 ## Installation
 
+The plugin does not install or register the server. Register it first, under the name `predictive-maintenance`: see [For Claude Code Users](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#for-claude-code-users).
+
 ### From Marketplace
 
 ```shell
@@ -47,11 +49,7 @@ Before a workflow starts, the plugin compares the tools it needs with the tools 
 ### Local Development
 
 ```shell
-/plugin marketplace add .
-/plugin install predictive-maintenance@predictive-maintenance-marketplace
-
-# Optional: test only the plugin subdirectory marketplace
-/plugin marketplace add ./plugin
+/plugin marketplace add ./
 /plugin install predictive-maintenance@predictive-maintenance-marketplace
 ```
 
