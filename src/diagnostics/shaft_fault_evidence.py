@@ -70,7 +70,7 @@ import numpy as np
 from ..signal_acquisition.measurement import normalize_direction
 from ..signal_validation import InvalidInputError, validate_positive_finite
 from .bearing_claims import KNOWN_INAPPLICABLE
-from .iso20816 import assess_severity_raw
+from .iso20816 import BAND_EDGE_NOTE, assess_severity_raw
 from .shaft_orders import (
     DEFAULT_MAX_ORDER,
     DEFAULT_SPEED_TOLERANCE_PCT,
@@ -456,7 +456,7 @@ LIMITATIONS: tuple[str, ...] = (
     "labelled data from applicable machinery, so an observed pattern is reported as "
     "inconclusive.",
     "ISO 20816-3 severity is context: a zone grades overall vibration and identifies no "
-    "fault.",
+    f"fault. {BAND_EDGE_NOTE}",
     "The line test's 1 % family-wise false-alarm budget is nominal, not an empirically "
     "demonstrated guarantee. On seeded noise the realized rate was about 0.3 to 0.4 % "
     "without a located 1x line and 1.33 % (95 % interval 0.95 to 1.81 %) for chance "

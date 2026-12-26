@@ -507,6 +507,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `declare_measurement_point` and `declare_healthy_baseline` still read it as
   no value, because they store what they receive. The supported range is
   unchanged: `mcp>=2.0.0,<3.0.0`.
+- **Two limits now come with the results they apply to.** A severity assessed from a
+  signal says that components near either edge of the evaluation band read too low,
+  so the zone can be better than it should be. `assess_severity`,
+  `diagnose_vibration`, `generate_diagnostic_report`, `generate_iso_report` and
+  `assess_shaft_fault_evidence` state it. A direct RMS velocity reading passes no band
+  filter and does not state it. A change assessment of the asset history says that it
+  was tested only on synthetic, steady-speed sequences and has not been validated on
+  real machines. `assess_asset_change`, `diagnose_vibration` and
+  `generate_diagnostic_report` state it. No value, zone or classification changes.
 - **Anomaly predictions check the signal's sampling rate and unit against the
   model.** `predict_anomalies` and `generate_pca_visualization_report` now
   refuse a signal whose stored sampling rate or declared unit is missing or
@@ -1169,6 +1178,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0.7972 g at 107.539 Hz, interpolated between bins; ratio of the line to the
   envelope mean 0.791". The largest bin alone, corrected for the window, reads
   0.694 g.
+- **The Word report prints the velocity and every section it is given.**
+  `generate_diagnostic_report_docx` printed a velocity of 0.000 mm/s when it received
+  the result of `assess_severity`, and left out sections whose names it did not know,
+  although its reply listed them. It now prints that velocity, or says that none was
+  given, and prints other sections under their own names. The reply lists only the
+  sections that are in the document.
 - **`analyze_envelope` no longer fails on a record of zeros.** A record of
   zeros raised a division error, and a constant record listed peaks of
   numerical residue with levels above 0 dB. Both now return a result with no

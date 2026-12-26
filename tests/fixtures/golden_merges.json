@@ -447,7 +447,7 @@
       "rms_velocity": 11.0624,
       "severity_level": "Unacceptable",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "zone": "D",
       "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage."
     },
@@ -462,7 +462,7 @@
       "rms_velocity": 11.3404,
       "severity_level": "Unacceptable",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "zone": "D",
       "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage."
     },
@@ -637,7 +637,7 @@
       "signal_id": "golden_iso",
       "status": "assessed",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "unit_conversion_performed": true,
       "zone": "D",
       "zone_description": "Vibration severity may cause damage."
@@ -657,7 +657,7 @@
       "signal_id": "golden_iso",
       "status": "assessed",
       "support_type": "flexible",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "unit_conversion_performed": true,
       "zone": "D",
       "zone_description": "Vibration severity may cause damage."
@@ -677,7 +677,7 @@
       "signal_id": "golden_vel3",
       "status": "assessed",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
       "unit_conversion_performed": false,
       "zone": "C",
       "zone_description": "Unsatisfactory for long-term operation."

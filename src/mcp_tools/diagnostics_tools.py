@@ -99,6 +99,7 @@ from ..diagnostics.shaft_orders import (
 )
 from ..diagnostics.speed_check import speed_check_block as _speed_check_block
 from ..diagnostics.iso20816 import (
+    BAND_EDGE_NOTE,
     assess_severity_raw,
     classify_zone,
     describe_zone,
@@ -702,7 +703,12 @@ async def assess_severity(
                 "BC": custom["alarm"],
                 "CD": custom["danger"],
             },
-            "threshold_provenance": _CUSTOM_THRESHOLD_PROVENANCE,
+            # The caller's limits replace the ISO table, not the band filter.
+            "threshold_provenance": (
+                _CUSTOM_THRESHOLD_PROVENANCE
+                if signal_id is None
+                else f"{_CUSTOM_THRESHOLD_PROVENANCE} {BAND_EDGE_NOTE}"
+            ),
         }
 
     logger.info(
