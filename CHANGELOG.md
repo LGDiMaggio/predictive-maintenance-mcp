@@ -1178,6 +1178,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0.7972 g at 107.539 Hz, interpolated between bins; ratio of the line to the
   envelope mean 0.791". The largest bin alone, corrected for the window, reads
   0.694 g.
+- **The Word report prints the velocity and every section it is given.**
+  `generate_diagnostic_report_docx` printed a velocity of 0.000 mm/s when it received
+  the result of `assess_severity`, and left out sections whose names it did not know,
+  although its reply listed them. It now prints that velocity, or says that none was
+  given, and prints other sections under their own names. The reply lists only the
+  sections that are in the document.
 - **`analyze_envelope` no longer fails on a record of zeros.** A record of
   zeros raised a division error, and a constant record listed peaks of
   numerical residue with levels above 0 dB. Both now return a result with no

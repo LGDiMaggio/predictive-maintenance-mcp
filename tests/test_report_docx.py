@@ -7,11 +7,16 @@ Covers:
 - Empty sections
 - File path sanitization (no path traversal)
 - Missing python-docx graceful error
+- What the document holds, and that the reply lists nothing else
 """
+
+import asyncio
 
 import pytest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
+
+from _word_report import write_real, write_stand_in
 
 # Check availability before importing
 try:
@@ -21,6 +26,7 @@ try:
 except ImportError:
     HAS_DOCX = False
 
+from predictive_maintenance_mcp.mcp_tools import diagnostics_tools
 from predictive_maintenance_mcp.report_generator import (
     save_diagnostic_report_docx,
     REPORTS_DIR,
@@ -161,3 +167,63 @@ def test_missing_docx_raises():
                 signal_file="test.csv",
                 sections={"statistics": {"RMS": 1.0}},
             )
+
+
+# ── What the document holds ───────────────────────────────────────────────
+
+
+@pytest.fixture(params=[write_stand_in, write_real], ids=["stand-in", "python-docx"])
+def write(request, monkeypatch, tmp_path):
+    """The writer with a recording document, and with python-docx if present."""
+    return lambda sections: request.param(sections, monkeypatch, tmp_path)
+
+
+class TestWhatTheDocumentHolds:
+    def test_a_severity_result_keeps_its_velocity(self, write):
+        """The tool's description says `iso` is the output of assess_severity."""
+        severity = asyncio.run(
+            diagnostics_tools.assess_severity(AsyncMock(), rms_velocity_mm_s=6.0)
+        ).model_dump(mode="json")
+
+        texts, reply = write({"iso": severity})
+
+        assert "Zone D  —  Unacceptable  (RMS velocity: 6.000 mm/s)" in texts
+        assert reply["sections_included"] == ["iso"]
+
+    def test_the_velocity_is_the_given_one_or_not_given(self, write):
+        zone = {"zone": "B", "severity_level": "Acceptable"}
+        for given, printed in (
+            ({"rms_velocity_mm_s": 2.0}, "2.000 mm/s"),
+            ({"rms_velocity": 3.5}, "3.500 mm/s"),
+            ({"rms_velocity_mm_s": 0.0}, "0.000 mm/s"),
+            ({"rms_velocity_mm_s": None}, "not given"),
+            ({}, "not given"),
+        ):
+            texts, _ = write({"iso": {**zone, **given}})
+            assert f"Zone B  —  Acceptable  (RMS velocity: {printed})" in texts
+
+    def test_other_sections_come_last_under_their_own_names(self, write):
+        texts, reply = write(
+            {
+                "Summary": "Line at 107 Hz.",
+                "diagnosis": "Monitor the point.",
+                "Findings": "Second line at 215 Hz.",
+            }
+        )
+
+        assert texts[2:] == [
+            "Diagnostic Summary",
+            "Monitor the point.",
+            "Summary",
+            "Line at 107 Hz.",
+            "Findings",
+            "Second line at 215 Hz.",
+        ]
+        assert reply["sections_included"] == ["Summary", "diagnosis", "Findings"]
+
+    @pytest.mark.parametrize("name", ["statistics", "bearing_frequencies", "iso"])
+    def test_a_known_section_given_as_text_is_printed_too(self, write, name):
+        texts, reply = write({name: "Given as text.", "diagnosis": ""})
+
+        assert texts[2:] == [name, "Given as text."]
+        assert reply["sections_included"] == [name]

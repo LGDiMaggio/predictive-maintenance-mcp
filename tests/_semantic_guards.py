@@ -187,20 +187,24 @@ def renderer_section_keys(renderer_source: str) -> set[str]:
 _DICT_KEY_RE = re.compile(r"""["']([^"']+)["']\s*:""")
 
 
+def docx_example_keys(text: str, source: str) -> list[tuple[str, str]]:
+    """Each ``sections`` key of a documented DOCX call, as (place, key)."""
+    return [
+        (f"{source}:{line}", key)
+        for name, args, line in extract_calls(text)
+        if name == "generate_diagnostic_report_docx"
+        for key in _DICT_KEY_RE.findall(kwarg_values(args).get("sections", ""))
+    ]
+
+
 def unread_docx_keys(text: str, source: str, renderer_keys: Iterable[str]) -> list[str]:
     """DOCX ``sections`` keys in documented calls that the renderer never reads."""
     readable = set(renderer_keys)
-    found = []
-    for name, args, line in extract_calls(text):
-        if name != "generate_diagnostic_report_docx":
-            continue
-        sections = kwarg_values(args).get("sections", "")
-        found.extend(
-            f"{source}:{line}: sections key {key!r}"
-            for key in _DICT_KEY_RE.findall(sections)
-            if key not in readable
-        )
-    return found
+    return [
+        f"{place}: sections key {key!r}"
+        for place, key in docx_example_keys(text, source)
+        if key not in readable
+    ]
 
 
 #: Sentences the plugin uses to say a capability may be missing from the
