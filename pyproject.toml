@@ -123,11 +123,10 @@ predictive_maintenance_mcp = "src"
 "predictive_maintenance_mcp.bearing_catalogs" = ["common_bearings_catalog.json"]
 
 [project.optional-dependencies]
+# Reads PDF manuals; pypdf is also a core dependency. What builds the API
+# documentation is in the docs-build dependency group below, not here.
 docs = [
     "pypdf>=7.3.1",
-    "sphinx>=7.0",
-    "sphinx-rtd-theme>=2.0",
-    "sphinx-autodoc-typehints>=2.0",
 ]
 ml = [
     "scikit-learn>=1.4",
@@ -164,7 +163,7 @@ sse = [
 forecast-chronos2 = [
     "chronos-forecasting==2.3.2",
     "torch>=2.13,<2.15",
-    "transformers>=5.14,<5.21",
+    "transformers>=5.14,<5.28",
 ]
 full = [
     "predictive-maintenance-mcp[docs,ml,viz,vector-search,ocr,docx,pdf,sse]",
@@ -190,6 +189,20 @@ dev = [
     # the same reason -- a skip is a green tick that checked nothing.
     "pyyaml>=6.0",
 ]
+
+# Builds the API documentation (docs/conf.py). A dependency group, not an extra:
+# it is not part of the published package, so no install of the server and not
+# the image brings it in. Python 3.13 or later, because the Sphinx releases for
+# older Pythons require a docutils with known vulnerabilities.
+[dependency-groups]
+docs-build = [
+    "sphinx>=9.2",
+    "sphinx-rtd-theme>=3.1.1",
+    "sphinx-autodoc-typehints>=3.17",
+]
+
+[tool.uv.dependency-groups]
+docs-build = { requires-python = ">=3.13" }
 
 [tool.black]
 line-length = 88

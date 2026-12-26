@@ -1105,6 +1105,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value of one spectrum bin, and not to read a small modulation depth or a missing history
   as a sign of good condition. The two envelope readings of a history are not mixed in one
   series. Text only: no tool and no result changes (plugin 1.5.18).
+- The `docs` extra, and so `full` and the Docker image, no longer installs
+  Sphinx and docutils. They build the API documentation and the server never
+  uses them. For development they are now in the `docs-build` dependency
+  group, which needs Python 3.13 or later:
+  `uv sync --python 3.13 --group docs-build`.
+  Everything that reads and searches manuals or writes reports is still
+  installed by the same extras.
+- The project's lock file and the Docker image move transformers from 5.14.1 to
+  5.27.1, which includes the fix for CVE-2026-145808, a flaw in the
+  `transformers serve` command. The server does not use that command. The
+  `forecast-chronos2` extra now accepts transformers 5.14 to 5.27; the
+  projections of the test requests are the same numbers as before.
+- Document search with the `vector-search` extra now sets `USE_HUB_KERNELS=NO`,
+  unless the operator has set that variable. From version 5.25, transformers can
+  download compiled code for a model from the Hugging Face Hub and run it. This
+  is a precaution: our checks saw no such download by document search. To allow
+  it, set `USE_HUB_KERNELS=YES`. The search model itself is still downloaded on
+  first use.
 
 ### Fixed
 - The installed package includes the bearing catalog, so
@@ -1478,6 +1496,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The project's lock file and the Docker image move from pypdf 6.21.4 to
   7.4.2. Since pypdf 7.2, the text of a table row stays on one line instead of
   one line per cell.
+- **Example 4 in `EXAMPLES.md` no longer orders a bearing replacement within a
+  week from one recording.** It now explains how to read each result and quotes
+  the next step and the recommendations that the server returns: none of them
+  asks for a replacement or sets a deadline. Example 7 no longer calls a fault
+  confirmed.
+- **Figures in three examples of `EXAMPLES.md` are corrected.** Example 3 now
+  has the server's ISO zone limits for group 2 machines on rigid supports (1.4,
+  2.8 and 4.5 mm/s), which put its 1.8 mm/s in Zone B. Example 7 has the ball
+  spin frequency and the catalog pitch diameter that the server returns, and
+  the maintenance intervals of the test manual. Example 1 no longer says that
+  one spectrum confirms a healthy bearing.
 
 ## [0.13.0] - 2026-08-14
 
