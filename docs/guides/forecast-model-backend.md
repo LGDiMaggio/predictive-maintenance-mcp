@@ -12,7 +12,7 @@ The chronos2 backend of forecast_asset_indicator projects one indicator series w
 - 478 MB of model files.
 - About 0.7 GB more server memory once the model is used.
 
-The forecast-chronos2 extra pins chronos-forecasting 2.3.2 and accepts torch 2.13 or 2.14 and transformers 5.14 to 5.20. These ranges are compatibility boundaries, not a statement that every version in them was tested; each result's provenance records the versions actually used. If a different version is installed, the chronos2 backend refuses with a remedy, and the naive and seasonal_naive backends keep working.
+The forecast-chronos2 extra pins chronos-forecasting 2.3.2 and accepts torch 2.13 or 2.14 and transformers 5.14 to 5.27. These ranges are compatibility boundaries, not a statement that every version in them was tested; each result's provenance records the versions actually used. If a different version is installed, the chronos2 backend refuses with a remedy, and the naive and seasonal_naive backends keep working.
 
 In a lock file that resolves all extras together, such as this project's uv.lock, these bounds also hold the torch and transformers versions used with the full extra until the supported range is widened. A plain pip install of the full extra is not affected.
 

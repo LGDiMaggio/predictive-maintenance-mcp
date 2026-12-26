@@ -24,8 +24,8 @@ registry-sourced packages are emitted: the project itself and any editable,
 path, directory, git or virtual source have no PyPI advisory data to query.
 
 uv.lock is a universal lock. When resolution forks by Python version, one
-name appears once per fork (today ``sphinx`` and ``sphinx-autodoc-typehints``),
-and each entry lists the forks it belongs to under ``resolution-markers``.
+name appears once per fork, and each entry lists the forks it belongs to
+under ``resolution-markers``.
 Those markers are joined with ``or`` into a PEP 508 marker on the pin, so on
 any interpreter exactly one pin per name applies; pip-audit evaluates markers
 before its duplicate-name check. An empty result is an error: an audit of

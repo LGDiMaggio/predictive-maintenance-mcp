@@ -1105,6 +1105,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value of one spectrum bin, and not to read a small modulation depth or a missing history
   as a sign of good condition. The two envelope readings of a history are not mixed in one
   series. Text only: no tool and no result changes (plugin 1.5.18).
+- The `docs` extra, and so `full` and the Docker image, no longer installs
+  Sphinx and docutils. They build the API documentation and the server never
+  uses them. For development they are now in the `docs-build` dependency
+  group, which needs Python 3.13 or later:
+  `uv sync --python 3.13 --group docs-build`.
+  Everything that reads and searches manuals or writes reports is still
+  installed by the same extras.
+- The project's lock file and the Docker image move transformers from 5.14.1 to
+  5.27.1, which includes the fix for CVE-2026-145808, a flaw in the
+  `transformers serve` command. The server does not use that command. The
+  `forecast-chronos2` extra now accepts transformers 5.14 to 5.27; the
+  projections of the test requests are the same numbers as before.
+- Document search with the `vector-search` extra now sets `USE_HUB_KERNELS=NO`,
+  unless the operator has set that variable. From version 5.25, transformers can
+  download compiled code for a model from the Hugging Face Hub and run it. This
+  is a precaution: our checks saw no such download by document search. To allow
+  it, set `USE_HUB_KERNELS=YES`. The search model itself is still downloaded on
+  first use.
 
 ### Fixed
 - **`analyze_fft` and `analyze_envelope` state the amplitude of each listed

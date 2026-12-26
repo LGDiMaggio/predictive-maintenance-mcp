@@ -346,6 +346,10 @@ pip install predictive-maintenance-mcp[full]
 | `full` | All of the above | Install all optional features at once. |
 
 > **Note**: `vector-search` pulls in PyTorch (~2 GB). For lightweight installs, skip it — TF-IDF keyword search works well for technical documentation.
+>
+> **Downloads**: the first semantic search downloads the search model, `all-MiniLM-L6-v2`, from the Hugging Face Hub. From version 5.25, transformers can also download compiled code for a model and run it. The server keeps that off by setting `USE_HUB_KERNELS=NO`; to allow it, set `USE_HUB_KERNELS=YES` in the server's environment. The setting does not stop the download of the search model.
+>
+> This is a precaution. With transformers 5.25.1 and 5.27.1, on a simulated graphics card and with all connections blocked, document search asked for no compiled code, with or without the setting. It was not checked on a real graphics card.
 
 ### Development Dependencies
 - `pytest>=8.0.0` - Testing

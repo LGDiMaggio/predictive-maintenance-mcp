@@ -136,8 +136,8 @@ class TestAvailability:
             ("torch", "2.12.1+cpu", ">=2.13,<2.15"),
             ("torch", "2.15.0rc1", ">=2.13,<2.15"),
             ("torch", "not-a-version", ">=2.13,<2.15"),
-            ("transformers", "5.21.0", ">=5.14,<5.21"),
-            ("transformers", "5.13.2", ">=5.14,<5.21"),
+            ("transformers", "5.28.0", ">=5.14,<5.28"),
+            ("transformers", "5.13.2", ">=5.14,<5.28"),
             ("chronos-forecasting", "2.3.1", "==2.3.2"),
             ("chronos-forecasting", "2.4.0", "==2.3.2"),
         ],
@@ -153,7 +153,7 @@ class TestAvailability:
     @pytest.mark.parametrize(
         "versions",
         [
-            {"torch": "2.14.1+cpu", "transformers": "5.20.2"},
+            {"torch": "2.14.1+cpu", "transformers": "5.27.1"},
             {"torch": "2.13.0", "transformers": "5.14.0"},
             {"chronos-forecasting": "2.3.2+local"},
         ],

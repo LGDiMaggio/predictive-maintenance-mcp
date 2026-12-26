@@ -7,11 +7,17 @@ Covers:
 - DocumentIndex (TF-IDF backend — always available)
 - Index build, query, save/load round-trip
 - Edge cases: empty text, single-chunk docs, min_score filtering
+- Compiled model code from the Hugging Face Hub stays off unless the operator asks
 """
+
+import importlib.util
+import os
+import sys
 
 import pytest
 from unittest.mock import patch
 
+from predictive_maintenance_mcp import rag
 from predictive_maintenance_mcp.rag import (
     chunk_text,
     chunk_text_by_paragraphs,
@@ -234,3 +240,59 @@ class TestDocumentIndexTFIDF:
 def test_backend_name_returns_string():
     name = backend_name()
     assert name in ("faiss", "tfidf")
+
+
+# ── Compiled model code from the Hugging Face Hub ───────────────────────────
+
+KERNELS = "USE_HUB_KERNELS"
+
+
+@pytest.fixture
+def load_rag(tmp_path, monkeypatch):
+    """Import rag.py afresh with stand-ins for the optional search packages.
+
+    Returns the value of the variable while sentence_transformers was being
+    imported, and its value afterwards. Older transformers versions read it
+    only during that import.
+    """
+    (tmp_path / "faiss.py").write_text("", encoding="utf-8")
+    (tmp_path / "sentence_transformers.py").write_text(
+        f"import os\nSEEN = os.environ.get({KERNELS!r})\n"
+        "class SentenceTransformer: pass\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+
+    def load(operator_value):
+        # Setting before deleting lets monkeypatch restore a name that was absent.
+        for name in ("faiss", "sentence_transformers"):
+            monkeypatch.setitem(sys.modules, name, None)
+            monkeypatch.delitem(sys.modules, name)
+        monkeypatch.setenv(KERNELS, "")
+        monkeypatch.delenv(KERNELS)
+        if operator_value is not None:
+            monkeypatch.setenv(KERNELS, operator_value)
+        spec = importlib.util.spec_from_file_location(
+            "predictive_maintenance_mcp._rag_afresh", rag.__file__
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        assert module.backend_name() == "faiss"
+        return sys.modules["sentence_transformers"].SEEN, os.environ.get(KERNELS)
+
+    return load
+
+
+class TestHubKernels:
+
+    def test_downloads_are_off_when_the_operator_set_nothing(self, load_rag):
+        _, afterwards = load_rag(None)
+        assert afterwards == "NO"
+
+    def test_the_variable_is_set_before_the_model_library_is_imported(self, load_rag):
+        during_import, _ = load_rag(None)
+        assert during_import == "NO"
+
+    def test_only_a_missing_value_is_filled_in(self, load_rag):
+        values = [load_rag(value) for value in (None, "YES", "NO")]
+        assert values == [("NO", "NO"), ("YES", "YES"), ("NO", "NO")]
