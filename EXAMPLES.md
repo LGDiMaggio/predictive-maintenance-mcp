@@ -1,6 +1,6 @@
 # Machinery Diagnostics - Complete Examples
 
-> **Some sample answers below come from an earlier version.** Examples 4 and 7 call a bearing fault detected or confirmed, and Example 4 advises replacing the bearing, from one recording. One recording cannot establish a bearing fault or its type. Today the server says what the evidence is consistent with, and asks for a comparison or other independent evidence.
+> **Some figures and response formats below come from an earlier version, so your results can differ.** One recording cannot establish a bearing fault or its type. The server says what the evidence is consistent with, and asks for a comparison or other independent evidence.
 
 This guide provides step-by-step examples of complete diagnostic workflows using the Machinery Diagnostics MCP Server.
 
@@ -99,7 +99,7 @@ This creates:
 ### Expected Outcome
 ✅ Identified shaft rotation frequency (25 Hz) and harmonics  
 ✅ No unusual frequencies detected  
-✅ Vibration spectrum confirms healthy baseline operation  
+✅ Starting point for later comparison: one spectrum does not show whether the bearing is healthy  
 ✅ Professional HTML report generated in `reports/` directory  
 ✅ LLM understood signal was analyzed using 1.0s random segment (default)
 
@@ -265,15 +265,15 @@ ISO evaluation uses the FULL signal to calculate RMS (not segments).
 {
   "rms_velocity": 1.8,
   "unit": "mm/s",
-  "severity_zone": "A",
+  "severity_zone": "B",
   "machine_group": 2,
   "support_type": "rigid",
   "thresholds": {
-    "zone_A_B": 2.3,
-    "zone_B_C": 3.5,
-    "zone_C_D": 5.5
+    "zone_A_B": 1.4,
+    "zone_B_C": 2.8,
+    "zone_C_D": 4.5
   },
-  "interpretation": "New machine condition - acceptable",
+  "interpretation": "Acceptable for unrestricted long-term operation.",
   "signal_duration": 6.0
 }
 ```
@@ -281,10 +281,10 @@ ISO evaluation uses the FULL signal to calculate RMS (not segments).
 **Step 3: Interpret zones**
 
 ```
-Zone A (🟢): 0 - 2.3 mm/s     → New machine condition (CURRENT: 1.8 mm/s)
-Zone B (🟡): 2.3 - 3.5 mm/s   → Acceptable for long-term operation
-Zone C (🟠): 3.5 - 5.5 mm/s   → Unsatisfactory, short-term operation only
-Zone D (🔴): > 5.5 mm/s       → Unacceptable, damage may occur
+Zone A (🟢): 0 - 1.4 mm/s     → New machine condition
+Zone B (🟡): 1.4 - 2.8 mm/s   → Acceptable for long-term operation (CURRENT: 1.8 mm/s)
+Zone C (🟠): 2.8 - 4.5 mm/s   → Unsatisfactory, short-term operation only
+Zone D (🔴): > 4.5 mm/s       → Unacceptable, damage may occur
 ```
 
 **Step 4: Generate ISO compliance report**
@@ -318,28 +318,28 @@ Measurement:
 - Signal Duration: 6.0 seconds
 - Analysis: Full signal RMS (ISO standard requires complete signal)
 - RMS Velocity: 1.8 mm/s
-- Severity Zone: A (Green)
-- Status: NEW MACHINE CONDITION
+- Severity Zone: B (Yellow)
+- Status: ACCEPTABLE
 
 Classification:
 - Machine Group: 2 (Medium machine, 15-300 kW)
 - Support Type: Rigid
-- Zone A Threshold: 0 - 2.3 mm/s
+- Zone B Range: 1.4 - 2.8 mm/s
 
 Result:
-✅ Baseline measurement within Zone A (optimal condition)
+✅ Measurement in Zone B (acceptable for long-term operation)
 ✅ Suitable as reference for future condition monitoring
-✅ No action required
+✅ The zone describes the overall vibration level only
 
 Recommendation:
 - Use this measurement as baseline for future comparisons
-- Monitor quarterly for trend analysis
-- Re-evaluate if RMS increases by >0.5 mm/s
+- Continue regular vibration monitoring
+- Above 2.8 mm/s the server reports Zone C and recommends planning an inspection
 ```
 
 ### Expected Outcome
 ✅ ISO 20816-3 compliance documented  
-✅ Baseline measurement in Zone A (optimal)  
+✅ Measurement in Zone B (acceptable)  
 ✅ Reference established for future monitoring  
 ✅ Professional HTML report generated in `reports/` directory  
 ✅ LLM communicated that ISO uses full signal RMS (not segments)
@@ -401,111 +401,66 @@ FFT and Envelope will use 1.0s random segments by default.
 ISO will use the full 3.0s signal for RMS calculation.
 ```
 
-**Step 2: Workflow executes automatically**
+**Step 2: The workflow runs its calls**
 
-The `diagnose_bearing` prompt performs 6 steps:
+The `diagnose_bearing` prompt leads the LLM through these calls. This example shows how to read the results. It gives no figures for this recording.
 
-```
-📋 STEP 1: Parameter Validation
-✅ All required parameters present
-✅ Bearing frequencies verified from metadata
-✅ Signal duration: 3.0 seconds
-✅ FFT/Envelope will use 1.0s random segments
-✅ ISO will use full 3.0s signal
+| Call | What it returns | How to read it |
+|------|-----------------|----------------|
+| `assess_severity` | RMS velocity and ISO zone, from the full signal | The overall vibration level, not the state of the bearing |
+| `analyze_statistics` | RMS, crest factor and kurtosis | Screening only: these values name no fault type |
+| `analyze_fft` | The strongest lines of the spectrum | Look for the shaft speed (25 Hz) and its harmonics |
+| `check_bearing_faults` | A line test at the four bearing frequencies, with an `outcome` and a `claim` | The bearing evidence of this workflow |
+| `generate_maintenance_recommendations` | The recommendation for the ISO zone | Pass it on as written |
 
-📊 STEP 2: ISO 20816-3 Severity Evaluation
-Machine parameters:
-- Group 2: Medium machine (15-300 kW) ✅
-- Support: Rigid ✅
+**Step 3: Read the bearing result**
 
-ISO Result (full signal RMS):
-- RMS Velocity: 4.2 mm/s
-- Zone: C (Orange)
-- Interpretation: Unsatisfactory - plan maintenance immediately
+One recording cannot confirm a bearing fault or name its type. With `outcome: indicated`, one bearing line stands above the noise, with further lines that support it. The server then gives this `next_step`:
 
-🔍 STEP 3: FFT Analysis (1.0s random segment)
-Primary frequencies detected:
-- 25 Hz: Shaft rotation (1500 RPM)
-- 50 Hz: 2× shaft (normal harmonic)
-- 118.875 Hz: BPFI (⚠️ INNER RACE FAULT!)
-- 237.75 Hz: 2×BPFI (strong harmonic)
+> Confirm with an earlier measurement of the same machine under comparable conditions (for example the measurement point's history through get_asset_history), an independently established reference or other independent evidence. Without such a measurement or reference, record this measurement, with its indicators, operating conditions and uncertainty, as an initial reference for future comparisons; it may already contain the observed line, and it cannot corroborate itself.
 
-📈 STEP 4: Envelope Analysis (1.0s random segment)
-Envelope spectrum peaks:
-- 118.875 Hz: Strong peak (BPFI) - magnitude 0.91
-- 237.75 Hz: 2×BPFI harmonic - magnitude 0.58
-- 356.625 Hz: 3×BPFI harmonic - magnitude 0.34
+With `outcome: several_types`, lines at more than one bearing frequency stand out and none is singled out. The next step is a comparison too.
 
-🎯 STEP 5: Fault Pattern Recognition
-Pattern Match:
-- Peak at BPFI: ✅ CONFIRMED (118.875 Hz)
-- Harmonics present: ✅ YES (2×, 3×BPFI clearly visible)
-- Sidebands: ✅ Modulation sidebands at ±25 Hz (shaft frequency)
-- Pattern: Localized inner race defect with load-dependent modulation
+**Step 4: Read the recommendation**
 
-Diagnosis: INNER RACE BEARING FAULT (Variable Load Condition)
+The ISO zone decides the recommendation. For Zones A and B it is, with urgency `low`:
 
-💡 STEP 6: Recommendations
+> Continue regular vibration monitoring.
 
-FAULT DETECTED: Inner Race Bearing Defect
-Severity: HIGH (Zone C + Strong BPFI pattern + Harmonics)
+For Zone C it is, with urgency `high`:
 
-Immediate Actions:
-1. ⚠️ URGENT: Schedule bearing replacement within 1 week
-2. Reduce operating speed and load immediately
-3. Implement daily vibration monitoring
-4. Prepare spare bearing and maintenance crew
+> An inspection of the machine should be planned to find the source of the vibration. This reading sets no deadline. The person responsible for the machine decides, with operating context this server does not have, such as the machine's duty and history.
 
-Short-term (1-2 weeks):
-5. Perform bearing replacement during next available window
-6. Inspect bearing visually for fault confirmation
-7. Document fault characteristics for root cause analysis
-
-Long-term Actions:
-8. Investigate root cause:
-   - Check lubrication quality and quantity
-   - Verify bearing installation (preload, alignment)
-   - Review operating conditions (load cycles, temperature)
-9. Improve predictive maintenance procedures
-10. Consider automated condition monitoring system
-
-Safety Notes:
-⚠️ Variable load conditions accelerate fault progression
-⚠️ Monitor closely - fault may deteriorate rapidly
-⚠️ Prepare for emergency shutdown if vibration increases
-```
+[Tip 10](#tip-10-safety-first) covers Zone D. No recommendation asks for a bearing replacement or sets a deadline. Plan bearing work only from the inspection or other evidence that establishes the fault and its extent.
 
 ### Diagnosis Summary
 
-| Aspect | Finding | Severity |
-|--------|---------|----------|
-| ISO 20816-3 | Zone C (4.2 mm/s) | 🟠 Unsatisfactory |
-| FFT Analysis | BPFI at 118.875 Hz + harmonics | 🔴 Fault confirmed |
-| Envelope | Strong BPFI (0.91) + 2×, 3× harmonics | 🔴 Advanced stage |
-| Modulation | Sidebands at ±25 Hz | 🔴 Load-sensitive fault |
-| Fault Type | Inner race defect | 🔴 Critical |
-| Recommendation | Replace within 1 week | ⚠️ URGENT |
+| Aspect | What this workflow can say | What it cannot say |
+|--------|----------------------------|--------------------|
+| ISO 20816-3 | The zone of the overall vibration level | Where the vibration comes from |
+| Bearing line test | Which bearing frequencies stand out | That the bearing is damaged: a bearing in good condition can show these lines too |
+| Fault type | Which types the evidence is consistent with | Which one it is, or that there is a fault |
+| Recommendation | The next step | A replacement or a deadline |
 
 ### Professional Reports Generated
 
 The workflow automatically creates HTML reports in `reports/` directory:
 - **FFT Report** (`fft_spectrum_real_train_InnerRaceFault_vload_1.html`)
-  - Shows shaft frequency (25 Hz), harmonics, and BPFI peak (118.875 Hz)
+  - Shows the spectrum with shaft frequency (25 Hz) and harmonics
 - **Envelope Report** (`envelope_analysis_real_train_InnerRaceFault_vload_1.html`)
   - Highlights BPFI with automatic bearing frequency markers
   - Displays filtered signal (2-8 kHz), envelope, and spectrum
 - **ISO Report** (`iso_20816_real_train_InnerRaceFault_vload_1.html`)
-  - Zone C indication with color-coded severity chart
+  - Shows the ISO zone on a color-coded severity chart
 
 **No PNG files are generated**. For documentation, open HTML and export manually.
 
 ### Expected Outcome
-✅ Comprehensive diagnosis completed  
-✅ Fault localized to inner race (BPFI signature at 118.875 Hz)  
-✅ Severity assessed (HIGH/URGENT - Zone C + strong harmonics)  
-✅ Detailed action plan with timeline  
+✅ Overall vibration level placed in an ISO zone  
+✅ Bearing frequencies tested, with what the result shows and what it does not  
+✅ Next step named: a comparison or other independent evidence  
+✅ Recommendation passed on as the server wrote it  
 ✅ Professional HTML reports for documentation  
-✅ Root cause investigation guidance provided  
 ✅ LLM communicated analysis strategy (1.0s segments for FFT/Envelope, full signal for ISO)
 
 ---
@@ -1217,7 +1172,7 @@ Result:
   "shaft_frequency_hz": 24.58,
   "BPFO": 85.20,
   "BPFI": 136.05,
-  "BSF": 101.32,
+  "BSF": 50.66,
   "FTF": 9.47
 }
 ```
@@ -1235,13 +1190,15 @@ The system has a local catalog with common bearings (6205, 6206):
   "6205": {
     "num_balls": 9,
     "ball_diameter_mm": 7.94,
-    "pitch_diameter_mm": 34.55,
+    "pitch_diameter_mm": 39.04,
     "bore_mm": 25,
     "outer_diameter_mm": 52,
     "width_mm": 15
   }
 }
 ```
+
+The catalog's pitch diameter (39.04 mm) is not the one in this test manual (34.55 mm), so the two options give different frequencies. At 1475 RPM, the catalog geometry gives BPFO 88.13 Hz and BPFI 133.12 Hz. When two sources differ, use the bearing manufacturer's data.
 
 **Step 5: Read full manual for additional context**
 
@@ -1260,10 +1217,10 @@ Response (excerpt):
 ```
 MAINTENANCE SCHEDULE
 -------------------
-- Bearing lubrication: Every 6 months (lithium-based grease)
-- Mechanical seal inspection: Every 3 months
-- Impeller check: Annually
-- Alignment check: Every 12 months
+- Bearing lubrication: Every 6 months (use lithium-based grease)
+- Mechanical seal inspection: Every 12 months
+- Impeller inspection: Annually
+- Shaft alignment check: Every 18 months
 ...
 ```
 
@@ -1290,9 +1247,9 @@ Now combine manual data with signal analysis:
 ```
 1. Extract bearing info from manual: SKF 6205-2RS at 1475 RPM
 2. Calculate characteristic frequencies: BPFO = 85.20 Hz, BPFI = 136.05 Hz
-3. Analyze vibration signal: real_train/OuterRaceFault_1.csv
+3. Analyze a vibration signal recorded on this pump
 4. Compare envelope spectrum peaks with bearing frequencies
-5. Diagnose: Peak at 81.125 Hz matches BPFO → Outer race fault confirmed
+5. Report what the bearing check returns: one recording cannot confirm a fault
 ```
 
 ### Architecture: Hybrid Approach
