@@ -1,0 +1,618 @@
+[
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_001"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_002"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_003"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_004"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_005"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_006"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_007"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_008"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_009"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_010"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_011"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_012"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_013"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_014"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_015"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_016"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_017"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_018"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_019"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_020"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_021"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_022"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_023"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_024"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_025"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_026"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_027"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_028"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_029"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_030"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_031"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_032"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_033"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_034"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_035"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_036"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_037"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_038"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_039"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_040"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_041"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_042"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_043"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_044"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_045"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_046"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_047"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_048"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_049"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_050"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_051"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_052"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_053"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_054"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_055"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_056"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_057"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_058"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_059"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_060"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_061"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_062"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_063"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_064"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_065"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_066"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_067"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_068"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_069"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_070"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_071"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_072"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_073"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_074"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_075"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_076"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_077"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_078"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_079"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_080"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M01_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_081"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_082"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_083"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_084"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_085"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_086"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N09_M07_F10",
+    "fs_hz": 64000,
+    "nominal_rpm": 900,
+    "opaque_id": "pu_087"
+  },
+  {
+    "channel": "vibration_1",
+    "condition": "N15_M07_F04",
+    "fs_hz": 64000,
+    "nominal_rpm": 1500,
+    "opaque_id": "pu_088"
+  }
+]

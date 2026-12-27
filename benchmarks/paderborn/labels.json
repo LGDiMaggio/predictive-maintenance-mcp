@@ -1,0 +1,399 @@
+{
+  "bearings": {
+    "K001": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "K002": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "K003": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "K004": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "K005": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "K006": {
+      "damages": [],
+      "origin": "healthy",
+      "paper_rings": []
+    },
+    "KA01": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "trench (electrical discharge machining)"
+        }
+      ],
+      "origin": "artificial",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KA04": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KA15": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KA16": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 2,
+          "ring": "outer",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": 2,
+          "ring": "outer",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KA22": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KA30": {
+      "damages": [
+        {
+          "characteristic": "distributed",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer"
+      ]
+    },
+    "KB23": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": 2,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": 2,
+          "ring": "outer",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner",
+        "outer"
+      ]
+    },
+    "KB24": {
+      "damages": [
+        {
+          "characteristic": "distributed",
+          "extent": 3,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": null,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner",
+        "outer"
+      ]
+    },
+    "KB27": {
+      "damages": [
+        {
+          "characteristic": "distributed",
+          "extent": 1,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        },
+        {
+          "characteristic": "distributed",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "outer",
+        "inner"
+      ]
+    },
+    "KI01": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "trench (electrical discharge machining)"
+        }
+      ],
+      "origin": "artificial",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI04": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": null,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI14": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": null,
+          "ring": "outer",
+          "symptom": "particle-caused indentations"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI16": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 3,
+          "ring": "inner",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI17": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        },
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI18": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 2,
+          "ring": "inner",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    },
+    "KI21": {
+      "damages": [
+        {
+          "characteristic": "single point",
+          "extent": 1,
+          "ring": "inner",
+          "symptom": "pitting"
+        }
+      ],
+      "origin": "accelerated_life_test",
+      "paper_rings": [
+        "inner"
+      ]
+    }
+  },
+  "records": {
+    "pu_001": "KA30",
+    "pu_002": "K006",
+    "pu_003": "KI14",
+    "pu_004": "KA04",
+    "pu_005": "KA30",
+    "pu_006": "KB24",
+    "pu_007": "KI21",
+    "pu_008": "KA16",
+    "pu_009": "KI17",
+    "pu_010": "KB27",
+    "pu_011": "KB24",
+    "pu_012": "KI04",
+    "pu_013": "K004",
+    "pu_014": "KI01",
+    "pu_015": "KI21",
+    "pu_016": "K004",
+    "pu_017": "K005",
+    "pu_018": "KA16",
+    "pu_019": "K006",
+    "pu_020": "KI18",
+    "pu_021": "KI17",
+    "pu_022": "KA04",
+    "pu_023": "K001",
+    "pu_024": "KA15",
+    "pu_025": "K005",
+    "pu_026": "KA01",
+    "pu_027": "K004",
+    "pu_028": "KA22",
+    "pu_029": "KA15",
+    "pu_030": "KB23",
+    "pu_031": "K003",
+    "pu_032": "KB24",
+    "pu_033": "KA04",
+    "pu_034": "K006",
+    "pu_035": "KI16",
+    "pu_036": "K001",
+    "pu_037": "K006",
+    "pu_038": "KB27",
+    "pu_039": "KI04",
+    "pu_040": "KI14",
+    "pu_041": "KA01",
+    "pu_042": "KA22",
+    "pu_043": "KA22",
+    "pu_044": "KI16",
+    "pu_045": "KB27",
+    "pu_046": "KI01",
+    "pu_047": "K004",
+    "pu_048": "KI14",
+    "pu_049": "KA15",
+    "pu_050": "KI01",
+    "pu_051": "KA16",
+    "pu_052": "K002",
+    "pu_053": "KA30",
+    "pu_054": "KI01",
+    "pu_055": "KB23",
+    "pu_056": "KI16",
+    "pu_057": "KI17",
+    "pu_058": "K003",
+    "pu_059": "KA04",
+    "pu_060": "KA22",
+    "pu_061": "K001",
+    "pu_062": "K002",
+    "pu_063": "KI21",
+    "pu_064": "KI18",
+    "pu_065": "KI17",
+    "pu_066": "KI21",
+    "pu_067": "KI04",
+    "pu_068": "KI18",
+    "pu_069": "KA30",
+    "pu_070": "K001",
+    "pu_071": "KI16",
+    "pu_072": "K002",
+    "pu_073": "KA01",
+    "pu_074": "K005",
+    "pu_075": "KA16",
+    "pu_076": "KB23",
+    "pu_077": "K003",
+    "pu_078": "KB27",
+    "pu_079": "K002",
+    "pu_080": "KB24",
+    "pu_081": "KI14",
+    "pu_082": "KI18",
+    "pu_083": "K005",
+    "pu_084": "KI04",
+    "pu_085": "KA01",
+    "pu_086": "KB23",
+    "pu_087": "KA15",
+    "pu_088": "K003"
+  }
+}

@@ -63,9 +63,10 @@ reports/*.html
 !reports/.gitkeep
 
 # Benchmark datasets (download-on-demand from the official source, never
-# redistributed): raw .mat cache and converted opaque signals (CWRU)
+# redistributed): raw .mat cache and converted opaque signals (CWRU, Paderborn)
 data/cache/
 data/signals/cwru/
+data/signals/paderborn/
 
 # Asset health ledger: local append-only JSONL, one file per asset. Operator
 # data, never committed (override the location with PMM_LEDGER_DIR).

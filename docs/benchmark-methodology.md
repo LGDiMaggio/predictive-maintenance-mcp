@@ -12,6 +12,11 @@ position the tool as an autonomous diagnostician, and it does not measure LLM
 orchestration: only the deterministic pipeline (`diagnose_vibration` called as
 a library function) is under test.
 
+A second dataset group, the Paderborn (KAt) bearings, is being added. Its record
+selection, labels and scoring rules are fixed in
+[its own section](#paderborn-kat-group); it has no published results yet. Every
+result in this document is one of the CWRU group.
+
 ---
 
 ## What is measured
@@ -301,6 +306,165 @@ python -m benchmarks.cwru all
   disk scope. There is no built-in cleanup step: delete the
   `data/signals/cwru/` directory to remove them.
 
+## Paderborn (KAt) group
+
+A second dataset group, in [`benchmarks/paderborn/`](../benchmarks/paderborn/):
+ball bearings on another test rig, damaged by fatigue and by particles in
+accelerated life tests, not only by machining. This section fixes the records,
+the labels and the scoring rules. The results follow in a separate change.
+
+**This is a development benchmark.** Recordings of this dataset were already
+used while this project was developed, so results on them are not an independent
+validation.
+
+### Source, licence and download
+
+- **Source**: the
+  [Bearing DataCenter](https://mb.uni-paderborn.de/en/kat/research/bearing-datacenter)
+  of the Chair of Design and Drive Technology (KAt), Paderborn University,
+  described by Lessmeier et al. (2016): bearings of type 6203, four operating
+  conditions, twenty measurements of four seconds per bearing and condition,
+  vibration of the bearing housing sampled at 64 kHz. The server of the
+  university is the only address the downloader knows.
+- **Licence**: CC BY-NC 4.0. Whoever runs this group downloads the recordings
+  under that licence, for non-commercial use and with a citation (see
+  [References](#references)). This repository **redistributes no recording**: it
+  holds checksums, archive positions and the damage listed in the fact sheets.
+  CI downloads none either.
+- **Pins**: [`checksums.json`](../benchmarks/paderborn/checksums.json) holds the
+  SHA-256 and the size of every extracted `.mat` file, and of the packed part of
+  the archive it comes from. `python -m benchmarks.paderborn freeze` fetches
+  every recording again and compares it with both; if one differs, it says which
+  and writes nothing.
+- **Partial download**: the dataset is published as one RAR archive per bearing,
+  with 80 recordings each. Every recording is packed on its own, so the
+  downloader asks for the byte ranges of the recordings it needs, 184 MB instead
+  of 3.7 GB. Each part is compared with its pin before another program unpacks
+  it, and the unpacked file is compared before it is stored.
+- **Unpacking** needs one installed program that reads RAR archives: `bsdtar`,
+  `unrar`, or `7z` with its RAR codec. The `tar` of macOS and of Windows 10 or
+  later is `bsdtar`. The program is needed for this download only and is not a
+  dependency of the package.
+
+### Record selection
+
+The rule was fixed from the tables of the paper on 25 December 2026, before any
+recording was downloaded:
+
+- every bearing with real damage (Table 5, fourteen bearings) and every healthy
+  bearing (Table 7, six bearings);
+- of the artificially damaged bearings (Table 4) only `KA01` and `KI01`, whose
+  outer or inner ring carries a trench cut by electrical discharge machining,
+  as a control with one sharp, known defect per ring on the same rig;
+- all four operating conditions (Table 6), and for each the first of the twenty
+  measurements. The others repeat the same bearing under the same condition:
+  they would add records, not bearings.
+
+This gives 88 recordings of 22 bearings.
+
+### Labels
+
+The labelled fault types of a bearing are its damaged rings: outer ring BPFO,
+inner ring BPFI. Repeated damage on one ring is one fault type. The dataset has
+no damaged rolling elements or cages.
+
+The damaged rings are those that the **fact sheet** (PDF) in the archive of the
+bearing lists. For two bearings Table 5 of the paper names fewer:
+
+| Bearing | Table 5 of the paper | Fact sheet, first damage | Fact sheet, second damage |
+|---|---|---|---|
+| `KI04` | inner ring; combination "M" (multiple damage) | component "IR", symptom "Pitting", extent 1 | component "OR", symptom "particle-caused indentations", extent "n/a" |
+| `KI14` | inner ring; combination "M" (multiple damage) | component "IR", symptom "Pitting", extent 1 | component "OR", symptom "particle-caused indentations", extent "n/a" |
+
+The table describes a bearing by its largest damage. Both bearings therefore
+count as damaged on both rings here, like `KB23`, `KB24` and `KB27`, for which
+the paper names both rings itself. This was decided for all bearings alike on
+25 December 2026, twenty minutes after the selection and before any outcome of
+the bearing check was computed. `labels.json` keeps the rings of the paper in
+`paper_rings`, and the results give every affected count with both labels.
+
+**Strata, no grading**: the paper does not grade its recordings by how well a
+classical method can diagnose them, as Smith & Randall do for CWRU, and no other
+grading is used. The strata say how a bearing was damaged, not how hard its
+damage is to find:
+
+| Stratum | Bearings | Recordings | With the labels of the paper |
+|---|---|---|---|
+| Real damage, one ring | 9 | 36 | 11 bearings, 44 recordings |
+| Real damage, both rings | 5 | 20 | 3 bearings, 12 recordings |
+| Artificial damage | 2 | 8 | the same |
+| Healthy | 6 | 24 | the same |
+
+### Scoring rules
+
+Fixed on 25 December 2026, before the first measurement, except for the count
+with both label readings. That one was added on 27 December in the review of
+the proposal, when first results were known; it changes no other count.
+
+- **Same check, same criterion**: the system under test, the analyzer
+  parameters, the statistical policy and the hit criterion (a fault type hits
+  when its check is `supported`) are those of the CWRU group. Nothing is set or
+  tuned for this dataset.
+- **Bearings damaged on one ring**: the definitions of the
+  [CWRU group](#operational-metric-definitions).
+- **Bearings damaged on both rings**: three counts that add up to the recordings
+  of the stratum: both labelled types supported, exactly one of the two, and
+  neither. The same three counts are given for lines above the noise floor. What
+  the check reports (its outcome, its first candidate, a named fault) is right
+  when it is one of the labelled types.
+- **Wrong-type support** counts recordings on which a type that is not labelled
+  meets the hit criterion.
+- **Healthy bearings** give counts, never a rate.
+- **Recordings and bearings**: every count is given per recording and per
+  bearing, because four recordings of one bearing are not four independent
+  cases.
+- **Both label readings**: the counts of the two strata with real damage are
+  also given with the labels of the paper.
+- **Separate groups**: no number is computed over several strata or over both
+  datasets.
+- **Traceability**: the results name the commit they were measured with.
+
+### Shaft speed, bearing geometry and signal unit
+
+- **Shaft speed**: the check receives the nominal speed of the operating
+  condition, 900 or 1500 rpm. The measured mean speed of each of the 88
+  recordings lies within 0.1 % of it.
+- **Geometry**: the catalog entry of the 6203. The fact sheets give 8 balls of
+  6.75 mm on a pitch circle of 28.55 or 29.05 mm, depending on the manufacturer.
+  With these the lines of the two rings lie within 0.6 % of those of the catalog
+  entry; the check searches within 5 %.
+- **Signal unit**: none is declared. The files leave the unit field empty and the
+  paper names no unit. The pipeline then refuses the ISO 20816-3 block, which is
+  never scored; the bearing check compares lines with the noise floor around
+  them and needs no unit.
+- **Sampling rate**: the documented 64 kHz. In some files the time stamps run
+  slow for a stretch, so that the file holds more samples than four seconds
+  allow. The samples themselves are evenly spaced: counted in samples, the
+  frequency of the motor current follows the measured shaft speed in every one
+  of the 88 recordings. The importer ignores the stamps.
+
+### Blindness
+
+The dataset puts the damage into every name, `KA...` for the outer ring and
+`KI...` for the inner ring, down to the variable in the `.mat` file. There are
+therefore three tables: operational data (`records_ops.json`), archive positions
+(`locations.json`), which only the downloader reads, and labels (`labels.json`),
+which are for the scorer only. Signals carry opaque ids (`pu_001` to `pu_088`,
+numbered by checksum), and their companion file holds the sampling rate and
+nothing else. The guards, each with a test in which a leak turns it red, are in
+`tests/test_paderborn_benchmark_guards.py`, `..._records.py` and
+`..._import.py`.
+
+### Preparing the signals
+
+```bash
+python -m benchmarks.paderborn download
+python -m benchmarks.paderborn import
+```
+
+The recordings stay in `data/cache/paderborn/` and the converted signals in
+`data/signals/paderborn/`. Both are gitignored and stay until they are deleted.
+
 ## References
 
 - Smith, W.A., Randall, R.B. (2015). *Rolling element bearing diagnostics using
@@ -312,3 +476,19 @@ python -m benchmarks.cwru all
   Processing 169, 108732.
   DOI [10.1016/j.ymssp.2021.108732](https://doi.org/10.1016/j.ymssp.2021.108732)
 - CWRU Bearing Data Center: <https://engineering.case.edu/bearingdatacenter>
+- Lessmeier, C., Kimotho, J.K., Zimmer, D., Sextro, W. (2016). *Condition
+  monitoring of bearing damage in electromechanical drive systems by using motor
+  current signals of electric motors: a benchmark data set for data-driven
+  classification.* PHM Society European Conference 3(1).
+  DOI [10.36001/phme.2016.v3i1.1577](https://doi.org/10.36001/phme.2016.v3i1.1577)
+- Christian Lessmeier et al., KAt-DataCenter:
+  <https://mb.uni-paderborn.de/en/kat/research/bearing-datacenter>, Chair of
+  Design and Drive Technology, Paderborn University (licence CC BY-NC 4.0).
+- Lessmeier, C., Kimotho, J.K., Zimmer, D., Sextro, W. (2016). *Condition
+  monitoring of bearing damage in electromechanical drive systems by using motor
+  current signals of electric motors: a benchmark data set for data-driven
+  classification.* PHM Society European Conference 3(1).
+  DOI [10.36001/phme.2016.v3i1.1577](https://doi.org/10.36001/phme.2016.v3i1.1577)
+- Christian Lessmeier et al., KAt-DataCenter:
+  <https://mb.uni-paderborn.de/en/kat/research/bearing-datacenter>, Chair of
+  Design and Drive Technology, Paderborn University (licence CC BY-NC 4.0).
