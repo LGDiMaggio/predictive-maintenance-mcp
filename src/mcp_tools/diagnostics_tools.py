@@ -99,11 +99,11 @@ from ..diagnostics.shaft_orders import (
 )
 from ..diagnostics.speed_check import speed_check_block as _speed_check_block
 from ..diagnostics.iso20816 import (
-    BAND_EDGE_NOTE,
     assess_severity_raw,
     classify_zone,
     describe_zone,
     check_power_scope,
+    severity_limits,
 )
 from ..decision_support.alerts import check_custom_alert as _check_custom_alert
 from ..decision_support.anomaly_labels import health_label
@@ -584,9 +584,12 @@ async def assess_severity(
         machine_power_kw: Rated machine power, if known. Declared values
             below 15 kW are refused (out of ISO scope); None means
             unknown and is not refused.
-        rpm: Operating speed in RPM (signal route only: selects the 2 Hz
-            band lower edge below 600 RPM). Omit it when unknown; a given
-            value must be positive and finite on both routes.
+        rpm: Operating speed in RPM; below 600 RPM the band of the signal
+            route starts at 2 Hz instead of 10 Hz. When omitted, that route
+            uses the speed declared with the recording, then the nominal_rpm
+            of its measurement point; without either, the default band from
+            10 Hz, and frequency_range says so. A given value must be
+            positive and finite on both routes.
 
     Returns:
         VibrationSeverityResult (status='assessed') with zone, severity,
@@ -597,8 +600,8 @@ async def assess_severity(
         ValueError: On route misuse (both/neither inputs), undeclared
             signal unit, missing sampling rate, Nyquist below the ISO
             band, declared power below 15 kW, a negative or non-finite RMS,
-            invalid custom thresholds, or a given rpm that is not a positive
-            finite number.
+            invalid custom thresholds, a given rpm that is not a positive
+            finite number, or a declared speed that cannot be used.
     """
     if (signal_id is None) == (rms_velocity_mm_s is None):
         raise ValueError(
@@ -618,6 +621,7 @@ async def assess_severity(
     # speed must be one the caller could have measured.
     if rpm is not None:
         validate_rpm(rpm, source="the rpm parameter", optional=True)
+    speed_source: Optional[str] = None
 
     if signal_id is not None:
         # --- Stored-signal route (former evaluate_iso_20816 /
@@ -635,6 +639,17 @@ async def assess_severity(
                 f"signal_unit='g'|'m/s2'|'mm/s'|'m/s', overwrite=True) or "
                 f"add a 'signal_unit' field to the companion "
                 f"_metadata.json."
+            )
+
+        # Explicit rpm, else the declared speed as diagnose_vibration resolves
+        # it, else None: the default band, which would hide the vibration of a
+        # slow machine. An explicit rpm never reads the declared one.
+        declared_at = None
+        if rpm is None:
+            rpm, declared_at = declared_rpm(signal_id, info)
+        if rpm is not None:
+            speed_source = declared_speed_source(
+                info, rpm, point_nominal=declared_at == "point"
             )
         logger.info(
             f"Assessing severity for '{signal_id}' (group "
@@ -707,7 +722,7 @@ async def assess_severity(
             "threshold_provenance": (
                 _CUSTOM_THRESHOLD_PROVENANCE
                 if signal_id is None
-                else f"{_CUSTOM_THRESHOLD_PROVENANCE} {BAND_EDGE_NOTE}"
+                else f"{_CUSTOM_THRESHOLD_PROVENANCE} {severity_limits(rpm)}"
             ),
         }
 
@@ -727,6 +742,7 @@ async def assess_severity(
         unit_conversion_performed=unit_conversion,
         original_unit=original_unit,
         operating_speed_rpm=rpm,
+        operating_speed_source=speed_source,
         machine_power_kw=machine_power_kw,
         **zone_block,
     )
@@ -2909,7 +2925,14 @@ async def diagnose_vibration(
     else:
         axis, axis_source = _declared_axis(identity)
         iso_model = VibrationSeverityResult(
-            **{**iso_block, "axis": axis, "axis_source": axis_source}
+            **{
+                **iso_block,
+                "axis": axis,
+                "axis_source": axis_source,
+                "operating_speed_source": declared_speed_source(
+                    info, parameters.rpm, point_nominal=sources["rpm"] == "point"
+                ),
+            }
         )
 
     logger.info(

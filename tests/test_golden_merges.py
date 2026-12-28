@@ -62,6 +62,13 @@ maintenance soon.", "Immediate action required!"), because the zone entries of
 the recommendation table say what to do. The five ``zone_description`` values
 lost the same words; every other key and golden case is unchanged.
 
+Deliberate change (declared speed, 2026-12-28): ``frequency_range`` of a
+severity assessed without any speed no longer says "speed >= 600 RPM", which
+nobody stated, but "default band, no shaft speed used", and
+``threshold_provenance`` gained the sentence on the missing speed. The four
+golden cases without a speed changed in these words only; every reading, zone
+and boundary, and every other golden case, is unchanged.
+
 Deliberate change (2026-12-26): ``threshold_provenance`` of a severity assessed
 from a signal gained the sentence on components near the band edges. The five
 values gained the same sentence; every number, zone and other key is unchanged.

@@ -8,7 +8,7 @@ All templates are self-contained with inline CSS and use Plotly.js CDN for inter
 from html import escape
 from typing import Dict, List, Any, Optional
 
-from .diagnostics.iso20816 import BAND_EDGE_NOTE
+from .diagnostics.iso20816 import severity_limits
 
 
 def get_base_template(
@@ -770,6 +770,15 @@ def create_iso_report(
     </div>
     """
 
+    # The speed selected the band; a declared speed is never called measured.
+    speed = "No speed used"
+    if iso_result.get("operating_speed_rpm") is not None:
+        source = iso_result.get("operating_speed_source")
+        speed = (
+            f"{iso_result['operating_speed_rpm']:g} rpm, "
+            f"{'source not stated' if source == 'not_stated' else source}"
+        )
+
     # Info cards
     info_cards = f"""
     <div class="info-grid">
@@ -788,6 +797,14 @@ def create_iso_report(
         <div class="info-item">
             <div class="info-label">Support Type</div>
             <div class="info-value">{iso_result['support_type'].title()}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Evaluation Band</div>
+            <div class="info-value">{escape(iso_result['frequency_range'])}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Shaft Speed</div>
+            <div class="info-value">{speed}</div>
         </div>
     </div>
     """
@@ -820,7 +837,7 @@ def create_iso_report(
         <p style="font-size: 1.1rem; line-height: 1.8; color: var(--text-primary);">
             {iso_result['zone_description']}
         </p>
-        <p>{BAND_EDGE_NOTE}</p>
+        <p>{severity_limits(iso_result.get('operating_speed_rpm'))}</p>
     </div>
     """
 

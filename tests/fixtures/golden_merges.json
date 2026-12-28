@@ -441,13 +441,13 @@
       "boundary_bc": 2.8,
       "boundary_cd": 4.5,
       "color_code": "red",
-      "frequency_range": "10-1000 Hz (speed >= 600 RPM)",
+      "frequency_range": "10-1000 Hz (default band, no shaft speed used)",
       "machine_group": 2,
       "operating_speed_rpm": null,
       "rms_velocity": 11.0624,
       "severity_level": "Unacceptable",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.",
       "zone": "D",
       "zone_description": "SIGNAL CONVERTED: Acceleration (g) -> Velocity (mm/s). Vibration severity may cause damage."
     },
@@ -629,7 +629,7 @@
         "CD": 4.5
       },
       "color_code": "red",
-      "frequency_range": "10-1000 Hz (speed >= 600 RPM)",
+      "frequency_range": "10-1000 Hz (default band, no shaft speed used)",
       "machine_group": 2,
       "original_unit": "g",
       "rms_velocity_mm_s": 11.0624,
@@ -637,7 +637,7 @@
       "signal_id": "golden_iso",
       "status": "assessed",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.",
       "unit_conversion_performed": true,
       "zone": "D",
       "zone_description": "Vibration severity may cause damage."
@@ -649,7 +649,7 @@
         "CD": 11.0
       },
       "color_code": "red",
-      "frequency_range": "10-1000 Hz (speed >= 600 RPM)",
+      "frequency_range": "10-1000 Hz (default band, no shaft speed used)",
       "machine_group": 1,
       "original_unit": "g",
       "rms_velocity_mm_s": 11.0624,
@@ -657,7 +657,7 @@
       "signal_id": "golden_iso",
       "status": "assessed",
       "support_type": "flexible",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.",
       "unit_conversion_performed": true,
       "zone": "D",
       "zone_description": "Vibration severity may cause damage."
@@ -669,7 +669,7 @@
         "CD": 4.5
       },
       "color_code": "orange",
-      "frequency_range": "10-1000 Hz (speed >= 600 RPM)",
+      "frequency_range": "10-1000 Hz (default band, no shaft speed used)",
       "machine_group": 2,
       "original_unit": "mm/s",
       "rms_velocity_mm_s": 3.0108,
@@ -677,7 +677,7 @@
       "signal_id": "golden_vel3",
       "status": "assessed",
       "support_type": "rigid",
-      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be.",
+      "threshold_provenance": "Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.",
       "unit_conversion_performed": false,
       "zone": "C",
       "zone_description": "Unsatisfactory for long-term operation."

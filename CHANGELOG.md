@@ -1153,6 +1153,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behaviour: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
+- **Severity of slow machines.** `assess_severity` and `generate_iso_report` ignored
+  the shaft speed a recording declares. Below 600 rpm they then left out the vibration
+  below 10 Hz: a synthetic recording of 10 mm/s at 300 rpm read 0.05 mm/s, zone A
+  instead of zone D. Without an `rpm` argument they now use the speed declared with the
+  recording, then the nominal speed of its measurement point, as `diagnose_vibration`
+  does; an `rpm` you pass still wins. The new field `operating_speed_source` says whether
+  the speed was `measured`, `nominal`, `estimated` or `not_stated`, and the ISO report
+  shows the band and the speed. A declared speed that cannot be used is now refused, as
+  in the diagnosis. Without any speed the result names the default band from 10 Hz and
+  says that a slow machine can read far too low; it no longer says "speed >= 600 RPM".
+  If you rated a machine below 600 rpm without passing its speed, rate it again.
 - **Decimal commas.** `load_signal` read a CSV or TXT file with decimal commas as
   whole numbers, without a warning: `0,512` became `0`. It now refuses such a file
   and asks for the signal import, where you state the delimiter and the decimal
@@ -1349,9 +1360,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the user. The one-call `diagnose_vibration` examples leave the values of a
   declared measurement point to the server, relay `parameter_sources` and name
   the refusal when no speed is available from any source. The
-  `assess_severity` and `generate_iso_report` examples say that these tools do
-  not read a declared point and when the zone uses the default group 2 /
-  rigid. `generate_envelope_report` receives `rpm` only when the connected
+  `assess_severity` and `generate_iso_report` examples say when the zone uses
+  the default group 2 / rigid. `generate_envelope_report` receives `rpm` only when the connected
   server's tool lists it. A null `bearing_faults` block is reported as a
   bearing check that did not run. Example file paths no longer name missing
   sample files. Plugin version 1.4.0.

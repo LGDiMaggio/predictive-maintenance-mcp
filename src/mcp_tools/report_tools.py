@@ -613,9 +613,10 @@ async def generate_iso_report(
         signal_id: ID of the stored signal (from load_signal).
         machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW)
         support_type: 'rigid' or 'flexible'
-        rpm: Operating speed in RPM (optional; selects the ISO band's
-            lower edge below 600 RPM). Omit it when unknown; a given value
-            must be positive and finite.
+        rpm: Operating speed in RPM (optional; below 600 RPM the band starts
+            at 2 Hz instead of 10 Hz). When omitted, the declared speed is
+            used as in assess_severity. A given value must be positive and
+            finite.
         ctx: MCP context. Unused — see this module's docstring on logging.
 
     Returns:
@@ -651,6 +652,7 @@ async def generate_iso_report(
         "boundary_cd": sev.boundaries["CD"],
         "frequency_range": sev.frequency_range,
         "operating_speed_rpm": sev.operating_speed_rpm,
+        "operating_speed_source": sev.operating_speed_source,
         "threshold_provenance": sev.threshold_provenance,
     }
 
