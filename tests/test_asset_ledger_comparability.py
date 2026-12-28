@@ -989,6 +989,9 @@ PRODUCERS: dict[str, Callable[[], dict[str, Any]]] = {
         payload(sampling_rate=12800.0), point(), _context(reference(), point())
     ),
     "amplitude_not_physical": lambda: assess(payload(location="m.wav"), point()),
+    "text_reading_not_confirmed": lambda: assess(
+        payload(text_reading="not_confirmed"), point()
+    ),
     "timezone_not_declared": lambda: assess(payload(timezone_declared=False), point()),
     "timestamp_suspect": lambda: assess(payload(timestamp_suspect=True), point()),
     "timestamp_collision": lambda: assess(payload(), point(), timestamp_collision=True),

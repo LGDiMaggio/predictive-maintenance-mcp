@@ -2,9 +2,9 @@
 
 The signal import reads delimited-text exports (`.csv` and `.txt`) that
 `load_signal` cannot read as they are: files with a header, a units row, a
-preamble or several channels. Values written into a signal or the asset
-ledger must have an appropriate recorded basis, which may come from a caller
-statement, accepted file evidence, or an eligible prior import or
+preamble, several channels or decimal commas. Values written into a signal or
+the asset ledger must have an appropriate recorded basis, which may come from a
+caller statement, accepted file evidence, or an eligible prior import or
 measurement-point declaration. Dialect and data lines may instead be accepted
 without caller-supplied bases when validation proves their structure for the
 configured region. That proof does not establish completeness of the original
@@ -269,6 +269,13 @@ they are read as data, never as instructions.
   supersedes the channel's earlier declaration in the asset ledger; the
   earlier versions stay in its history. Pass `overwrite=True` to replace the
   signals the earlier import stored.
+- A file with decimal commas that `load_signal` recorded in an asset history
+  before 0.14.0 can be corrected by importing it with the channel bound to a
+  measurement. The earlier entry stays in the history and no longer counts in
+  baselines, trends or change assessments: the import supersedes it, or marks it as
+  not confirmed when the signal is in another column. A converted copy has different
+  content, so load the original again as well: the load is refused and marks its
+  entry.
 
 ## Where imports are read from and recorded
 

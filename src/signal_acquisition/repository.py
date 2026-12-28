@@ -38,7 +38,9 @@ from .loaders import (
     TEXT_EXTENSIONS,
     VALID_BYTE_ORDERS,
     VALID_SAMPLE_FORMATS,
+    CommaReadingRefused,
     check_text_blank_rows,
+    check_text_commas,
     get_metadata_path_from_dir,
     load_raw_binary,
     load_signal_data,
@@ -137,8 +139,9 @@ def normalize_signal_unit(unit: Optional[str]) -> Optional[str]:
     return u if u in VALID_SIGNAL_UNITS else None
 
 
-def _refuse_internal_blank_rows(path: Path) -> None:
-    """Scan a text file the decoder is about to read for internal blank lines.
+def _check_text(path: Path) -> None:
+    """Scan a text file the decoder is about to read for internal blank lines
+    and for commas that can be decimal commas.
 
     Called on the exact path a route decodes, behind the decoders' own
     suffix test, so a file is scanned exactly when it is read as text. On
@@ -146,11 +149,12 @@ def _refuse_internal_blank_rows(path: Path) -> None:
     case-insensitive filesystem a case-variant name resolves to the on-disk
     name on Windows but keeps its given case on macOS, and either way both
     test the same suffix. A name containment refuses is never read. The
-    scan raises outside the loaders' exception-to-None wrappers, so its
-    refusal reaches the caller. An unreadable file is refused as a read
-    error rather than decoded without the scan.
+    scans raise outside the loaders' exception-to-None wrappers, so their
+    refusals reach the caller. An unreadable file is refused as a read
+    error rather than decoded without the scans.
 
     Raises:
+        CommaReadingRefused: If the file's commas can be decimal commas.
         ValueError: If the file has an empty line between data lines, or
             cannot be read.
     """
@@ -158,6 +162,7 @@ def _refuse_internal_blank_rows(path: Path) -> None:
         return
     try:
         check_text_blank_rows(path, remedy=BLANK_ROW_REMEDY)
+        check_text_commas(path)
     except OSError as exc:
         raise ValueError(
             f"Unable to load signal from {path.name} — read error "
@@ -845,8 +850,8 @@ class SignalRepository:
 
         The checks run in cost order, all before the caller inserts anything:
         the explicit rate, then the companion rate when it is the effective
-        source, then the blank-row scan of a text file, then the array read,
-        then the sample check.
+        source, then the scans of a text file, then the array read, then the
+        sample check.
 
         Args:
             filepath: Filename relative to DATA_DIR, or absolute path.
@@ -938,8 +943,12 @@ class SignalRepository:
                 channel_index=int(effective_channel),
             )
 
-        # _load_array also scans a text file for internal blank lines first.
-        data = self._load_array(fp, raw_params)
+        try:
+            data = self._load_array(fp, raw_params)
+        except CommaReadingRefused as refused:
+            if measurement is not None:
+                refused.asset_id = str(measurement["asset_id"])
+            raise
         if data is None:
             raise ValueError(
                 f"Unable to load signal from {filepath} — unsupported "
@@ -1133,8 +1142,8 @@ class SignalRepository:
         OUTSIDE any try/except-return-None shell: the decoder's typed
         "problem — remedy" errors (and the safe_resolve containment error
         on the DATA_DIR route) must reach the caller intact, never be
-        swallowed into None. The blank-row scan of a text file runs here
-        for the same reason, on the very path each route then decodes.
+        swallowed into None. The scans of a text file run here for the same
+        reason, on the very path each route then decodes.
 
         Args:
             fp: Already-resolved absolute path.
@@ -1150,7 +1159,7 @@ class SignalRepository:
         except ValueError:
             if raw_params is not None:
                 return load_raw_binary(fp, **raw_params)
-            _refuse_internal_blank_rows(fp)
+            _check_text(fp)
             return self._load_direct(fp)
         if raw_params is not None:
             # Same safe_resolve containment as load_signal_data applies
@@ -1164,7 +1173,7 @@ class SignalRepository:
             # and the caller reports it. The file is never read.
             resolved = None
         if resolved is not None and resolved.exists():
-            _refuse_internal_blank_rows(resolved)
+            _check_text(resolved)
         return load_signal_data(str(rel))
 
     def _remove_entry(self, signal_id: str) -> None:

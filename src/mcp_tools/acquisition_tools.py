@@ -18,6 +18,8 @@ notifications; any fact a caller needs is carried by the return value.
 import itertools
 import logging
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -27,10 +29,15 @@ import pandas as pd
 from mcp.server.mcpserver import MCPServer, Context
 
 from .. import config
-from ..asset_ledger.service import LOAD_OUTCOME_KEYS, record_measurements
+from ..asset_ledger.service import (
+    LOAD_OUTCOME_KEYS,
+    mark_unconfirmed_reading,
+    record_measurements,
+)
 from ..asset_ledger.store import LedgerStore
 from ..config import DATA_DIR, get_ledger_dir
-from ..signal_acquisition.loaders import SUPPORTED_EXTENSIONS
+from ..signal_acquisition.loaders import CommaReadingRefused, SUPPORTED_EXTENSIONS
+from ..signal_acquisition.measurement import digest_file
 from ..signal_acquisition.repository import SignalRepository, get_repository
 from ..models import StoredSignalInfo
 from ..path_safety import gate_import_path, safe_resolve
@@ -121,6 +128,44 @@ def _record_in_ledger(repo: SignalRepository, infos: list[dict]) -> list[dict]:
             f"comparability {outcome['comparability']['grade']}"
         )
     return annotated
+
+
+def _refusal_with_mark(refused: CommaReadingRefused) -> ValueError:
+    """The refusal of a text file's commas, after marking the entry an
+    earlier load recorded from the same file: that entry may hold misread
+    values, so it stays in the history and stops counting. The message names
+    it, or says that it could not be marked."""
+    note = ""
+    try:
+        marked = mark_unconfirmed_reading(
+            digest_file(refused.path)[0],
+            store=LedgerStore(get_ledger_dir()),
+            assets=[refused.asset_id],
+        )
+    except (ValueError, OSError) as exc:
+        logger.warning("The earlier entry of a refused file was not marked: %s", exc)
+        note = (
+            f" An earlier entry of this file in the asset history, if there is "
+            f"one, could not be marked as not confirmed ({exc}). It still counts "
+            f"until this file is loaded again."
+        )
+    else:
+        if marked is not None:
+            note = (
+                f" Its earlier entry {marked[0]} of asset '{marked[1]}' is now "
+                f"marked as not confirmed: it stays in the history and no longer "
+                f"counts in baselines, trends or change assessments."
+            )
+    return ValueError(f"{refused}{note}")
+
+
+@contextmanager
+def _marking_refusals() -> Iterator[None]:
+    """Turn a refusal of a file's commas into the one that marks its entry."""
+    try:
+        yield
+    except CommaReadingRefused as refused:
+        raise _refusal_with_mark(refused) from None
 
 
 #: Process-local sequence for generated test-signal filenames — the Windows
@@ -412,18 +457,19 @@ async def load_signal(
                 "derive from each file's relative path. Load files "
                 "individually to assign custom ids."
             )
-        infos = repo.load_signals(
-            filepath,
-            sampling_rate=sampling_rate,
-            signal_unit=signal_unit,
-            overwrite=overwrite,
-            sample_format=sample_format,
-            byte_order=byte_order,
-            n_channels=n_channels,
-            channel_index=channel_index,
-            header_offset=header_offset,
-            scale_factor=scale_factor,
-        )
+        with _marking_refusals():
+            infos = repo.load_signals(
+                filepath,
+                sampling_rate=sampling_rate,
+                signal_unit=signal_unit,
+                overwrite=overwrite,
+                sample_format=sample_format,
+                byte_order=byte_order,
+                n_channels=n_channels,
+                channel_index=channel_index,
+                header_offset=header_offset,
+                scale_factor=scale_factor,
+            )
         ids = [i["signal_id"] for i in infos]
         logger.info(f"Loaded {len(infos)} signals: {ids}")
         undeclared = [i["signal_id"] for i in infos if not i.get("signal_unit")]
@@ -435,19 +481,20 @@ async def load_signal(
             )
         return [StoredSignalInfo(**i) for i in _record_in_ledger(repo, infos)]
 
-    info = repo.load_signal(
-        filepath,
-        signal_id=signal_id,
-        sampling_rate=sampling_rate,
-        signal_unit=signal_unit,
-        overwrite=overwrite,
-        sample_format=sample_format,
-        byte_order=byte_order,
-        n_channels=n_channels,
-        channel_index=channel_index,
-        header_offset=header_offset,
-        scale_factor=scale_factor,
-    )
+    with _marking_refusals():
+        info = repo.load_signal(
+            filepath,
+            signal_id=signal_id,
+            sampling_rate=sampling_rate,
+            signal_unit=signal_unit,
+            overwrite=overwrite,
+            sample_format=sample_format,
+            byte_order=byte_order,
+            n_channels=n_channels,
+            channel_index=channel_index,
+            header_offset=header_offset,
+            scale_factor=scale_factor,
+        )
     logger.info(
         f"Loaded signal '{info['signal_id']}': {info['num_samples']} samples, {info['size_bytes'] / 1024:.1f} KB"
     )
