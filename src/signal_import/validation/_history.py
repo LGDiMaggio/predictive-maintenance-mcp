@@ -20,6 +20,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Mapping, Optional
 
+from ...asset_ledger.comparability import (
+    reading_not_confirmed,
+    recorded_by_direct_load,
+)
 from ...asset_ledger.store import (
     EVENT_MEASUREMENT_RECORDED,
     EVENT_TYPES,
@@ -1030,6 +1034,17 @@ def _same_bytes(
     return found
 
 
+def _misread_commas(run: _Run, declaration: Mapping[str, Any]) -> bool:
+    """Whether this import reads decimal commas a direct load recorded as
+    column separators: importing a bound channel then marks that entry as not
+    confirmed."""
+    return (
+        run.interpretation["dialect"]["decimal"] == ","
+        and recorded_by_direct_load(declaration)
+        and not reading_not_confirmed(declaration)
+    )
+
+
 def _column_swap(
     run: _Run,
     identity: Mapping[str, Any],
@@ -1038,7 +1053,9 @@ def _column_swap(
     same_bytes: list[tuple[str, Mapping[str, Any]]],
 ) -> Optional[str]:
     """Another column of the same bytes recorded at this point and slot
-    (*same_bytes*: the asset's current measurements of these bytes)."""
+    (*same_bytes*: the asset's current measurements of these bytes). An entry
+    whose commas a direct load misread holds no slot: it is marked as not
+    confirmed, or this import marks it."""
     point_id = identity["measurement_point_id"]
     for mid, current in same_bytes:
         if mid == identity["measurement_id"]:
@@ -1048,6 +1065,8 @@ def _column_swap(
             declaration.get("measurement_point_id") != point_id
             or declaration.get("channel_index") == column
             or _slot(declaration) != _slot(identity)
+            or reading_not_confirmed(declaration)
+            or _misread_commas(run, declaration)
         ):
             continue
         other = _index_words(declaration.get("channel_index"))
@@ -1102,6 +1121,17 @@ def _prior_differs(
             ):
                 continue
             declaration = _mapping(current.get("declaration"))
+            if bound and mid not in reported and _misread_commas(run, declaration):
+                reported.add(mid)
+                run.issue(
+                    "prior_import_differs",
+                    "notice",
+                    f"Measurement {mid} was recorded from this file by a direct "
+                    f"load that did not read its decimal commas. This import marks "
+                    f"it as not confirmed; it stays in the history and no longer "
+                    f"counts.",
+                    field_path="dialect",
+                )
             recorded_format = declaration.get("import_format")
             differs = False
             recorded_rate = declaration.get("sampling_rate")

@@ -68,7 +68,11 @@ from typing import Any, Literal, NamedTuple, Optional, Union
 import numpy as np
 
 from .. import config
-from ..asset_ledger.service import IMPORT_DECLARED_BY, record_measurements
+from ..asset_ledger.service import (
+    IMPORT_DECLARED_BY,
+    mark_unconfirmed_reading,
+    record_measurements,
+)
 from ..asset_ledger.store import LedgerError, LedgerStore
 from ..file_text import LABEL_CHARS, FileText
 from ..path_safety import (
@@ -78,6 +82,7 @@ from ..path_safety import (
     validate_name_component,
 )
 from ..signal_acquisition.import_config import build_import_format, is_import_id
+from ..signal_acquisition.measurement import measurement_id_from_digest
 from ..signal_acquisition.repository import (
     DecodedChannel,
     SignalIdTaken,
@@ -880,6 +885,11 @@ class SignalImportService:
         ledger_outcomes = self._record_in_ledger(
             decoded, materialized, formats, validated.holders, decode.contract
         )
+        if validated.interpretation["dialect"]["decimal"] == "," and any(
+            outcome["ledger_status"] != "not_recorded"
+            for outcome in ledger_outcomes.values()
+        ):
+            notices.extend(self._mark_misread(decode.source_sha256, validated.holders))
         channels = []
         for item in decoded:
             outcome = ledger_outcomes.get(item.signal_id)
@@ -1193,6 +1203,33 @@ class SignalImportService:
             },
         )
         return {outcome["signal_id"]: outcome for outcome in outcomes}
+
+    def _mark_misread(
+        self, content_sha256: str, holders: Mapping[str, list[str]]
+    ) -> list[str]:
+        """Mark the entry a direct load recorded from this file before it read
+        decimal commas, so that it never counts beside the imported one."""
+        direct_holders = holders.get(measurement_id_from_digest(content_sha256, 0), [])
+        try:
+            marked = mark_unconfirmed_reading(
+                content_sha256, store=self.ledger, assets=direct_holders
+            )
+        except (ValueError, OSError) as exc:
+            logger.warning("The direct entry of an import was not marked: %s", exc)
+            return [
+                f"An earlier entry that a direct load recorded from this file, if "
+                f"there is one, could not be marked as not confirmed ({exc}). It "
+                f"may still count beside the imported measurement: repeat the "
+                f"import to mark it."
+            ]
+        if marked is None:
+            return []
+        return [
+            f"The earlier entry {marked[0]} of asset '{marked[1]}', which a direct "
+            f"load recorded from this file, is marked as not confirmed: it stays in "
+            f"the history and no longer counts in baselines, trends or change "
+            f"assessments."
+        ]
 
     def _ledger_disagreements(
         self,

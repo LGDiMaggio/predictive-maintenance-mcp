@@ -6,17 +6,18 @@ diagnostic-correctness finding and a fix XPASSes, which fails the strict run
 and asks for the marker to be removed (the convention of
 ``tests/test_diagnostic_invariants.py``):
 
-- ``load-signal-decimal-comma-truncated``: ``load_signal`` reads a
-  headerless decimal-comma CSV as two integer columns and keeps the first, so
-  ``0,5`` loads as ``0``. The import route reads such files exactly; the fix
-  of ``load_signal`` itself is its own change (plan, Deferred to Follow-Up
-  Work).
 - ``timebase-significant-digit-print-ties``: the time-base assessment's
   print-tie check covers fixed decimals only, so a uniform clock on print
   ties in a significant-digit print (``%.4g`` of mid-interval stamps) is
   still refused.
 
 Retired:
+
+- ``load-signal-decimal-comma-truncated`` (2026-12-28): ``load_signal``
+  refuses a decimal-comma file and names the signal import, which reads it
+  exactly; it no longer loads the whole parts. The test below stays as its
+  acceptance test. The other cases, and the malformed files that are still not
+  recognised, live in ``tests/test_text_commas.py``.
 
 - ``timebase-print-ties-misread`` (PR #108, owner decision 2026-11-04): a
   fixed-decimal column compatible with exact half-to-even rounding of one
@@ -45,24 +46,13 @@ DECIMAL_COMMA_SAMPLES = 10000
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=known_defect(
-        "load-signal-decimal-comma-truncated",
-        "load_signal reads a headerless decimal-comma CSV as the integer "
-        "parts of its samples",
-    ),
-)
 async def test_decimal_comma_csv_is_read_exactly_or_refused(sandbox_data_dir):
     """One second of samples written with a decimal comma (``0,512``,
     ``-0,731``, ...) either loads as those values or is refused for what it
     is; it must never load as their integer parts.
 
     Only a refusal that names the decimal comma or ``inspect_signal_file``
-    counts as the fix: any other refusal fails the test outright (it is not
-    the expected ``AssertionError``), so an unrelated new rule cannot XPASS
-    this tripwire while the truncation is still there."""
+    counts: any other refusal fails the test."""
     thousandths = [((n * 7919) % 2001) - 1000 for n in range(DECIMAL_COMMA_SAMPLES)]
     expected = np.array(thousandths, dtype=np.float64) / 1000
     text = "".join(f"{value:.3f}\n".replace(".", ",") for value in expected)

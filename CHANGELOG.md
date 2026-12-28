@@ -1153,6 +1153,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behaviour: the next release bumps MINOR, per the project's pre-1.0 rule.
 
 ### Fixed
+- **Decimal commas.** `load_signal` read a CSV or TXT file with decimal commas as
+  whole numbers, without a warning: `0,512` became `0`. It now refuses such a file
+  and asks for the signal import, where you state the delimiter and the decimal
+  mark. It does not guess: a file with a comma directly before a digit loads only
+  when all its lines have the same number of commas and one line shows that they
+  separate columns. A line shows it when the number after each comma has a sign or a
+  point (`12,-5`; `4.441,2.744`), or when it has a number such as `0.512`, whose point
+  is a decimal point for certain (`0.512,1`), but never when a comma on it can
+  separate thousands (`45,250.123`). So `load_signal` also refuses tables
+  whose first column it read correctly until now: whole numbers without such a line
+  (`5,034`; `12,-5,983`), numbers that can also be read with a thousands separator
+  (`4.663,1490`; `45,250.123`), such numbers and whole numbers beside a date or a time
+  (`5,10:15`), whole numbers in quotes (`"12",34`), and lines with different numbers
+  of columns. The signal import reads the first three; the last two need a new
+  export. No file loads with values
+  other than before. A few files are still not recognised and load with wrong
+  values, for example `1.485` for 1485; the adapter guide names the known forms.
+
+  All earlier versions have this defect. If you loaded a file with decimal
+  commas, import it and repeat the analysis, train again any anomaly model that used
+  it and generate its reports again. If you recorded such a file in an asset history
+  from the main branch, import the same file with its channel bound to the
+  measurement. Or load it again: the load is refused and marks its entry as not
+  confirmed. Then load a converted copy with the same time, direction and sensor.
+  The earlier entry always stays in the history and no longer counts. If it belongs
+  to a declared baseline, declare the baseline again. An entry whose file you do not
+  load or import again keeps its old values.
 - The installed package includes the bearing catalog, so
   `search_bearing_catalog` finds its three bearings (6203, 6205 and UER204)
   without a clone of the repository.
