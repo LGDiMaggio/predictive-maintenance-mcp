@@ -1042,15 +1042,8 @@ class TestOneX:
             None,
             policy=SnapshotPolicy(fft_segment_s=0.1),
         )
-        assert one["one_x"] == {
-            "target_hz": 25.0,
-            "amplitude": 0.0,
-            "frequency_hz": None,
-            "tolerance_pct": 5.0,
-            "bins_searched": 0,
-            "unit": "g",
-        }
-        assert "one_x" not in one["missing"]
+        assert one["one_x"] is None
+        assert "no bin of the spectrum" in one["missing"]["one_x"]["reason"]
 
     def test_one_x_tolerance_policy_widens_the_window(self):
         wide = snap(

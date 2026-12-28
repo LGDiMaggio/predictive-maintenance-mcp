@@ -293,7 +293,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each tested bearing line (twice the ball spin frequency for the rolling
   element) and ISO 20816-3 severity, each tagged with its
   processing lineage, and a `{reason, remedy}` entry for every block the
-  declared context cannot support. The ledger keeps indicators,
+  declared context cannot support. When the spectrum has no frequency bin
+  within 5 % of the shaft frequency, the 1x amplitude is unavailable, never 0;
+  one such recording leaves the 1x out of an assessment, which names it as
+  unavailable. The ledger keeps indicators,
   declarations and a file reference (location, SHA-256, size), never
   waveforms; events are never rewritten or deleted; the history survives
   restarts. A complete snapshot on a 10 s capture at 26.6 kHz took about

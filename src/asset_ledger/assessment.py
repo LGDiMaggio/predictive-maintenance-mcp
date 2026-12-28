@@ -180,6 +180,7 @@ from .snapshot import (
     resolve_context,
     snapshot_blocker,
     snapshot_id,
+    unread_one_x_reason,
 )
 
 __all__ = [
@@ -1135,7 +1136,8 @@ def _slot_values(
     The ``envelope_<label>`` values are read from *envelope_key* of each
     label block, the one key :func:`_envelope_quantity` chose for the whole
     assessment. Both readings are linear in the signal, so the same factor
-    converts either."""
+    converts either. A 1x that was not read has no value
+    (:func:`~.snapshot.unread_one_x_reason`)."""
     conversion = slot["assessment"].get("conversion")
     factor = float(conversion["factor"]) if isinstance(conversion, dict) else 1.0
     indicators = snapshot.get("indicators") or {}
@@ -1145,7 +1147,9 @@ def _slot_values(
     }
     one_x = snapshot.get("one_x")
     values["one_x"] = (
-        _scale(one_x.get("amplitude"), factor) if isinstance(one_x, dict) else None
+        _scale(one_x.get("amplitude"), factor)
+        if isinstance(one_x, dict) and unread_one_x_reason(one_x) is None
+        else None
     )
     iso = snapshot.get("iso")
     values["iso_velocity"] = (
@@ -2991,11 +2995,15 @@ def assess_change(
 
     def recorded_reason(missing: Sequence[str], block: Optional[str]) -> Optional[str]:
         """The reason the snapshot of the first slot in *missing* records for
-        its missing *block*, if any."""
+        its missing *block*, if any; for a 1x recorded as an amplitude although
+        it was not read, the reason a snapshot records for it now."""
         if block is None or not missing:
             return None
-        entry = (snapshots[missing[0]].get("missing") or {}).get(block)
+        snapshot = snapshots[missing[0]]
+        entry = (snapshot.get("missing") or {}).get(block)
         reason: Optional[str] = entry.get("reason") if isinstance(entry, dict) else None
+        if reason is None and block == "one_x":
+            reason = unread_one_x_reason(snapshot.get("one_x"))
         return reason
 
     def missing_count(name: str, missing: Sequence[str]) -> str:
