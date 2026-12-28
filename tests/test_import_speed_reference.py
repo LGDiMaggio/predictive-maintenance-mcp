@@ -2242,13 +2242,14 @@ class TestTools:
         assert "speed_reference" not in str(tools["load_signal"].input_schema)
 
     @pytest.mark.anyio
-    async def test_a_diagnosis_is_the_same_with_and_without_the_block(
+    async def test_the_block_changes_only_the_speed_source_a_diagnosis_states(
         self, write, clean_store
     ):
         """One recording, imported without the block, then with it on the
         stored signal, then with it into an emptied store: the diagnosis reads
         the shaft speed of the measurement and returns the same result each
-        time. Only the provenance the signal shows differs."""
+        time, except that its severity block repeats the stated source. The
+        provenance the signal shows differs too."""
         path = write(
             "run.csv", corpus.lines_to_bytes(["time [s],acc [g]"] + rows(8192))
         )
@@ -2271,6 +2272,13 @@ class TestTools:
             assert "speed_reference" not in info_without["import_provenance"]
             assert await diagnoses(signal_id) == without
 
+            # The one field that may differ; every other value stays pinned.
+            with_source = copy.deepcopy(without)
+            for diagnosis in with_source:
+                severity = diagnosis["iso_severity"]
+                assert severity["operating_speed_source"] == "not_stated"
+                severity["operating_speed_source"] = MEASURED["source"]
+
             _, again = await import_over_mcp(client, path, stated)
             assert again["notices"] == [RESTATED_NOTICE]
             info_with = await ok(client, "get_signal_info", {"signal_id": signal_id})
@@ -2278,13 +2286,13 @@ class TestTools:
                 SHOWN_MEASURED
             )
             assert info_with == info_without
-            assert await diagnoses(signal_id) == without
+            assert await diagnoses(signal_id) == with_source
 
             clean_store.clear_all()
             await import_over_mcp(client, path, stated)
             fresh = await ok(client, "get_signal_info", {"signal_id": signal_id})
             assert fresh["import_provenance"]["speed_reference"] == SHOWN_MEASURED
-            assert await diagnoses(signal_id) == without
+            assert await diagnoses(signal_id) == with_source
         assert "speed_reference" not in canonical_json(without)
 
 
