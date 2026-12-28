@@ -1,7 +1,7 @@
 {
   "_provenance": {
-    "date": "2026-12-28T12:48:37+00:00",
-    "git_describe": "v0.13.0-499-g2c08467",
+    "date": "2026-12-28T17:20:53+00:00",
+    "git_describe": "v0.13.0-501-gd464ba6",
     "numpy_version": "2.5.5",
     "pipeline_version": "0.14.0.dev0",
     "platform": "macOS-26.5.1-arm64-arm-64bit",

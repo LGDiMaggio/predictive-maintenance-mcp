@@ -1205,9 +1205,9 @@
       },
       "known_anomalies_flagged": {
         "classification": {
-          "correct": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "correct": 8,
+          "rate": 0.571428571,
+          "total": 14
         },
         "confusion": {
           "ball": {
@@ -1215,14 +1215,14 @@
             "BPFO": 0,
             "BSF": 0,
             "FTF": 0,
-            "none": 0
+            "none": 5
           },
           "inner_race": {
             "BPFI": 0,
             "BPFO": 0,
             "BSF": 0,
             "FTF": 0,
-            "none": 3
+            "none": 7
           },
           "normal": {
             "BPFI": 0,
@@ -1236,36 +1236,36 @@
             "BPFO": 0,
             "BSF": 0,
             "FTF": 0,
-            "none": 0
+            "none": 2
           }
         },
         "end_to_end": {
-          "correct": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "correct": 8,
+          "rate": 0.571428571,
+          "total": 14
         },
         "frequency_detection": {
-          "hits": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "hits": 11,
+          "rate": 0.785714286,
+          "total": 14
         },
         "indicated_precision": {
-          "correct": 0,
-          "rate": null,
-          "total": 0
+          "correct": 1,
+          "rate": 0.5,
+          "total": 2
         },
         "label_supported": {
-          "count": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "count": 10,
+          "rate": 0.714285714,
+          "total": 14
         },
-        "n_faulted": 3,
+        "n_faulted": 14,
         "n_normal": 0,
-        "n_records": 3,
+        "n_records": 14,
         "named_fault": {
           "correct": 0,
-          "none": 3,
-          "total": 3,
+          "none": 14,
+          "total": 14,
           "wrong": 0
         },
         "normals": {
@@ -1284,33 +1284,44 @@
           "total": 0
         },
         "outcomes": {
-          "inconclusive": 1,
-          "indicated_correct": 0,
-          "indicated_wrong": 0,
+          "inconclusive": 2,
+          "indicated_correct": 1,
+          "indicated_wrong": 1,
           "no_indication": 0,
-          "several_types_with_label": 2,
-          "several_types_without_label": 0,
-          "total": 3
+          "several_types_with_label": 9,
+          "several_types_without_label": 1,
+          "total": 14
         },
         "record_ids": [
           "cwru_085",
+          "cwru_086",
+          "cwru_087",
           "cwru_088",
-          "cwru_112"
+          "cwru_092",
+          "cwru_094",
+          "cwru_097",
+          "cwru_098",
+          "cwru_099",
+          "cwru_102",
+          "cwru_107",
+          "cwru_108",
+          "cwru_112",
+          "cwru_113"
         ],
         "sensitivity": {
-          "alerts": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "alerts": 12,
+          "rate": 0.857142857,
+          "total": 14
         },
         "strongest_candidate": {
-          "correct": 2,
-          "rate": 0.666666667,
-          "total": 3
+          "correct": 9,
+          "rate": 0.642857143,
+          "total": 14
         },
         "wrong_type_support": {
-          "rate": 0.666666667,
-          "records": 2,
-          "total": 3
+          "rate": 0.785714286,
+          "records": 11,
+          "total": 14
         }
       },
       "overall": {
@@ -2376,8 +2387,8 @@
     }
   },
   "measurement_provenance": {
-    "date": "2026-12-28T12:48:37+00:00",
-    "git_describe": "v0.13.0-499-g2c08467",
+    "date": "2026-12-28T17:20:53+00:00",
+    "git_describe": "v0.13.0-501-gd464ba6",
     "numpy_version": "2.5.5",
     "pipeline_version": "0.14.0.dev0",
     "platform": "macOS-26.5.1-arm64-arm-64bit",
@@ -2386,8 +2397,8 @@
   },
   "metadata": {
     "dataset_subset": "CWRU 12 kHz & 48 kHz drive-end fault groups + normal baselines (v2)",
-    "date": "2026-12-28T12:48:36+00:00",
-    "git_describe": "v0.13.0-499-g2c08467",
+    "date": "2026-12-28T17:20:53+00:00",
+    "git_describe": "v0.13.0-501-gd464ba6",
     "numpy_version": "2.5.5",
     "pipeline_version": "0.14.0.dev0",
     "platform": "macOS-26.5.1-arm64-arm-64bit",
@@ -5129,7 +5140,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": false,
       "label_type": "ball",
       "named_correct": null,
@@ -5159,7 +5170,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "outer_race",
       "named_correct": null,
@@ -5317,7 +5328,7 @@
       },
       "frequency_detection_hit": false,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": false,
       "label_type": "ball",
       "named_correct": null,
@@ -5381,7 +5392,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "inner_race",
       "named_correct": null,
@@ -5473,7 +5484,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "inner_race",
       "named_correct": null,
@@ -5504,7 +5515,7 @@
       },
       "frequency_detection_hit": false,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": false,
       "label_type": "ball",
       "named_correct": null,
@@ -5537,7 +5548,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "outer_race",
       "named_correct": null,
@@ -5633,7 +5644,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "inner_race",
       "named_correct": null,
@@ -5795,7 +5806,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "inner_race",
       "named_correct": null,
@@ -5827,7 +5838,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "ball",
       "named_correct": null,
@@ -5991,7 +6002,7 @@
       },
       "frequency_detection_hit": true,
       "group": "48k_de",
-      "known_anomalies": false,
+      "known_anomalies": true,
       "label_supported": true,
       "label_type": "ball",
       "named_correct": null,
