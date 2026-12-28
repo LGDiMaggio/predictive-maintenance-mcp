@@ -40,15 +40,30 @@ a library function) is under test.
   ([`benchmarks/cwru/checksums.json`](../benchmarks/cwru/checksums.json),
   produced once by a maintainer `freeze` step and required thereafter —
   verification fails closed on any missing pin or mismatch).
-- **v1 subset**: the 12 kHz drive-end (DE) fault group — 60 records covering
-  inner-race, ball, and outer-race faults (0.007″–0.028″, motor loads 0–3 hp)
-  — plus the 4 normal baselines (files 97–100, recorded at 48 kHz). 64 records
-  total. The vendored tables assert the official per-configuration quirks
-  (0.014″ OR only centred; 0.028″ has no OR records; file 157 does not exist).
-- **Known data-quality issues**: per Smith & Randall's Table 3, the only
-  documented anomalies inside this subset are clipped sections in the DE
-  channel of files 236 and 237; both records are flagged (`known_anomalies`)
-  and reported, never silently excluded.
+- **12 kHz DE group (v1)**: the 12 kHz drive-end (DE) fault group — 60 records
+  covering inner-race, ball, and outer-race faults (0.007″–0.028″, motor loads
+  0–3 hp) — plus the 4 normal baselines (files 97–100, recorded at 48 kHz).
+  64 records in this group. The vendored tables assert the official
+  per-configuration quirks (0.014″ OR only centred; 0.028″ has no OR records;
+  file 157 does not exist).
+- **48 kHz DE group (v2 extension)**: the full 48 kHz drive-end fault group
+  published on the official CWRU 48 kHz DE page — 52 fault records covering
+  inner-race, ball, and outer-race faults (0.007″, 0.014″ with centred-only
+  OR, and 0.021″; no 0.028″ records are published at 48 kHz, and file 216 does
+  not exist). Total across both groups: 116 records (`cwru_001`…`cwru_116`).
+  The 48 kHz DE group is scored and reported strictly as its own group
+  (`groups.48k_de` in `results.json`) and is never folded into the 12 kHz
+  headline numbers.
+- **Known data-quality issues**: per Smith & Randall's Table 3, the documented
+  anomalies inside the 12 kHz DE group are clipped sections in the DE channel
+  of files 236 and 237. Inside the 48 kHz DE group, direct inspection of the
+  official `.mat` files flags three records: `174.mat` (`cwru_085`) stores its
+  DE channel under `X173_DE_time` with 63,788 samples; `175.mat` (`cwru_088`)
+  carries a stray `X217_DE_time` variable alongside `X175_DE_time`; and
+  `217.mat` (`cwru_112`) carries a stray `X215_DE_time` variable alongside
+  `X217_DE_time`. Every `internal_mat_key` is pinned explicitly in
+  `records_ops.json`, and all flagged records remain reported, never silently
+  excluded.
 
 ## Blind protocol
 
@@ -61,7 +76,7 @@ Fault labels are never visible to the system under test:
   [`labels.json`](../benchmarks/cwru/labels.json) (fault type, size, position,
   diagnosability grade, known anomalies) parsed **only** by the scorer.
 - Signals enter the ordinary signal repository under opaque ids
-  (`cwru_001`…`cwru_064`) with a minimal companion (`sampling_rate`,
+  (`cwru_001`…`cwru_116`) with a minimal companion (`sampling_rate`,
   `signal_unit`) — CWRU's own label-encoding filenames never reach the
   pipeline.
 - The pipeline receives exactly: the waveform, sampling rate, nominal rpm,
@@ -172,6 +187,12 @@ in a visible *ungraded* stratum.
   counted in the headline**: the reference study itself could not
   diagnose them with any method, so scoring them as plain failures would
   misrepresent any pipeline — honest reporting shows them as their own line.
+- **48 kHz DE group grades**: Smith & Randall (2015) grade the 48 kHz DE
+  records separately (Appendix Table B3). Until each per-record Table B3 grade
+  is transcribed directly from the paper, every 48 kHz DE record carries
+  `sr2015_grade: null` and lands in the visible `ungraded` stratum of its own
+  `groups.48k_de` report — never guessed and never folded into the 12 kHz
+  headline.
 
 ## Measured results
 
@@ -226,8 +247,24 @@ Precision of an indicated outcome and sensitivity:
 <!-- slot: strata.ungraded.normals.no_indication -->1<!-- /slot --> no indication,
 <!-- slot: strata.ungraded.normals.inconclusive -->0<!-- /slot --> inconclusive,
 <!-- slot: strata.ungraded.normals.several_types -->2<!-- /slot --> several types listed,
-<!-- slot: strata.ungraded.normals.indicated -->1<!-- /slot --> indicated, with a single fault type named on <!-- slot: strata.ungraded.normals.named_fault -->1<!-- /slot -->;
+<!-- slot: strata.ungraded.normals.indicated -->1<!-- /slot --> indicated, with a single fault type named on <!-- slot: strata.ungraded.normals.named_fault -->0<!-- /slot -->;
 supported on the baselines: outer race <!-- slot: strata.ungraded.normals.supported_counts.BPFO -->3<!-- /slot -->, inner race <!-- slot: strata.ungraded.normals.supported_counts.BPFI -->2<!-- /slot -->, ball <!-- slot: strata.ungraded.normals.supported_counts.BSF -->0<!-- /slot -->, cage <!-- slot: strata.ungraded.normals.supported_counts.FTF -->0<!-- /slot -->.
+
+**48 kHz drive-end group (separate group, not folded into the 12 kHz headline; <!-- slot: groups.48k_de.overall.n_records -->52<!-- /slot --> fault records, ungraded pending Table B3 transcription):**
+line tested for the labelled fault above the noise floor <!-- slot: groups.48k_de.overall.frequency_detection.hits -->47<!-- /slot -->/<!-- slot: groups.48k_de.overall.frequency_detection.total -->52<!-- /slot -->,
+labelled fault supported <!-- slot: groups.48k_de.overall.label_supported.count -->46<!-- /slot -->/<!-- slot: groups.48k_de.overall.label_supported.total -->52<!-- /slot -->,
+another fault type supported as well <!-- slot: groups.48k_de.overall.wrong_type_support.records -->49<!-- /slot -->/<!-- slot: groups.48k_de.overall.wrong_type_support.total -->52<!-- /slot -->,
+labelled fault first among the candidates <!-- slot: groups.48k_de.overall.strongest_candidate.correct -->40<!-- /slot -->/<!-- slot: groups.48k_de.overall.strongest_candidate.total -->52<!-- /slot -->,
+candidates listed (sensitivity) <!-- slot: groups.48k_de.overall.sensitivity.alerts -->50<!-- /slot -->/<!-- slot: groups.48k_de.overall.sensitivity.total -->52<!-- /slot -->,
+indicated with the labelled fault <!-- slot: groups.48k_de.overall.indicated_precision.correct -->1<!-- /slot -->/<!-- slot: groups.48k_de.overall.indicated_precision.total -->4<!-- /slot -->,
+outcomes: <!-- slot: groups.48k_de.overall.outcomes.indicated_correct -->1<!-- /slot --> indicated with the labelled fault,
+<!-- slot: groups.48k_de.overall.outcomes.indicated_wrong -->3<!-- /slot --> indicated with another,
+<!-- slot: groups.48k_de.overall.outcomes.several_types_with_label -->45<!-- /slot --> several types with the label,
+<!-- slot: groups.48k_de.overall.outcomes.several_types_without_label -->1<!-- /slot --> several types without it,
+<!-- slot: groups.48k_de.overall.outcomes.inconclusive -->2<!-- /slot --> inconclusive,
+<!-- slot: groups.48k_de.overall.outcomes.no_indication -->0<!-- /slot --> no indication,
+no single fault type named on <!-- slot: groups.48k_de.overall.named_fault.none -->52<!-- /slot -->/<!-- slot: groups.48k_de.overall.named_fault.total -->52<!-- /slot -->
+(<!-- slot: groups.48k_de.known_anomalies_flagged.n_records -->3<!-- /slot --> records flagged with `.mat` file anomalies).
 
 <!-- cwru-benchmark:end -->
 
@@ -297,7 +334,7 @@ python -m benchmarks.cwru all
   (and the `run`/`all` dispatches that invoke it) writes the converted signals
   to `data/signals/cwru/` — gitignored, never committed. These files remain on
   disk after the process exits, so in later sessions on the same machine they
-  appear as `cwru_001`…`cwru_064` entries in the MCP server's `list_signals`
+  appear as `cwru_001`…`cwru_116` entries in the MCP server's `list_signals`
   disk scope. There is no built-in cleanup step: delete the
   `data/signals/cwru/` directory to remove them.
 

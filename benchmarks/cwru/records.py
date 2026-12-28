@@ -14,16 +14,24 @@ scorer can leak a label into a filename, signal id, or pipeline argument.
 :func:`ops_view` enforces this mechanically: an ops table carrying any
 label-bearing key is refused at load, before model validation.
 
-Record enumeration source (official CWRU Bearing Data Center pages,
-retrieved 2026-08-10):
+Record enumeration source (official CWRU Bearing Data Center pages):
 
 - https://engineering.case.edu/bearingdatacenter/12k-drive-end-bearing-fault-data
+- https://engineering.case.edu/bearingdatacenter/48k-drive-end-bearing-fault-data
 - https://engineering.case.edu/bearingdatacenter/normal-baseline-data
 
-The v1 subset is the full 12 kHz drive-end fault group (60 records; the
-official table lists no 0.014" outer-race records at 3:00/12:00 and no
-0.028" outer-race records at all) plus the four normal baselines, which
-were recorded at 48 kHz.
+The vendored tables cover:
+
+- the full 12 kHz drive-end fault group (60 records; the official table
+  lists no 0.014" outer-race records at 3:00/12:00 and no 0.028"
+  outer-race records at all),
+- the four normal baselines (files 97-100, recorded at 48 kHz), and
+- the full 48 kHz drive-end fault group (52 records; the official table
+  lists 0.007", 0.014" with centered-only outer race, and 0.021", with
+  no 0.028" records and no file 216).
+
+The scorer reports the 12 kHz and 48 kHz drive-end groups separately and
+never folds 48 kHz drive-end records into the 12 kHz headline numbers.
 """
 
 from __future__ import annotations
