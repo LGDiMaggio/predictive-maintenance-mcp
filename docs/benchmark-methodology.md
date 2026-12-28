@@ -57,13 +57,25 @@ a library function) is under test.
 - **Known data-quality issues**: per Smith & Randall's Table 3, the documented
   anomalies inside the 12 kHz DE group are clipped sections in the DE channel
   of files 236 and 237. Inside the 48 kHz DE group, direct inspection of the
-  official `.mat` files flags three records: `174.mat` (`cwru_085`) stores its
-  DE channel under `X173_DE_time` with 63,788 samples; `175.mat` (`cwru_088`)
-  carries a stray `X217_DE_time` variable alongside `X175_DE_time`; and
-  `217.mat` (`cwru_112`) carries a stray `X215_DE_time` variable alongside
-  `X217_DE_time`. Every `internal_mat_key` is pinned explicitly in
-  `records_ops.json`, and all flagged records remain reported, never silently
-  excluded.
+  official `.mat` files confirms 14 flagged records — 11 signal-level anomalies
+  matching the files noted from Smith & Randall's Table 3 plus 3 `.mat`
+  variable-key anomalies:
+  - clipped sections in the drive-end channel (samples saturating at the 15-bit
+    ADC rails): files 191, 214, 215, 228, and 229 (`cwru_092`, `cwru_102`,
+    `cwru_107`, `cwru_108`, `cwru_113`);
+  - electrical noise (elevated >10 kHz impulsive energy): file 177
+    (`cwru_094`);
+  - drive-end and fan-end channels identical up to a constant scale factor
+    (correlation 1.0, constant scale ratio ≈ 1.0154 to float64 precision):
+    files 189, 201, 213, 226, and 238 (`cwru_086`, `cwru_087`, `cwru_097`,
+    `cwru_098`, `cwru_099`);
+  - `.mat` file-structure quirks: `174.mat` (`cwru_085`) stores its DE channel
+    under `X173_DE_time` with 63,788 samples; `175.mat` (`cwru_088`) carries a
+    stray `X217_DE_time` variable alongside `X175_DE_time`; and `217.mat`
+    (`cwru_112`) carries a stray `X215_DE_time` variable alongside
+    `X217_DE_time`.
+  Every `internal_mat_key` is pinned explicitly in `records_ops.json`, and all
+  flagged records remain reported, never silently excluded.
 
 ## Blind protocol
 
@@ -249,6 +261,7 @@ Precision of an indicated outcome and sensitivity:
 <!-- slot: strata.ungraded.normals.several_types -->2<!-- /slot --> several types listed,
 <!-- slot: strata.ungraded.normals.indicated -->1<!-- /slot --> indicated, with a single fault type named on <!-- slot: strata.ungraded.normals.named_fault -->0<!-- /slot -->;
 supported on the baselines: outer race <!-- slot: strata.ungraded.normals.supported_counts.BPFO -->3<!-- /slot -->, inner race <!-- slot: strata.ungraded.normals.supported_counts.BPFI -->2<!-- /slot -->, ball <!-- slot: strata.ungraded.normals.supported_counts.BSF -->0<!-- /slot -->, cage <!-- slot: strata.ungraded.normals.supported_counts.FTF -->0<!-- /slot -->.
+The change in baselines singling out one fault type (from one to none) comes from the newer claim rules, not from different evidence.
 
 **48 kHz drive-end group (separate group, not folded into the 12 kHz headline; <!-- slot: groups.48k_de.overall.n_records -->52<!-- /slot --> fault records, ungraded pending Table B3 transcription):**
 line tested for the labelled fault above the noise floor <!-- slot: groups.48k_de.overall.frequency_detection.hits -->47<!-- /slot -->/<!-- slot: groups.48k_de.overall.frequency_detection.total -->52<!-- /slot -->,
@@ -264,13 +277,14 @@ outcomes: <!-- slot: groups.48k_de.overall.outcomes.indicated_correct -->1<!-- /
 <!-- slot: groups.48k_de.overall.outcomes.inconclusive -->2<!-- /slot --> inconclusive,
 <!-- slot: groups.48k_de.overall.outcomes.no_indication -->0<!-- /slot --> no indication,
 no single fault type named on <!-- slot: groups.48k_de.overall.named_fault.none -->52<!-- /slot -->/<!-- slot: groups.48k_de.overall.named_fault.total -->52<!-- /slot -->
-(<!-- slot: groups.48k_de.known_anomalies_flagged.n_records -->3<!-- /slot --> records flagged with `.mat` file anomalies).
+(<!-- slot: groups.48k_de.known_anomalies_flagged.n_records -->14<!-- /slot --> records flagged with known anomalies).
 
 <!-- cwru-benchmark:end -->
 
 Counts are always published with their denominators. The normal baselines are
 reported as counts only: four recordings of one test rig cannot support a
-false-alarm or specificity rate.
+false-alarm or specificity rate. On the 48 kHz drive-end group, five of the six
+unsupported records are ball faults, including all four at 0.014″.
 
 Reading the results: when more than one fault type is supported, the check
 lists them as candidates and singles none out. Each of them has lines of its

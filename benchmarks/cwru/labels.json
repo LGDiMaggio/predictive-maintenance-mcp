@@ -603,14 +603,18 @@
   "cwru_086": {
     "fault_diameter_in": 0.014,
     "fault_type": "ball",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "de_fe_channels_identical_up_to_scale"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
   "cwru_087": {
     "fault_diameter_in": 0.014,
     "fault_type": "outer_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "de_fe_channels_identical_up_to_scale"
+    ],
     "or_position": "centered_6",
     "sr2015_grade": null
   },
@@ -647,7 +651,9 @@
   "cwru_092": {
     "fault_diameter_in": 0.014,
     "fault_type": "ball",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "clipping_de_sections"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
@@ -661,7 +667,9 @@
   "cwru_094": {
     "fault_diameter_in": 0.014,
     "fault_type": "inner_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "electrical_noise"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
@@ -682,21 +690,27 @@
   "cwru_097": {
     "fault_diameter_in": 0.021,
     "fault_type": "inner_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "de_fe_channels_identical_up_to_scale"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
   "cwru_098": {
     "fault_diameter_in": 0.021,
     "fault_type": "ball",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "de_fe_channels_identical_up_to_scale"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
   "cwru_099": {
     "fault_diameter_in": 0.021,
     "fault_type": "outer_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "de_fe_channels_identical_up_to_scale"
+    ],
     "or_position": "centered_6",
     "sr2015_grade": null
   },
@@ -717,7 +731,9 @@
   "cwru_102": {
     "fault_diameter_in": 0.021,
     "fault_type": "inner_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "clipping_de_sections"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
@@ -752,14 +768,18 @@
   "cwru_107": {
     "fault_diameter_in": 0.021,
     "fault_type": "inner_race",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "clipping_de_sections"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
   "cwru_108": {
     "fault_diameter_in": 0.021,
     "fault_type": "ball",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "clipping_de_sections"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
@@ -796,7 +816,9 @@
   "cwru_113": {
     "fault_diameter_in": 0.021,
     "fault_type": "ball",
-    "known_anomalies": [],
+    "known_anomalies": [
+      "clipping_de_sections"
+    ],
     "or_position": null,
     "sr2015_grade": null
   },
