@@ -466,8 +466,7 @@ def _build_verdict(
                 statement += " " + CLAIM_SENTENCES["verdict_anomaly_flag"]
         return {"statement": statement, "fault_canonical": None, "fault_acronym": ""}
 
-    not_computed = bearing_block["status"] == REFUSED
-    if not_computed:
+    if bearing_block["status"] == REFUSED:
         bearing_id = bearing_block.get("bearing_id")
         headline = (
             STATEMENTS["report_verdict_not_computed_for_bearing"].format(
@@ -479,21 +478,14 @@ def _build_verdict(
     else:
         headline = STATEMENTS["report_verdict_not_attempted"]
 
-    # A bearing named but never checked cannot be ruled out as the source.
-    unchecked = STATEMENTS["report_verdict_tail_unchecked"]
+    # No check ran here, refused or never requested, so the bearing cannot be
+    # ruled out as the source.
+    tail = STATEMENTS["report_verdict_tail_unchecked"]
     if iso_block["status"] == ASSESSED and iso_block["zone"] not in ACCEPTABLE_ZONES:
-        tail = (
-            unchecked if not_computed else STATEMENTS["report_verdict_tail_non_bearing"]
-        )
         headline += STATEMENTS["report_verdict_zone_elevated"].format(
             zone=iso_block["zone"], tail=tail
         )
     elif _anomaly_flagged(anomaly_block):
-        tail = (
-            unchecked
-            if not_computed
-            else STATEMENTS["report_verdict_tail_outside_bearing"]
-        )
         headline += STATEMENTS["report_verdict_anomaly_flag"].format(tail=tail)
 
     return {"statement": headline, "fault_canonical": None, "fault_acronym": ""}

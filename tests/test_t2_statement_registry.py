@@ -103,8 +103,6 @@ PINNED_KEYS = (
     "report_verdict_zone_elevated",
     "report_verdict_anomaly_flag",
     "report_verdict_tail_unchecked",
-    "report_verdict_tail_non_bearing",
-    "report_verdict_tail_outside_bearing",
     "report_dominant_frequency",
     "report_evidence_strength_explanation",
     "report_indicator_single_spectrum",
@@ -146,11 +144,12 @@ PINNED_FINGERPRINTS = {
     5: "804bb0ce3cb53cbb9dba98e4782b8e79107735e900600a73cad453463ce50b77",
     6: "a676b28d4bccc8088734d26ade8f7cae9db8aae62e2848a3abf5eec56f484607",
     7: "5c4cecd780375880e5dbd6a2ac3a0cc48b18ea0381a0117d2a1284b221b5294e",
+    8: "de204f3f29a0a564f5de7316d68405334f04ac797fd86cbe7a3c7eef25cfb38c",
 }
 
 #: Keys whose wording the characterization matrix never produces: it has no
 #: anomaly model, no indicator disagreement, no empty energy breakdown, no
-#: unchecked bearing without a designation, and no baseline that moves or
+#: refused check without a designation, and no baseline that moves or
 #: shares no severity or anomaly-model result.
 PINNED_UNREACHABLE = frozenset(
     {
@@ -197,8 +196,6 @@ PINNED_UNREACHABLE = frozenset(
         "report_indicator_single_spectrum",
         "report_verdict_anomaly_flag",
         "report_verdict_not_computed",
-        "report_verdict_tail_outside_bearing",
-        "report_verdict_tail_unchecked",
     }
 )
 
