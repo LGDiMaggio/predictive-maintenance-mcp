@@ -96,8 +96,8 @@
 <main id="main">
 <section class="page-head" aria-labelledby="gs-h">
   <div class="wrap">
-    <h1 id="gs-h">Get your first result.</h1>
-    <p class="lead">Two routes, one server. Both run on your own computer. To see a result before you install anything, open the <a href="demo/index.html">demo</a>.</p>
+    <h1 id="gs-h">Get your first result</h1>
+    <p class="lead">There are two routes, and both run on your own computer. To see a result before you install anything, open the <a href="demo/index.html">demo</a>.</p>
     <div class="routes">
       <div>
         <h2>I look after machines</h2>
@@ -135,7 +135,7 @@
 cd predictive-maintenance-mcp</pre></div></li>
       <li><div><h3>Connect Claude Desktop</h3><p>On Windows, one script installs the server and adds it to the Claude Desktop settings. It keeps a copy of your old settings. Then quit Claude Desktop completely and start it again.</p><p class="note"><code>-ExecutionPolicy Bypass</code> lets Windows run this one script. It changes no Windows setting. On a company computer, IT may have to allow the script and the three programs.</p><p>On macOS, follow the steps in the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#quick-start" target="_blank" rel="noopener">Quick Start</a>.</p></div>
         <div class="codebox"><header>Windows<button class="copy" type="button" data-copy="c-setup">Copy</button></header><pre id="c-setup" tabindex="0">powershell -ExecutionPolicy Bypass -File setup_claude.ps1</pre></div></li>
-      <li><div><h3>Check the setup</h3><p>Quit Claude Desktop first, and start it again afterward. The check runs the server on a synthetic signal with a known answer. It shows that the software works on your computer, not that a diagnosis is right for your machine.</p><p class="note">Two of the calls are meant to be refused. The log shows them as <code>refused, as expected</code>.</p></div>
+      <li><div><h3>Check the setup</h3><p>Quit Claude Desktop first, and start it again afterward. The check runs the server on a synthetic signal with a known answer. It shows that the software works on your computer. It says nothing about a diagnosis of your machine.</p><p class="note">Two of the calls are meant to be refused. The log shows them as <code>refused, as expected</code>.</p></div>
         <div><div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="c-check">Copy</button></header><pre id="c-check" tabindex="0">uv sync --locked
 uv run python examples/first_verified_value/first_value.py</pre></div>
         <p class="expect">The last line should start with <code>VERIFIED: 12 checks passed</code></p></div></li>

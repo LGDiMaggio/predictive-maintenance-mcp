@@ -41,7 +41,7 @@
 <section class="page-head two" aria-labelledby="dev-h">
   <div class="wrap">
     <div>
-      <h1 id="dev-h">Add vibration analysis to your agent.</h1>
+      <h1 id="dev-h">Add vibration analysis to your agent</h1>
       <div class="codebox" style="margin-top:28px;max-width:34rem"><header>Python 3.11 or newer<button class="copy" type="button" data-copy="c-install">Copy</button></header><pre id="c-install" tabindex="0">pip install predictive-maintenance-mcp==0.14.0</pre></div>
     </div>
     <div>
@@ -105,7 +105,7 @@
     }
   ]
 }</pre></div>
-          <div class="reads"><dl><dt>is_error</dt><dd>True, and there is no number to misread.</dd><dt>text</dt><dd>What is missing and how to add it. Pass it to the user as a question.</dd></dl></div>
+          <div class="reads"><dl><dt>is_error</dt><dd>True. The answer contains no severity value.</dd><dt>text</dt><dd>What is missing and how to add it. Pass it to the user as a question.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-change" aria-labelledby="t-change">
           <h3>Compare with a reference</h3>
@@ -204,7 +204,7 @@
   <span class="k">"message"</span>: <span class="s">"Estimated time for the indicator to reach the threshold supplied in this call (failure_threshold = 4.5): 12.7964 weeks after the latest measurement, from 12 measurements spanning 11 weeks. This extrapolates the fitted linear trend; reaching the threshold is not a predicted component failure. Treat it as planning input, not a guarantee. Caution: the estimate extends 1.2x beyond the observation horizon, so its reliability is low."</span>,
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>rul</dt><dd>Time after the last reading until the indicator reaches your limit. Not a predicted failure.</dd><dt>extrapolation_ratio</dt><dd>Above 1, the estimate reaches further than the readings do.</dd><dt>message</dt><dd>The caution belongs to the number. Show both.</dd></dl></div>
+          <div class="reads"><dl><dt>rul</dt><dd>Time after the last reading until the indicator reaches your limit. Not a predicted failure.</dd><dt>extrapolation_ratio</dt><dd>Above 1, the estimate reaches further than the readings do.</dd><dt>message</dt><dd>Show this caution together with the number.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-forecast" aria-labelledby="t-forecast">
           <h3>Project an indicator</h3>
@@ -371,7 +371,7 @@ answer = await client.call_tool(
 
 <section class="sec" id="tools" data-fold aria-labelledby="to-h">
   <div class="wrap">
-    <h2 id="to-h"><button type="button">Show the model six tools, not all of them</button></h2>
+    <h2 id="to-h"><button type="button">Start the model with six tools</button></h2>
     <div class="fold-body">
     <div class="split code">
       <div>
@@ -418,7 +418,7 @@ async def tools_for_model(client):
       <div>
         <h3>Run what the model asks for</h3>
         <p style="margin-top:8px;color:var(--ink-2)">Your model replies with the name of a tool and its arguments. Run the call, send the text back, and repeat until the model answers in words.</p>
-        <p style="margin-top:12px;color:var(--ink-2)">A refusal goes back as well. It says what is missing, so the model can ask the person.</p>
+        <p style="margin-top:12px;color:var(--ink-2)">Send a refusal back as well. It says what is missing, so the model can ask the person.</p>
       </div>
       <div class="codebox"><header>Run one call<button class="copy" type="button" data-copy="c-loop">Copy</button></header><pre id="c-loop" tabindex="0">import json
 
@@ -440,9 +440,9 @@ async def run_tool(client, name, arguments):
   <div class="wrap">
     <h2 id="so-h"><button type="button">Keep the answers sound</button></h2>
     <div class="fold-body split">
-    <p>An agent can turn a careful result into a wrong instruction. Five rules prevent the common mistakes.</p>
+    <p>Follow these five rules when your agent reports a result or acts on it.</p>
     <ul class="rows one">
-      <li><b>Show the server's own sentences</b><p>They carry the limits together with the result.</p></li>
+      <li><b>Show the server's own sentences</b><p>They state the limits together with the result.</p></li>
       <li><b>A bearing line is not damage</b><p>Healthy bearings can show the same lines. Do not turn a match into a fault or a repair order.</p></li>
       <li><b>Let a person declare the healthy reference</b><p>Ask before calling <code>declare_healthy_baseline</code>.</p></li>
       <li><b>Keep measured and projected values apart</b><p>Never pass a projection to <code>estimate_rul</code> or <code>assess_severity</code>.</p></li>

@@ -42,7 +42,7 @@
   <div class="wrap">
     <h1 id="demo-h">Has this pump motor changed, and does it need attention?</h1>
     <div>
-      <p class="lead">One measuring point, four visits. Choose a measurement and compare what the server returned.</p>
+      <p class="lead">The motor was measured four times at the same point. Choose a measurement and compare what the server returned.</p>
       <p class="note" style="margin-top:12px">Synthetic data, not a real machine. Saved copy of a server run, <span data-v="date">29 December 2026</span>, version <span data-v="version">0.14.0</span>.</p>
     </div>
   </div>
@@ -137,8 +137,8 @@
 <section class="sec paper" aria-labelledby="differ-h">
   <div class="wrap split even differ">
     <div>
-      <h2 id="differ-h">A good zone does not cancel a change.</h2>
-      <p>The zone compares the vibration with limits for a class of machines. The change compares it with this machine's own past. The two can disagree, and both can be right.</p>
+      <h2 id="differ-h">The zone and the change answer different questions</h2>
+      <p>The zone compares the vibration with limits for a class of machines. The change compares it with this machine's own past. The two results can differ.</p>
       <p>A large machine on a flexible foundation may run at <span data-v="now">3.38</span>&nbsp;mm/s for years. For this one, which ran at <span data-v="ref">1.58</span>, that level is far above its own reference. If a repeat confirms it, look for the cause. The reverse also holds: a machine can sit in a poor zone and not have changed at all.</p>
       <p class="note">ISO 20816-3:2022 treats a change of more than a quarter of the B/C limit as significant, whatever the zone, if both measurements were taken at the same position and in about the same operating conditions. For 15 to 300 kW on a rigid foundation that is <span data-v="changeLimit">0.70</span>&nbsp;mm/s. Here the increase is <span data-v="changeAbs">1.80</span>.</p>
     </div>
@@ -196,7 +196,7 @@
       <div>
         <p>This is a separate example with three public laboratory recordings of one bearing. The dataset labels them healthy, developing fault and faulty. The server looked for the lines the bearing can produce.</p>
         <p style="margin-top:12px"><b>The result is inconclusive.</b> The healthy bearing shows the same three lines as the faulty one, so their presence alone cannot tell them apart. In the server's words: <q data-v="labText">These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too.</q></p>
-        <p style="margin-top:12px">Compared with the healthy recording, the outer race line is about 13 dB stronger in the other two, while the inner race and cage lines are not. One bearing cannot say how strong is too strong. The server points to a comparison with an earlier, healthy measurement of the same point.</p>
+        <p style="margin-top:12px">Compared with the healthy recording, the outer race line is about 13 dB stronger in the other two, while the inner race and cage lines are not. One bearing is not enough to set a limit for the level. The server points to a comparison with an earlier, healthy measurement of the same point.</p>
       </div>
       <div>
         <div class="tablewrap"><table class="cmp lab">
@@ -233,7 +233,7 @@
     <div id="limits" data-fold>
       <h2><button type="button">What this cannot tell you</button></h2>
       <div class="fold-body">
-      <p>Four things to keep in mind when you read the result.</p>
+      <p>This result leaves four points open.</p>
       <ul class="rows one">
         <li><p><b>How a real machine behaves.</b> The four signals were generated from a fixed seed to show the workflow.</p></li>
         <li><p><b>The cause.</b> A strong line at shaft speed fits unbalance, misalignment, looseness, a resonance or the machine's normal response.</p></li>

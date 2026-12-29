@@ -40,7 +40,7 @@
 <main id="main">
 <section class="page-head two" aria-labelledby="f-h">
   <div class="wrap">
-    <h1 id="f-h">What you can do with it.</h1>
+    <h1 id="f-h">What you can do with it</h1>
     <div>
       <p class="lead">From the raw recording to the report, with what each part returns and what it cannot tell you.</p>
       <p class="note" style="margin-top:12px">“Tested” parts are covered by automated tests. “Experimental” parts may change or need more testing. No part has been validated on machines in operation.</p>
@@ -94,7 +94,7 @@
         <div class="feat-grid"><div class="feat-main">
         <div class="shot"><p class="call"><b>analyze_fft</b>(signal_id="m3")</p><div data-plot="spectrum" data-height="300" role="img" aria-label="Spectrum of the November measurement from 0 to 125 hertz. The highest line is at 24.7 hertz, the shaft speed, at 0.075 g. In the reference it was 0.035 g."></div></div>
         <a class="go" href="demo/index.html">Move the cursor in the demo</a>
-        </div><div class="feat-side"><h3>What it does</h3><ul><li>Spectrum with automatic peak detection</li><li>Envelope analysis for repeated impacts</li><li>Interactive spectrum and envelope reports</li></ul><h3>Know before you use it</h3><p>The multiples of shaft speed are only as good as the speed you state.</p><h3>Tools</h3><ul class="tools"><li>analyze_fft</li><li>analyze_envelope</li><li>generate_fft_report</li><li>generate_envelope_report</li></ul></div></div></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Spectrum with automatic peak detection</li><li>Envelope analysis for repeated impacts</li><li>Interactive spectrum and envelope reports</li></ul><h3>Know before you use it</h3><p>If the speed you state is wrong, the multiples of shaft speed are wrong too.</p><h3>Tools</h3><ul class="tools"><li>analyze_fft</li><li>analyze_envelope</li><li>generate_fft_report</li><li>generate_envelope_report</li></ul></div></div></div>
         </article>
         <article class="feat" id="bearing-shaft-gear" data-name="Bearing, shaft and gear lines">
         <h2><button type="button" data-state="Experimental">Bearing, shaft and gear lines</button></h2>
@@ -153,7 +153,7 @@
         <div class="shot"><p class="call"><b>forecast_asset_indicator</b>(indicator="velocity RMS", resolution="1h", horizon_steps=24, backend="seasonal_naive", ...)</p><span class="big"><span data-v="fcLow">1.37</span> <small>to</small> <span data-v="fcHigh">2.71</span> <small>mm/s, next <span data-v="fcAhead">24</span> hours</small></span>
         <div data-plot="forecast" data-height="260" data-from="72" data-kept style="margin-top:14px" role="img" aria-label="Hourly velocity readings with a daily cycle, and the projection of the next 24 hours with a low, a middle and a high value."></div>
         <ul class="keys"><li class="k-past">The last four of the seven days it received</li><li class="k-band">Low, middle and high value for each hour</li><li class="k-kept">Readings kept back from the server</li></ul></div>
-        <p class="note"><span data-v="fcInside">24</span> of the <span data-v="fcAhead">24</span> kept-back readings fall inside the band. That is one synthetic day with the same daily pattern as the days before, so it shows how the projection works, not how accurate it is.</p>
+        <p class="note"><span data-v="fcInside">24</span> of the <span data-v="fcAhead">24</span> kept-back readings fall inside the band. That is one synthetic day with the same daily pattern as the days before, so it shows how the projection works. It says nothing about the accuracy.</p>
         </div><div class="feat-side"><h3>What it does</h3><ul><li>A low, middle and high value for each step ahead (P10, P50 and P90)</li><li>Two built-in methods: the last value, or the last season repeated</li><li>The Chronos-2 forecasting model, if you install it</li></ul><h3>Know before you use it</h3><p>In the server's words: <q data-v="fcNot">It is not a fault detection, a failure probability or a remaining-useful-life estimate, and it says nothing about the condition of the machine.</q></p><p>The band must not be compared with an alarm or a zone. For the time to a limit, use <a href="#prognostics">Prognostics</a>.</p><p>How often real readings stay inside the band has not been validated.</p><h3>Tool</h3><ul class="tools"><li>forecast_asset_indicator</li></ul><a class="go" href="developers.html#p-forecast">Call it from Python</a></div></div></div>
         </article>
         <article class="feat" id="prognostics" data-name="Prognostics: time to a limit">
@@ -165,7 +165,7 @@
         <div data-plot="limit" data-height="270" style="margin-top:14px" role="img" aria-label="Twelve weekly velocity readings from 1.5 to 2.9 millimeters per second, and their trend extended to the limit of 4.5."></div>
         <p style="margin-top:14px">The server adds: <q><span data-v="estimateCaution">Caution: the estimate extends 1.2x beyond the observation horizon, so its reliability is low.</span></q></p></div>
         <p class="note">The readings are synthetic and follow a known line, which reaches the limit after <span data-v="weeksKnown">13.2</span> weeks.</p>
-        </div><div class="feat-side"><h3>What it does</h3><ul><li>Time to a limit from repeated measurements, with a linear, exponential or Kalman trend</li><li>A refusal when there are too few measurements or no clear rise</li><li>Trend inside one recording, with the point where it starts</li></ul><h3>Know before you use it</h3><p>Reaching a limit is not a predicted failure. You choose the limit, and the estimate is only as good as that choice.</p><p>It needs measurements repeated over time, and it assumes that the trend goes on as before.</p><h3>Tools</h3><ul class="tools"><li>analyze_signal_trend</li><li>estimate_rul</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md#prognostics-3" target="_blank" rel="noopener">Tool catalog</a></div></div></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Time to a limit from repeated measurements, with a linear, exponential or Kalman trend</li><li>A refusal when there are too few measurements or no clear rise</li><li>Trend inside one recording, with the point where it starts</li></ul><h3>Know before you use it</h3><p>Reaching a limit is not a predicted failure. You choose the limit, and the estimate depends on that choice.</p><p>It needs measurements repeated over time, and it assumes that the trend goes on as before.</p><h3>Tools</h3><ul class="tools"><li>analyze_signal_trend</li><li>estimate_rul</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md#prognostics-3" target="_blank" rel="noopener">Tool catalog</a></div></div></div>
         </article>
         <p class="feat-group">Bring your data</p>
         <article class="feat" id="recordings" data-name="Recordings and sensors">
@@ -211,7 +211,7 @@
         <div class="feat-grid"><div class="feat-main">
         <p class="said">Is the vibration level of this pump motor acceptable?</p>
         <div class="shot" style="margin-top:14px"><p class="call"><b>assess_severity</b>(signal_id="m3", rpm=1480.0, machine_group=2, support_type="rigid")</p><p><span class="z" data-z="C" data-v="zone">C</span> <b><span data-v="now">3.38</span> mm/s.</b> <span data-v="zoneText">Unsatisfactory for long-term operation.</span></p></div>
-        <p style="margin-top:16px">The assistant asks and the server computes.</p>
+        <p style="margin-top:16px">The assistant chooses the tool, and the numbers come from the server.</p>
         </div><div class="feat-side"><h3>What it does</h3><ul><li>Model Context Protocol over stdio, SSE or streamable HTTP</li><li>A guided workflow for a quick screening. Those for a bearing check, a gear check and an import are experimental</li><li>Setup documented for Claude Desktop and Claude Code</li></ul><h3>Know before you use it</h3><p>No model is built in. Recordings are read on your computer, and the results go to the assistant you connect.</p><p>The tests cover the server and not what an assistant makes of its answers. Other clients and local models have not been verified.</p><h3>Tools and prompts</h3><ul class="tools"><li>load_signal</li><li>list_signals</li><li>get_signal_info</li><li>clear_signals</li><li>diagnose_vibration</li><li>quick_diagnostic_report</li></ul><a class="go" href="get-started.html#machines">Setup steps</a></div></div></div>
         </article>
         <article class="feat" id="your-own-agent" data-name="Your own agent">
