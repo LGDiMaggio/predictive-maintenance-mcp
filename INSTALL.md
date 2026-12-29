@@ -2,20 +2,7 @@
 
 ## Which Version to Install
 
-No published version has every tool the plugin's workflows need yet, so install the server from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
-
-An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
-
-### Version 0.13.0 from PyPI
-
-> **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
-
-Version 0.13.0 has these further limits:
-
-- The package does not include the bearing catalog, so a catalog search by bearing model finds nothing.
-- The tools listed under Unreleased in the [CHANGELOG](CHANGELOG.md), among them the asset health ledger and the signal import, are not in it.
-- The bearing workflows of the Claude Code plugin relay no bearing fault type and no bearing assessment from it.
-- Run version 0.13.0 over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
+Version 0.14.0 has every tool the plugin's workflows need. Install it from PyPI:
 
 ```bash
 pip install predictive-maintenance-mcp
@@ -28,6 +15,21 @@ predictive-maintenance-mcp
 ```
 
 > **Note**: The PyPI package and the source archives (ZIP or tarball) generated from this revision do not include sample data. Clone the repository (see below) if you need the bundled vibration signals.
+
+To upgrade an existing installation, upgrade its dependencies too: `pip install --upgrade --upgrade-strategy eager predictive-maintenance-mcp`, or install into a new environment.
+
+On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+
+### Versions 0.13.0 and 0.13.1
+
+> **Notice for users of versions 0.13.0 and 0.13.1.** In versions 0.13.0 and 0.13.1, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. In version 0.14.0, a check on a single record names no single fault type, and the maintenance recommendations contain no bearing replacement.
+
+These versions have further limits:
+
+- The package does not include the bearing catalog, so a catalog search by bearing model finds nothing.
+- They lack the tools first published with version 0.14.0, among them the asset health ledger and the signal import.
+- The bearing workflows of the Claude Code plugin relay no bearing fault type and no bearing assessment from them.
+- Run version 0.13.0 over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
 
 ---
 
@@ -234,7 +236,7 @@ The [plugin](plugin/README.md) adds skills, commands and agents. It does not ins
 
 **Slow first answer?** The server loads its libraries before the first analysis after a start, which can take half a minute or more. Later analyses do not wait for this.
 
-No version on PyPI can run every workflow of the plugin yet: see [Server versions](plugin/README.md#server-versions).
+What each version of the server can run: see [Server versions](plugin/README.md#server-versions).
 
 ---
 
