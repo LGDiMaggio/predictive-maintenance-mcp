@@ -90,6 +90,8 @@ __all__ = [
     "DATASET_SUBSET",
     "DEFAULT_RESULTS_PATH",
     "FAULT_KEYS",
+    "GROUP_12K_DE",
+    "GROUP_48K_DE",
     "HEADLINE_STRATA",
     "HIT_STATE",
     "LABEL_TO_CHECK_KEY",
@@ -100,6 +102,7 @@ __all__ = [
     "collect_metadata",
     "fault_hit",
     "read_outcomes",
+    "record_group",
     "score_results",
     "write_results",
 ]
@@ -112,7 +115,17 @@ DEFAULT_RESULTS_PATH: Path = _PACKAGE_DIR / "results" / "results.json"
 
 #: Human-readable name of the measured dataset subset, recorded in the
 #: results metadata.
-DATASET_SUBSET: str = "CWRU 12 kHz drive-end fault group + normal baselines (v1)"
+DATASET_SUBSET: str = (
+    "CWRU 12 kHz & 48 kHz drive-end fault groups + normal baselines (v2)"
+)
+
+#: Canonical group name for the primary 12 kHz drive-end group (plus the
+#: normal baselines). Top-level ``strata`` and ``headline`` cover this group
+#: only so 48 kHz DE records are never folded into 12 kHz headline numbers.
+GROUP_12K_DE: str = "12k_de"
+
+#: Canonical group name for the 48 kHz drive-end fault group.
+GROUP_48K_DE: str = "48k_de"
 
 #: The four fault-check keys of every outcome, in the fixed order used
 #: as the ranking's final deterministic tie-break.
@@ -357,6 +370,35 @@ def _outcome_class(
     )
 
 
+def record_group(labeled: LabeledRecord) -> str:
+    """Assign a labeled record to its acquisition group.
+
+    Normal baselines belong to ``12k_de`` (where v1 has always counted them
+    under ``strata.ungraded.normals``); fault records are grouped by sampling
+    rate and accelerometer channel (``12k_de``, ``48k_de``, etc.) so distinct
+    acquisition regimes are always scored and reported separately and never
+    folded into the 12 kHz drive-end headline.
+
+    Args:
+        labeled: The joined ops + label record.
+
+    Returns:
+        Canonical group identifier string.
+    """
+    if labeled.label.fault_type == "normal":
+        return GROUP_12K_DE
+    if labeled.ops.channel == "DE" and labeled.ops.fs_hz == 12000:
+        return GROUP_12K_DE
+    if labeled.ops.channel == "DE" and labeled.ops.fs_hz == 48000:
+        return GROUP_48K_DE
+    fs_label = (
+        f"{labeled.ops.fs_hz // 1000}k"
+        if labeled.ops.fs_hz % 1000 == 0
+        else f"{labeled.ops.fs_hz}hz"
+    )
+    return f"{fs_label}_{labeled.ops.channel.lower()}"
+
+
 def _score_record(labeled: LabeledRecord, outcome: Mapping[str, Any]) -> dict[str, Any]:
     """Score one record: hits, what the user sees, and the verdicts.
 
@@ -403,6 +445,7 @@ def _score_record(labeled: LabeledRecord, outcome: Mapping[str, Any]) -> dict[st
         wrong_type_supported = any(hits[key] for key in FAULT_KEYS if key != expected)
 
     return {
+        "group": record_group(labeled),
         "stratum": labeled.grade_stratum,
         "known_anomalies": bool(labeled.label.known_anomalies),
         "label_type": labeled.label.fault_type,
@@ -620,6 +663,31 @@ def _criteria() -> dict[str, Any]:
     }
 
 
+def _summarize_group(group_rows: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """Build per-stratum, headline, overall, and anomaly summaries for one group."""
+    row_values = list(group_rows.values())
+    strata = {
+        stratum: _aggregate([row for row in row_values if row["stratum"] == stratum])
+        for stratum in STRATA
+    }
+    headline_rows = [row for row in row_values if row["stratum"] in HEADLINE_STRATA]
+    flagged_ids = sorted(
+        oid for oid, row in group_rows.items() if row["known_anomalies"]
+    )
+    return {
+        "strata": strata,
+        "headline": {
+            "strata_included": list(HEADLINE_STRATA),
+            **_aggregate(headline_rows),
+        },
+        "overall": _aggregate(row_values),
+        "known_anomalies_flagged": {
+            "record_ids": flagged_ids,
+            **_aggregate([group_rows[oid] for oid in flagged_ids]),
+        },
+    }
+
+
 def score_results(
     outcomes: Mapping[str, Mapping[str, Any]],
     labeled: Optional[Sequence[LabeledRecord]] = None,
@@ -687,27 +755,28 @@ def score_results(
         record.ops.opaque_id: _score_record(record, outcomes[record.ops.opaque_id])
         for record in resolved
     }
-    strata = {
-        stratum: _aggregate([row for row in rows.values() if row["stratum"] == stratum])
-        for stratum in STRATA
+    grouped_rows: dict[str, dict[str, dict[str, Any]]] = {}
+    for oid, row in rows.items():
+        grouped_rows.setdefault(str(row["group"]), {})[oid] = row
+    groups = {
+        group_name: _summarize_group(group_map)
+        for group_name, group_map in sorted(grouped_rows.items())
     }
-    headline_rows = [row for row in rows.values() if row["stratum"] in HEADLINE_STRATA]
-    flagged_ids = sorted(oid for oid, row in rows.items() if row["known_anomalies"])
+    # Top-level strata, headline, and known_anomalies_flagged remain scoped to
+    # the primary 12 kHz drive-end group (plus normal baselines) so adding
+    # another acquisition group (e.g. 48 kHz DE) never alters or folds into
+    # the 12 kHz headline numbers.
+    primary_summary = _summarize_group(grouped_rows.get(GROUP_12K_DE, {}))
     return {
         "metadata": collect_metadata(metadata_overrides),
         "measurement_provenance": (
             dict(measurement_provenance) if measurement_provenance is not None else None
         ),
         "criteria": _criteria(),
-        "strata": strata,
-        "headline": {
-            "strata_included": list(HEADLINE_STRATA),
-            **_aggregate(headline_rows),
-        },
-        "known_anomalies_flagged": {
-            "record_ids": flagged_ids,
-            **_aggregate([rows[oid] for oid in flagged_ids]),
-        },
+        "strata": primary_summary["strata"],
+        "headline": primary_summary["headline"],
+        "known_anomalies_flagged": primary_summary["known_anomalies_flagged"],
+        "groups": groups,
         "records": rows,
     }
 
