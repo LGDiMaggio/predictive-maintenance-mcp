@@ -1380,7 +1380,7 @@ class TestReprocessStopRule:
     @staticmethod
     def reference_surfaces() -> dict[str, str]:
         changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        shipped = changelog.split("\n## [0.14.0]", 1)[1].split("\n## [", 1)[0]
         assessment = AssetChangeAssessment.model_fields
         declaration = MeasurementPointDeclarationResult.model_fields
         # The server instructions name no stop rule: it is whole in the
@@ -1405,7 +1405,7 @@ class TestReprocessStopRule:
             "docs/ADAPTER_GUIDE.md": (REPO / "docs" / "ADAPTER_GUIDE.md").read_text(
                 encoding="utf-8"
             ),
-            "CHANGELOG.md [Unreleased]": unreleased,
+            "CHANGELOG.md [0.14.0]": shipped,
         }
 
     def test_every_reference_surface_states_every_part(self):
@@ -1451,7 +1451,7 @@ class TestReprocessStopRule:
             "AssetChangeAssessment.reprocess",
             "EXAMPLES.md",
             "docs/TOOL_CATALOG.md",
-            "CHANGELOG.md [Unreleased]",
+            "CHANGELOG.md [0.14.0]",
         ]
         for surface in stating:
             plain = _plain(surfaces[surface])

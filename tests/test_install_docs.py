@@ -43,6 +43,7 @@ yielded commands before any "found nothing" from them is believed.
 import ast
 import importlib
 import importlib.util
+import json
 import re
 import shlex
 import tomllib
@@ -1603,15 +1604,30 @@ def test_both_documents_say_that_the_plugin_does_not_register_the_server():
     assert "/blob/main/INSTALL.md#for-claude-code-users" in plugin
 
 
-def test_the_local_marketplace_lines_of_the_plugin_readme_can_work():
+@pytest.mark.parametrize("document", ["INSTALL.md", "plugin/README.md"])
+def test_the_lines_that_install_the_plugin_from_the_clone_can_work(document):
     """Claude Code refuses a bare ``.`` as a marketplace, and a folder that has
-    no marketplace file."""
-    text = (REPO_ROOT / "plugin" / "README.md").read_text(encoding="utf-8")
-    sources = re.findall(r"^/plugin marketplace add (\S+)$", text, flags=re.MULTILINE)
+    no marketplace file. The install line must name a plugin of that file."""
+    text = (REPO_ROOT / document).read_text(encoding="utf-8")
+    sources = re.findall(r"^ */plugin marketplace add (\S+)$", text, flags=re.MULTILINE)
+    installs = re.findall(r"^ */plugin install (\S+)$", text, flags=re.MULTILINE)
 
     local = [source for source in sources if source.startswith(".")]
 
     assert local
+    assert installs
     for source in local:
         assert source.startswith("./"), source
-        assert (REPO_ROOT / source / ".claude-plugin" / "marketplace.json").is_file()
+        path = REPO_ROOT / source / ".claude-plugin" / "marketplace.json"
+        market = json.loads(path.read_text(encoding="utf-8"))
+        offered = {f"{plugin['name']}@{market['name']}" for plugin in market["plugins"]}
+        assert set(installs) <= offered
+
+
+def test_the_plugin_commands_named_in_the_guide_exist():
+    text = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    commands = re.findall(r"`/predictive-maintenance:([\w-]+)`", text)
+
+    assert commands
+    for command in commands:
+        assert (REPO_ROOT / "plugin" / "commands" / f"{command}.md").is_file(), command

@@ -423,6 +423,13 @@ Fixture history:
   slots_not_interpolated an object or null). On assess_asset_change the
   observed description names envelope_quantity.
   Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
+- Declared speed of the severity (2026-12-28): regenerated intentionally:
+  ADDITIVE, one property added, none removed, no type changed and one
+  description changed. On assess_severity and diagnose_vibration,
+  VibrationSeverityResult gains operating_speed_source ('measured',
+  'nominal', 'estimated', 'not_stated' or null, default null), and the
+  description of operating_speed_rpm says where the speed comes from.
+  Generated under mcp 2.3.0 and pydantic 2.12.0 (uv.lock).
 """
 
 from __future__ import annotations

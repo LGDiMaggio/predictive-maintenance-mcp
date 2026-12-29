@@ -3,6 +3,7 @@
 * A severity assessed from a signal says that components near either edge of
   the evaluation band read too low, so the zone can be better than it should
   be. A direct RMS velocity reading passes no band filter and does not say it.
+  Without a speed it also says that a slow machine can read far too low.
 * A change assessment of the asset history says that it was tested only on
   synthetic, steady-speed sequences and not validated on real machines.
 
@@ -27,6 +28,7 @@ from predictive_maintenance_mcp.asset_ledger.assessment import CHANGE_VALIDATION
 from predictive_maintenance_mcp.asset_ledger.snapshot import compute_health_snapshot
 from predictive_maintenance_mcp.diagnostics.iso20816 import (
     BAND_EDGE_NOTE,
+    NO_SPEED_NOTE,
     THRESHOLD_PROVENANCE,
     assess_severity_raw,
 )
@@ -50,6 +52,11 @@ BAND_EDGE = (
     "Components near either edge of the evaluation band read too low (about half "
     "at the edge itself), so the zone can be better than it should be."
 )
+NO_SPEED = (
+    "No shaft speed was used, so the default band from 10 Hz applies. On a machine "
+    "below 600 rpm the value can then be far too low and the zone far too good: give "
+    "the speed (rpm) and assess again."
+)
 CHANGE_VALIDATION = (
     "The change assessment was tested only on synthetic, steady-speed sequences "
     "and has not been validated on real machines."
@@ -64,6 +71,7 @@ def severity(**arguments: Any) -> dict[str, Any]:
 
 def test_the_sentences():
     assert BAND_EDGE_NOTE == BAND_EDGE
+    assert NO_SPEED_NOTE == NO_SPEED
     assert CHANGE_VALIDATION_NOTE == CHANGE_VALIDATION
 
 
@@ -106,6 +114,23 @@ class TestTheSeveritySentenceIsTrue:
         assert result["rms_velocity_mm_s"] == pytest.approx(self.TRUE_RMS, rel=1e-3)
         assert result["zone"] == "D"
 
+    def test_a_slow_machine_reads_far_too_low_without_its_speed(self):
+        given, missing = self.read(5.0, 300.0), self.read(5.0, None)
+
+        assert (given["zone"], missing["zone"]) == ("D", "A")
+        assert missing["rms_velocity_mm_s"] < 0.1 * given["rms_velocity_mm_s"]
+
+    @pytest.mark.parametrize(
+        ("rpm", "band"),
+        [
+            (None, "10-1000 Hz (default band, no shaft speed used)"),
+            (300.0, "2-1000 Hz (speed < 600 RPM)"),
+            (600.0, "10-1000 Hz (speed >= 600 RPM)"),
+        ],
+    )
+    def test_the_band_names_a_speed_only_when_one_was_used(self, rpm, band):
+        assert self.read(100.0, rpm)["frequency_range"] == band
+
 
 class TestEveryZoneFromASignalSaysIt:
     @pytest.mark.parametrize("rpm", [None, 1800.0, 500.0])
@@ -113,15 +138,18 @@ class TestEveryZoneFromASignalSaysIt:
         serve(None)
 
         note = severity(signal_id=SIGNAL_ID, rpm=rpm)["threshold_provenance"]
-        assert note == f"{THRESHOLD_PROVENANCE} {BAND_EDGE}"
+        limits = BAND_EDGE if rpm else f"{BAND_EDGE} {NO_SPEED}"
+        assert note == f"{THRESHOLD_PROVENANCE} {limits}"
 
-    def test_severity_with_custom_thresholds(self, serve):  # noqa: F811
+    @pytest.mark.parametrize("rpm", [None, 1800.0])
+    def test_severity_with_custom_thresholds(self, serve, rpm):  # noqa: F811
         """The caller's limits replace the ISO table, not the band filter."""
         serve(None)
 
-        note = severity(signal_id=SIGNAL_ID, thresholds=CUSTOM)["threshold_provenance"]
+        result = severity(signal_id=SIGNAL_ID, thresholds=CUSTOM, rpm=rpm)
+        note = result["threshold_provenance"]
         assert note.startswith("User-defined custom thresholds")
-        assert note.endswith(f" {BAND_EDGE}")
+        assert note.endswith(f" {BAND_EDGE}" if rpm else f" {BAND_EDGE} {NO_SPEED}")
 
     def test_diagnosis(self, serve):  # noqa: F811
         serve(None)
@@ -136,13 +164,16 @@ class TestEveryZoneFromASignalSaysIt:
         assert sum(BAND_EDGE in s for s in result["statements"]) == 1
         assert page.count(html.escape(BAND_EDGE)) == 1
 
-    def test_iso_report(self, serve):  # noqa: F811
+    @pytest.mark.parametrize("rpm", [None, 1800.0])
+    def test_iso_report(self, serve, rpm):  # noqa: F811
         serve(None)
 
-        result = asyncio.run(report_tools.generate_iso_report(SIGNAL_ID))
+        result = asyncio.run(report_tools.generate_iso_report(SIGNAL_ID, rpm=rpm))
         page = Path(result["file_path"]).read_text(encoding="utf-8")
-        assert result["message"].endswith(f" {BAND_EDGE}")
+        limits = BAND_EDGE if rpm else f"{BAND_EDGE} {NO_SPEED}"
+        assert result["message"].endswith(f" {limits}")
         assert page.count(html.escape(BAND_EDGE)) == 1
+        assert page.count(html.escape(NO_SPEED)) == (0 if rpm else 1)
 
     def test_shaft_evidence(self):
         channel = {
@@ -165,6 +196,7 @@ class TestADirectReadingDoesNotSayIt:
     def test_severity(self, thresholds):
         result = severity(rms_velocity_mm_s=3.0, thresholds=thresholds)
         assert BAND_EDGE not in json.dumps(result)
+        assert NO_SPEED not in json.dumps(result)
 
 
 class TestEveryChangeAssessmentSaysIt:
