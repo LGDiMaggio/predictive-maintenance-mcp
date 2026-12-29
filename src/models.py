@@ -1603,7 +1603,24 @@ class VibrationSeverityResult(BaseModel):
     )
     operating_speed_rpm: Optional[float] = Field(
         None,
-        description="Operating speed in RPM, when provided (selects the band's lower edge)",
+        description=(
+            "Operating speed in RPM that selected the band's lower edge: passed to "
+            "the call, else declared with the recording, else the nominal_rpm of "
+            "its measurement point. None when no speed was used. For a direct RMS "
+            "reading, the rpm passed, which selects no band"
+        ),
+    )
+    operating_speed_source: Optional[
+        Literal["measured", "nominal", "estimated", "not_stated"]
+    ] = Field(
+        None,
+        description=(
+            "How operating_speed_rpm was obtained, as stated and never guessed: "
+            "'nominal' (the measurement point's nominal_rpm, or an import that says "
+            "so), 'measured' or 'estimated' (only when an import says so), or "
+            "'not_stated' (passed to the call or declared with the recording). None "
+            "without a speed and for direct RMS readings"
+        ),
     )
     machine_power_kw: Optional[float] = Field(
         None,

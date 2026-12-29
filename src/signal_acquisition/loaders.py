@@ -6,17 +6,19 @@ Funzioni pure senza dipendenze da MCP o dal filesystem globale:
 - load_raw_binary: decodifica file binari raw headerless (.bin/.raw/.dat)
 - check_text_blank_rows: refuses a .csv/.txt file with an empty line between
   two data lines (a missing sample); its callers run it before decoding
+- check_text_commas: refuses a .csv/.txt file whose commas can be decimal
+  commas; its callers run it before decoding
 - extract_segment: estrae un segmento casuale/deterministico da un segnale
 - get_metadata_path / get_metadata_path_from_dir: derivano il path del file metadata
 
 Queste funzioni sono testabili in isolamento senza avviare il server MCP.
 
 Error contract: the historical functions in this module return ``Optional``
-(``None`` on failure). ``load_raw_binary`` and ``check_text_blank_rows``
-deliberately deviate and RAISE typed errors ("problem — remedy"
-``ValueError``s, plus a bare ``FileNotFoundError`` from the raw decoder): the
-caller must be able to relay exactly what is wrong with the file, which a
-bare ``None`` cannot express. See their docstrings.
+(``None`` on failure). ``load_raw_binary``, ``check_text_blank_rows`` and
+``check_text_commas`` deliberately deviate and RAISE typed errors ("problem —
+remedy" ``ValueError``s, plus a bare ``FileNotFoundError`` from the raw
+decoder): the caller must be able to relay exactly what is wrong with the
+file, which a bare ``None`` cannot express. See their docstrings.
 """
 
 import logging
@@ -105,6 +107,22 @@ _BLANK_LINE = re.compile(rb"\n[ \t\x0b\x0c]*\n")
 _BLANK_LINE_REST = re.compile(rb"[ \t\x0b\x0c]*\n")
 # Read size of the scan: memory stays bounded whatever the file size.
 _SCAN_CHUNK_BYTES = 1 << 20
+
+# Commas of a text file (check_text_commas). Only a comma directly before a
+# digit, or before a bare exponent, can be a decimal comma.
+_TOUCHING_COMMA = re.compile(r",(?:\d|[eE][+-]?\d)", re.ASCII)
+# A comma that can separate thousands: 1,234 but not 0,512 or 1.5,234.
+_THOUSANDS_COMMA = re.compile(
+    r"(?:(?<![\d.])[1-9]\d{0,2}|,\d{3}),\d{3}(?!\d)", re.ASCII
+)
+_POINT = r"(?:\d*\.\d+|\d+\.)(?:[eE][+-]?\d+)?"
+# A number whose point is a decimal point: 0.512 but not 1.234, which can be a
+# whole number with a thousands point.
+_POINT_NUMBER = re.compile(rf"[+-]?(?![1-9]\d{{0,2}}\.\d{{3}}$){_POINT}", re.ASCII)
+# A field that cannot follow a decimal comma: it has a sign or a point.
+_NEW_COLUMN = re.compile(rf"[+-]\d.*|{_POINT}", re.ASCII)
+# A field made only of the characters of a number, also when it is not one.
+_NUMBER_LIKE = re.compile(r"[+-]?[\d.]*", re.ASCII)
 
 
 def load_signal_data(filename: str) -> Optional[np.ndarray]:
@@ -246,6 +264,104 @@ def check_text_blank_rows(path: Path, *, remedy: str = BAD_SAMPLE_REMEDY) -> Non
         for piece in normalizer.finish():
             scan.feed(piece)
             scan.refuse_if_missing_sample(path.name, remedy)
+
+
+class CommaReadingRefused(ValueError):
+    """No line of a text file shows whether its commas are decimal commas.
+
+    Attributes:
+        path: The refused file.
+        asset_id: The asset its companion declares, when the repository read
+            one: where the asset history may hold an earlier reading.
+    """
+
+    asset_id: Optional[str] = None
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(
+            f"File '{path.name}' does not show whether its commas are decimal "
+            f"commas or column separators — state the delimiter and the decimal "
+            f"mark in the signal import (start with inspect_signal_file), or export "
+            f"the signal alone as one column with decimal points. A file that uses "
+            f"the comma for both or for thousands, or whose lines have different "
+            f"numbers of columns, needs a new export."
+        )
+        self.path = path
+
+
+def _is_text(field: str) -> bool:
+    """Whether the sample check is certain to refuse the field as text, as it
+    does a header. The CSV reader also takes ``"12"``, ``1_0`` and ``True``
+    for values, so these are not text."""
+    if field.count('"') % 2:
+        return True  # A quoted field that goes on after the comma: "0,512".
+    field = field.replace('"', "").strip()
+    if _NUMBER_LIKE.fullmatch(field) or field.lower() in ("true", "false"):
+        return False
+    try:
+        float(field)
+    except ValueError:
+        return True
+    return False
+
+
+def _shows_columns(line: str) -> bool:
+    """Whether the line shows that each of its commas separates columns: no
+    comma can separate thousands, and a number with a sign or a point follows
+    each comma, or a number on the line has a decimal point for certain."""
+    if _THOUSANDS_COMMA.search(line):
+        return False
+    fields = [field.strip() for field in line.split(",")]
+    return any(map(_POINT_NUMBER.fullmatch, fields)) or all(
+        map(_NEW_COLUMN.fullmatch, fields[1:])
+    )
+
+
+def check_text_commas(path: Path) -> None:
+    """Refuse a text signal file whose commas can be decimal commas.
+
+    The CSV reader takes every comma as a column separator, so ``0,512``
+    would load as ``0``. No decimal comma is read here and nothing is guessed.
+    A file with a comma directly before a digit passes only when every line
+    has the same number of commas and one line shows that each of them
+    separates columns (``12,-5``; ``4.441,2.744``; ``0.512,1``). The other
+    lines then have the same columns. Everything else is refused, also columns
+    of whole numbers (``5,034``; ``1,2,3``), because the text does not tell them
+    from numbers with decimal commas. So a file loads as it always did, or not
+    at all.
+
+    A file that starts with text, usually a header, passes when its lines have
+    the same number of commas: the sample check refuses it and names the text.
+
+    A few files with decimal commas still pass and load with wrong values, for
+    example one with a line ``12,-5`` between its decimal numbers. The adapter
+    guide lists the known forms.
+
+    Like :func:`check_text_blank_rows`, this is a separate call because the
+    signal store's main route swallows what the decoder raises.
+
+    Args:
+        path: Resolved filesystem path of a ``.csv`` or ``.txt`` file.
+
+    Raises:
+        CommaReadingRefused: If the commas can be decimal commas.
+        OSError: If the file cannot be opened or read.
+    """
+    commas_per_line: set[int] = set()
+    touching = shown = starts_with_text = False
+    with path.open(encoding="utf-8-sig", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            if not commas_per_line:
+                starts_with_text = _is_text(line.split(",", 1)[0])
+            commas_per_line.add(line.count(","))
+            touching = touching or _TOUCHING_COMMA.search(line) is not None
+            shown = shown or _shows_columns(line)
+    even = len(commas_per_line) == 1
+    if touching and not (even and (shown or starts_with_text)):
+        raise CommaReadingRefused(path)
 
 
 class _BlankRowScan:

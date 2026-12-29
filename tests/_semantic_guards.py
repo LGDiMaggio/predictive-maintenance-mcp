@@ -209,11 +209,11 @@ def unread_docx_keys(text: str, source: str, renderer_keys: Iterable[str]) -> li
 
 #: Sentences the plugin uses to say a capability may be missing from the
 #: connected server: the prognostics skill's "does not list ... not available
-#: in this server version", the "(unreleased)" marker, and the shaft-order
-#: skill's "not yet in a published release".
+#: in this server version", the "(unreleased)" marker, "not yet in a published
+#: release", and the first version that has the capability.
 AVAILABILITY_RE = re.compile(
     r"does not list|not available in this server version|\(unreleased\)"
-    r"|not yet in a published release",
+    r"|not yet in a published release|from server version 0\.14\.0",
     re.IGNORECASE,
 )
 _HEADING_RE = re.compile(r"^#{1,6} ", re.MULTILINE)

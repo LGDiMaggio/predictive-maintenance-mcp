@@ -168,6 +168,7 @@ from .comparability import (
     _median,
     assess_measurement_comparability,
     build_reference_context,
+    reading_not_confirmed,
     summarize_comparability,
 )
 from .snapshot import (
@@ -180,6 +181,7 @@ from .snapshot import (
     resolve_context,
     snapshot_blocker,
     snapshot_id,
+    unread_one_x_reason,
 )
 
 __all__ = [
@@ -524,7 +526,10 @@ def _collapse_slots(
 
     The latest recorded (view order) wins, except that a member of the
     active baseline (*preferred_ids*) wins over a non-member so a declared
-    baseline is never silently replaced by a later duplicate export.
+    baseline is never silently replaced by a later duplicate export. An entry
+    marked as not confirmed (``reading_not_confirmed``) never represents a
+    slot another record holds, whatever the baseline and the order, and gives
+    the slot neither its place nor a timestamp collision.
     """
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for record in records:
@@ -541,18 +546,29 @@ def _collapse_slots(
     for key, members in groups.items():
         chosen = max(
             members,
-            key=lambda item: (item["measurement_id"] in preferred_ids, item["order"]),
+            key=lambda item: (
+                not reading_not_confirmed(item["declaration"]),
+                item["measurement_id"] in preferred_ids,
+                item["order"],
+            ),
         )
+        confirmed = [m for m in members if not reading_not_confirmed(m["declaration"])]
         duplicates = [m["measurement_id"] for m in members if m is not chosen]
-        for duplicate in duplicates:
+        for member in members:
+            if member is chosen:
+                continue
             collapsed.append(
                 {
-                    "measurement_id": duplicate,
+                    "measurement_id": member["measurement_id"],
                     "kept_measurement_id": chosen["measurement_id"],
                     "acquired_at": chosen["declaration"].get("acquired_at"),
-                    "detail": (
-                        "same acquisition slot (acquired_at, direction, sensor_id): "
-                        "the latest recorded measurement represents the slot"
+                    "detail": "same acquisition slot (acquired_at, direction, "
+                    "sensor_id): "
+                    + (
+                        "the reading of this entry is not confirmed, so another "
+                        "measurement represents the slot"
+                        if reading_not_confirmed(member["declaration"])
+                        else "the latest recorded measurement represents the slot"
                     ),
                 }
             )
@@ -568,7 +584,7 @@ def _collapse_slots(
                 "time_key": key[0],
                 "direction": declaration.get("direction"),
                 "sensor_id": declaration.get("sensor_id"),
-                "order": min(m["order"] for m in members),
+                "order": min(m["order"] for m in confirmed or members),
                 "duplicates": duplicates,
                 "collision": False,
                 "assessment": None,
@@ -577,9 +593,10 @@ def _collapse_slots(
     slots.sort(key=lambda slot: (slot["time_key"], slot["order"]))
     by_time: dict[tuple[Any, ...], int] = {}
     for slot in slots:
-        by_time[slot["time_key"]] = by_time.get(slot["time_key"], 0) + 1
+        if not reading_not_confirmed(slot["declaration"]):
+            by_time[slot["time_key"]] = by_time.get(slot["time_key"], 0) + 1
     for slot in slots:
-        slot["collision"] = by_time[slot["time_key"]] > 1
+        slot["collision"] = by_time.get(slot["time_key"], 0) > 1
     return slots, collapsed
 
 
@@ -1135,7 +1152,8 @@ def _slot_values(
     The ``envelope_<label>`` values are read from *envelope_key* of each
     label block, the one key :func:`_envelope_quantity` chose for the whole
     assessment. Both readings are linear in the signal, so the same factor
-    converts either."""
+    converts either. A 1x that was not read has no value
+    (:func:`~.snapshot.unread_one_x_reason`)."""
     conversion = slot["assessment"].get("conversion")
     factor = float(conversion["factor"]) if isinstance(conversion, dict) else 1.0
     indicators = snapshot.get("indicators") or {}
@@ -1145,7 +1163,9 @@ def _slot_values(
     }
     one_x = snapshot.get("one_x")
     values["one_x"] = (
-        _scale(one_x.get("amplitude"), factor) if isinstance(one_x, dict) else None
+        _scale(one_x.get("amplitude"), factor)
+        if isinstance(one_x, dict) and unread_one_x_reason(one_x) is None
+        else None
     )
     iso = snapshot.get("iso")
     values["iso_velocity"] = (
@@ -2189,7 +2209,8 @@ def reprocess_action(
         )
     if code == "undecodable":
         return (
-            "re-export or re-acquire the capture at the source (filling, "
+            "use the signal import when the reason names the commas of the file; "
+            "otherwise re-export or re-acquire the capture at the source (filling, "
             "interpolating or deleting samples is not a fix), then load it with "
             "load_signal; the new file loads as a new recording"
             + (
@@ -2991,11 +3012,15 @@ def assess_change(
 
     def recorded_reason(missing: Sequence[str], block: Optional[str]) -> Optional[str]:
         """The reason the snapshot of the first slot in *missing* records for
-        its missing *block*, if any."""
+        its missing *block*, if any; for a 1x recorded as an amplitude although
+        it was not read, the reason a snapshot records for it now."""
         if block is None or not missing:
             return None
-        entry = (snapshots[missing[0]].get("missing") or {}).get(block)
+        snapshot = snapshots[missing[0]]
+        entry = (snapshot.get("missing") or {}).get(block)
         reason: Optional[str] = entry.get("reason") if isinstance(entry, dict) else None
+        if reason is None and block == "one_x":
+            reason = unread_one_x_reason(snapshot.get("one_x"))
         return reason
 
     def missing_count(name: str, missing: Sequence[str]) -> str:

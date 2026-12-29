@@ -144,6 +144,7 @@ from ..signal_acquisition.loaders import (
     RAW_SAMPLES_REMEDY,
     TEXT_EXTENSIONS,
     check_text_blank_rows,
+    check_text_commas,
     load_raw_binary,
     load_self_describing,
 )
@@ -153,6 +154,7 @@ from ..signal_acquisition.measurement import (
     MEASUREMENT_ID_HEX_CHARS,
     UNIT_FAMILIES,
     digest_file,
+    measurement_id_from_digest,
     normalize_direction,
     validate_free_text,
     validate_ledger_id,
@@ -172,7 +174,13 @@ from .assessment import (
     reprocess_action,
     reprocess_call,
 )
-from .comparability import assess_measurement_comparability, build_reference_context
+from .comparability import (
+    READING_NOT_CONFIRMED,
+    assess_measurement_comparability,
+    build_reference_context,
+    reading_not_confirmed,
+    recorded_by_direct_load,
+)
 from .snapshot import (
     BEARING_LABELS,
     CORROBORATION_RULE_ANY_LINE,
@@ -231,6 +239,7 @@ __all__ = [
     "declaration_fingerprint",
     "changed_keys",
     "record_measurements",
+    "mark_unconfirmed_reading",
     "resolve_point_context",
     "reprocess_call",
     "parse_reprocess_cursor",
@@ -1498,6 +1507,94 @@ def record_measurements(
     return [batch.record(info) for info in infos]
 
 
+def mark_unconfirmed_reading(
+    content_sha256: str,
+    *,
+    store: LedgerStore,
+    assets: Sequence[Optional[str]] = (),
+) -> Optional[tuple[str, str]]:
+    """Mark the entry a direct load recorded from a text file as not
+    confirmed: its commas cannot be read with certainty.
+
+    The mark is one more version of the entry, with ``text_reading``
+    :data:`~.comparability.READING_NOT_CONFIRMED` and nothing else changed.
+    The earlier versions and their snapshots stay in the history; the entry
+    grades ``non_comparable`` from then on. An import that reads the same
+    column supersedes the mark like any other version. An entry the signal
+    import recorded and one that moved to another asset are left alone, and a
+    second call appends nothing.
+
+    Args:
+        content_sha256: Digest of the file's bytes.
+        store: The ledger store.
+        assets: Assets that may hold the entry beside the one the index
+            names, which can lag behind a ledger (None entries are ignored).
+
+    Returns:
+        ``(measurement_id, asset_id)`` of the marked entry, now or by an
+        earlier call; None when no entry needs the mark.
+
+    Raises:
+        ValueError, OSError: The history could not be read or the mark could
+            not be written (``LedgerError`` is a ``ValueError``).
+    """
+    measurement_id = measurement_id_from_digest(content_sha256, 0)
+    candidates = {store.find_measurement_asset(measurement_id), *assets} - {None}
+    for asset_id in sorted(str(asset) for asset in candidates):
+        if _mark_unconfirmed(store, asset_id, measurement_id):
+            return measurement_id, asset_id
+    return None
+
+
+def _mark_unconfirmed(store: LedgerStore, asset_id: str, measurement_id: str) -> bool:
+    """Append the mark to one asset's ledger; whether the entry carries it."""
+    state = _AssetState(asset_id, store.read(asset_id))
+
+    def held() -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
+        """The latest payload and declaration a direct load of this file left
+        in this ledger, or None."""
+        latest, _ = state.latest_recorded(measurement_id)
+        if latest is None:
+            return None
+        declaration = _declaration_of(latest["payload"])
+        if declaration.get("asset_id") != asset_id or not recorded_by_direct_load(
+            declaration
+        ):
+            return None
+        return latest["payload"], declaration
+
+    if held() is None:
+        return False
+
+    def build_event(delta: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        state.merge(delta)
+        found = held()
+        if found is None:
+            return None
+        payload, declaration = found
+        if reading_not_confirmed(declaration):
+            return None
+        declaration["text_reading"] = READING_NOT_CONFIRMED
+        plan = _plan(state, measurement_id, declaration, payload["file"])
+        return make_event(
+            EVENT_MEASUREMENT_RECORDED,
+            asset_id,
+            _measurement_payload(
+                measurement_id,
+                str(payload["measurement_point_id"]),
+                plan["version"],
+                declaration,
+                payload["file"],
+                str(payload["signal_id"]),
+                plan["changed"],
+                plan["locations"],
+            ),
+        )
+
+    store.append_versioned(asset_id, state.end_offset, build_event)
+    return held() is not None
+
+
 def resolve_point_context(
     store: LedgerStore, asset_id: str, measurement_point_id: str
 ) -> Optional[dict[str, Any]]:
@@ -1578,7 +1675,8 @@ def _reprocess_plan(
     represent a slot, but they are measurements of the point and the point
     declaration counts them as stale, so the sequence reaches them). Also
     the measurement representing the slot of each collapsed duplicate and
-    the members of the active declared baseline."""
+    the members of the active declared baseline. An entry marked as not
+    confirmed is left out: its file has no certain reading to compute."""
     staged = collect_point_slots(dict(view), measurement_point_id, params=params)
     usable = staged["usable"]
     head = staged["reference"]["slots"] or usable[: params.reference_measurements]
@@ -1588,7 +1686,9 @@ def _reprocess_plan(
     def add(slots: Sequence[Mapping[str, Any]]) -> None:
         for slot in slots:
             measurement_id = str(slot["measurement_id"])
-            if measurement_id not in seen:
+            if measurement_id not in seen and not reading_not_confirmed(
+                _declaration_of(view["measurements"][measurement_id]["current"])
+            ):
                 seen.add(measurement_id)
                 ordered.append(measurement_id)
 
@@ -1906,16 +2006,16 @@ def _decode(
     goes to the raw decoder; the rest is a self-describing file.
 
     The re-read refuses what the signal store refuses at load time (an empty
-    line between two data lines of a ``.csv``/``.txt`` file; a NaN,
-    infinite or non-numeric sample), because a file recorded before the
-    store refused it, or decoded with a declaration that does not fit it,
-    must not become a snapshot.
+    line between two data lines of a ``.csv``/``.txt`` file, or commas that
+    can be decimal commas; a NaN, infinite or non-numeric sample), because a
+    file recorded before the store refused it, or decoded with a declaration
+    that does not fit it, must not become a snapshot.
 
     Raises:
         ValueError: A raw declaration without ``sample_format``, a decoder
             refusal, an unsupported / unreadable self-describing file, an
-            empty line between data lines, or a NaN, infinite or non-numeric
-            decoded sample.
+            empty line between data lines, commas that can be decimal commas,
+            or a NaN, infinite or non-numeric decoded sample.
         OSError: From the decoders.
     """
     source = f"Recorded file '{path.name}'"
@@ -1941,6 +2041,7 @@ def _decode(
         )
     if path.suffix in TEXT_EXTENSIONS:
         check_text_blank_rows(path)
+        check_text_commas(path)
     data = load_self_describing(path)
     if data is None:
         raise ValueError(
@@ -2829,12 +2930,14 @@ def _stale_measurement_ids(
     view: Mapping[str, Any], point_id: str, point: Optional[Mapping[str, Any]]
 ) -> list[str]:
     """Measurements of the point lacking the snapshot the current lineage
-    and *point* context would produce (what a re-processing would do)."""
+    and *point* context would produce (what a re-processing would do, so
+    without the entries marked as not confirmed)."""
     processing = compute_processing_id(None)
     return [
         measurement_id
         for measurement_id, current in _measurements_of_point(view, point_id)
-        if not _snapshot_is_current(
+        if not reading_not_confirmed(_declaration_of(current))
+        and not _snapshot_is_current(
             view, measurement_id, _declaration_of(current), point, processing
         )
     ]

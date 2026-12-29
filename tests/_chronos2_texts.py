@@ -384,6 +384,5 @@ CATALOG_ROW = (
     "(ISO 8601 instants with an offset, declared unit and resolution) with a naive or "
     "seasonal-naive reference method or, where an operator has installed it, the "
     "Chronos-2 forecasting model: P10, P50 and P90 per step. A projection only, never "
-    "a fault finding, a failure probability or a remaining life. Unreleased: main "
-    "branch only |"
+    "a fault finding, a failure probability or a remaining life. |"
 )

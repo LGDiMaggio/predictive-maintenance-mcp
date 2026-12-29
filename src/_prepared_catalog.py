@@ -11,7 +11,7 @@ CATALOG = r"""
  "key": {
   "mcp": "2.3.0",
   "mcp-types": "2.3.0",
-  "predictive-maintenance-mcp": "0.14.0.dev0",
+  "predictive-maintenance-mcp": "0.14.0",
   "pydantic": "2.12.0",
   "pydantic-core": "2.41.1"
  },
@@ -1807,7 +1807,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "Assess vibration severity (ISO 20816-3 zones A-D) and alert level.\n\n    THE unified severity tool: ISO zone assessment and alert\n    classification in one call. Zone boundary values are those of\n    ISO 10816-3:2009 (ISO 20816-3:2022 merges zones A/B \u2014 provenance is\n    noted in the result). Scope: machines rated above 15 kW; a declared\n    machine_power_kw below 15 kW is refused.\n\n    Input routes (exactly ONE required):\n    - signal_id: a stored signal (load_signal first). Sampling rate AND\n      declared unit come from the stored metadata; an undeclared unit is\n      refused, never guessed from amplitude.\n    - rms_velocity_mm_s: a direct broadband RMS velocity reading in mm/s\n      (e.g. from a portable instrument) \u2014 no unit declaration needed.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (mutually exclusive with\n            rms_velocity_mm_s).\n        rms_velocity_mm_s: Direct broadband RMS velocity in mm/s\n            (mutually exclusive with signal_id).\n        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).\n            Ignored when custom thresholds are given. Default 2.\n        support_type: 'rigid' or 'flexible'. Ignored when custom\n            thresholds are given. Default 'rigid'.\n        thresholds: Optional custom zone boundaries {'warning': A/B,\n            'alarm': B/C, 'danger': C/D} in mm/s, strictly increasing \u2014\n            replaces the ISO table for this call.\n        machine_power_kw: Rated machine power, if known. Declared values\n            below 15 kW are refused (out of ISO scope); None means\n            unknown and is not refused.\n        rpm: Operating speed in RPM (signal route only: selects the 2 Hz\n            band lower edge below 600 RPM). Omit it when unknown; a given\n            value must be positive and finite on both routes.\n\n    Returns:\n        VibrationSeverityResult (status='assessed') with zone, severity,\n        boundaries, derived alert_level/exceeded_threshold, and threshold\n        provenance.\n\n    Raises:\n        ValueError: On route misuse (both/neither inputs), undeclared\n            signal unit, missing sampling rate, Nyquist below the ISO\n            band, declared power below 15 kW, a negative or non-finite RMS,\n            invalid custom thresholds, or a given rpm that is not a positive\n            finite number.\n    ",
+   "description": "Assess vibration severity (ISO 20816-3 zones A-D) and alert level.\n\n    THE unified severity tool: ISO zone assessment and alert\n    classification in one call. Zone boundary values are those of\n    ISO 10816-3:2009 (ISO 20816-3:2022 merges zones A/B \u2014 provenance is\n    noted in the result). Scope: machines rated above 15 kW; a declared\n    machine_power_kw below 15 kW is refused.\n\n    Input routes (exactly ONE required):\n    - signal_id: a stored signal (load_signal first). Sampling rate AND\n      declared unit come from the stored metadata; an undeclared unit is\n      refused, never guessed from amplitude.\n    - rms_velocity_mm_s: a direct broadband RMS velocity reading in mm/s\n      (e.g. from a portable instrument) \u2014 no unit declaration needed.\n\n    Args:\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n        signal_id: ID of the stored signal (mutually exclusive with\n            rms_velocity_mm_s).\n        rms_velocity_mm_s: Direct broadband RMS velocity in mm/s\n            (mutually exclusive with signal_id).\n        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW).\n            Ignored when custom thresholds are given. Default 2.\n        support_type: 'rigid' or 'flexible'. Ignored when custom\n            thresholds are given. Default 'rigid'.\n        thresholds: Optional custom zone boundaries {'warning': A/B,\n            'alarm': B/C, 'danger': C/D} in mm/s, strictly increasing \u2014\n            replaces the ISO table for this call.\n        machine_power_kw: Rated machine power, if known. Declared values\n            below 15 kW are refused (out of ISO scope); None means\n            unknown and is not refused.\n        rpm: Operating speed in RPM; below 600 RPM the band of the signal\n            route starts at 2 Hz instead of 10 Hz. When omitted, that route\n            uses the speed declared with the recording, then the nominal_rpm\n            of its measurement point; without either, the default band from\n            10 Hz, and frequency_range says so. A given value must be\n            positive and finite on both routes.\n\n    Returns:\n        VibrationSeverityResult (status='assessed') with zone, severity,\n        boundaries, derived alert_level/exceeded_threshold, and threshold\n        provenance.\n\n    Raises:\n        ValueError: On route misuse (both/neither inputs), undeclared\n            signal unit, missing sampling rate, Nyquist below the ISO\n            band, declared power below 15 kW, a negative or non-finite RMS,\n            invalid custom thresholds, a given rpm that is not a positive\n            finite number, or a declared speed that cannot be used.\n    ",
    "inputSchema": {
     "properties": {
      "machine_group": {
@@ -1993,8 +1993,27 @@ CATALOG = r"""
        }
       ],
       "default": null,
-      "description": "Operating speed in RPM, when provided (selects the band's lower edge)",
+      "description": "Operating speed in RPM that selected the band's lower edge: passed to the call, else declared with the recording, else the nominal_rpm of its measurement point. None when no speed was used. For a direct RMS reading, the rpm passed, which selects no band",
       "title": "Operating Speed Rpm"
+     },
+     "operating_speed_source": {
+      "anyOf": [
+       {
+        "enum": [
+         "measured",
+         "nominal",
+         "estimated",
+         "not_stated"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "How operating_speed_rpm was obtained, as stated and never guessed: 'nominal' (the measurement point's nominal_rpm, or an import that says so), 'measured' or 'estimated' (only when an import says so), or 'not_stated' (passed to the call or declared with the recording). None without a speed and for direct RMS readings",
+      "title": "Operating Speed Source"
      },
      "original_unit": {
       "anyOf": [
@@ -7141,8 +7160,27 @@ CATALOG = r"""
          }
         ],
         "default": null,
-        "description": "Operating speed in RPM, when provided (selects the band's lower edge)",
+        "description": "Operating speed in RPM that selected the band's lower edge: passed to the call, else declared with the recording, else the nominal_rpm of its measurement point. None when no speed was used. For a direct RMS reading, the rpm passed, which selects no band",
         "title": "Operating Speed Rpm"
+       },
+       "operating_speed_source": {
+        "anyOf": [
+         {
+          "enum": [
+           "measured",
+           "nominal",
+           "estimated",
+           "not_stated"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "How operating_speed_rpm was obtained, as stated and never guessed: 'nominal' (the measurement point's nominal_rpm, or an import that says so), 'measured' or 'estimated' (only when an import says so), or 'not_stated' (passed to the call or declared with the recording). None without a speed and for direct RMS readings",
+        "title": "Operating Speed Source"
        },
        "original_unit": {
         "anyOf": [
@@ -9236,7 +9274,7 @@ CATALOG = r"""
    }
   },
   {
-   "description": "\n    Generate an ISO 20816-3 evaluation report (HTML) for a stored signal.\n\n    Saves a self-contained Plotly HTML report (color-coded A-D zone\n    chart with the measured RMS marker, boundaries, severity text) to\n    the reports/ directory with a timestamped filename. The evaluation\n    itself is delegated to assess_severity \u2014 requires the signal loaded\n    via load_signal() first with sampling rate AND a declared unit\n    (units are never guessed).\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW)\n        support_type: 'rigid' or 'flexible'\n        rpm: Operating speed in RPM (optional; selects the ISO band's\n            lower edge below 600 RPM). Omit it when unknown; a given value\n            must be positive and finite.\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (NO HTML content)\n\n    Raises:\n        ValueError: If a given rpm is not a positive finite number, if the\n            signal_id is not loaded, or if the stored signal has no sampling\n            rate or no declared unit.\n    ",
+   "description": "\n    Generate an ISO 20816-3 evaluation report (HTML) for a stored signal.\n\n    Saves a self-contained Plotly HTML report (color-coded A-D zone\n    chart with the measured RMS marker, boundaries, severity text) to\n    the reports/ directory with a timestamped filename. The evaluation\n    itself is delegated to assess_severity \u2014 requires the signal loaded\n    via load_signal() first with sampling rate AND a declared unit\n    (units are never guessed).\n\n    Args:\n        signal_id: ID of the stored signal (from load_signal).\n        machine_group: 1 (large, >300 kW) or 2 (medium, 15-300 kW)\n        support_type: 'rigid' or 'flexible'\n        rpm: Operating speed in RPM (optional; below 600 RPM the band starts\n            at 2 Hz instead of 10 Hz). When omitted, the declared speed is\n            used as in assess_severity. A given value must be positive and\n            finite.\n        ctx: MCP context. Unused \u2014 see this module's docstring on logging.\n\n    Returns:\n        Dictionary with file path, metadata, and summary (NO HTML content)\n\n    Raises:\n        ValueError: If a given rpm is not a positive finite number, if the\n            signal_id is not loaded, or if the stored signal has no sampling\n            rate or no declared unit.\n    ",
    "inputSchema": {
     "properties": {
      "machine_group": {

@@ -31,7 +31,7 @@ from .diagnostics.bearing_claims import (
     line_display_name,
     state_badge,
 )
-from .diagnostics.iso20816 import BAND_EDGE_NOTE
+from .diagnostics.iso20816 import severity_limits
 from .path_safety import safe_resolve
 
 logger = logging.getLogger(__name__)
@@ -437,6 +437,9 @@ def save_iso_report(signal_file: str, iso_result: Dict[str, Any]) -> Dict[str, A
         "severity_level": iso_result["severity_level"],
         "machine_group": iso_result["machine_group"],
         "support_type": iso_result["support_type"],
+        "frequency_range": iso_result["frequency_range"],
+        "operating_speed_rpm": iso_result.get("operating_speed_rpm"),
+        "operating_speed_source": iso_result.get("operating_speed_source"),
         "report_type": "iso_20816",
     }
 
@@ -460,7 +463,7 @@ def save_iso_report(signal_file: str, iso_result: Dict[str, Any]) -> Dict[str, A
         "severity": iso_result["severity_level"],
         "rms_velocity": iso_result["rms_velocity"],
         "metadata": metadata,
-        "message": f"✓ ISO 20816-3 report saved: {output_file.name} - Zone {iso_result['zone']} ({iso_result['severity_level']}). {BAND_EDGE_NOTE}",
+        "message": f"✓ ISO 20816-3 report saved: {output_file.name} - Zone {iso_result['zone']} ({iso_result['severity_level']}). {severity_limits(iso_result.get('operating_speed_rpm'))}",
     }
 
 

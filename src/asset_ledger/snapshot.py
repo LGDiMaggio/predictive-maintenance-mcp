@@ -31,7 +31,10 @@ snapshot without them. A further snapshot of an earlier measurement holds
 them like any new snapshot: re-processing writes one when the measurement
 has none for the current lineage and the current declared context (after a
 change of that context, for instance), and so does a load with a corrected
-declaration. The earlier snapshot stays.
+declaration. The earlier snapshot stays. A 1x amplitude that no bin of the
+spectrum covers is an absent block, also without a version step, because no
+measured number changes: a snapshot recorded before holds it as amplitude 0.0
+with ``bins_searched`` 0, which :func:`unread_one_x_reason` recognises.
 
 Context digest. ``context_digest`` hashes the RESOLVED inputs of the
 snapshot (rpm and its source, bearing or fault orders, machine group and
@@ -150,6 +153,15 @@ _RPM_REMEDY = (
     'declare "rpm" in the "measurement" object of the companion and re-load the '
     "file, or declare nominal_rpm for the measurement point via "
     "declare_measurement_point and re-process"
+)
+
+#: Remedy of a 1x amplitude that no bin of the spectrum covers.
+_UNREAD_ONE_X_REMEDY = (
+    "check the declared shaft speed and the sampling rate, which must be above "
+    "twice the shaft frequency; if both are right, analyze_fft with a longer "
+    "segment_duration can read the line when the recording is longer than one "
+    "second, but the asset history does not store that value: re-loading or "
+    "re-processing does not add it"
 )
 
 #: Remedy for a computed fault frequency the analyzers refuse, keyed by where
@@ -588,6 +600,27 @@ def _missing(reason: str, remedy: str) -> dict[str, str]:
     return {"reason": reason, "remedy": remedy}
 
 
+def unread_one_x_reason(one_x: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Why a 1x block holds no measured amplitude, or None when it holds one.
+
+    Nothing was read when no bin of the spectrum lies in the window around the
+    shaft frequency: ``bins_searched`` is 0, and the amplitude 0.0 beside it is
+    not a measurement. An amplitude of 0.0 read from a bin is one.
+
+    Args:
+        one_x: The output of :func:`amplitude_near_frequency` for the shaft
+            frequency, or the ``one_x`` block of a recorded snapshot; None
+            for an absent block, whose reason is in ``missing``.
+    """
+    if not isinstance(one_x, Mapping) or one_x.get("bins_searched") != 0:
+        return None
+    return (
+        f"1x amplitude not read: no bin of the spectrum lies within "
+        f"{one_x['tolerance_pct']:g}% of the shaft frequency "
+        f"({one_x['target_hz']:g} Hz)"
+    )
+
+
 def _envelope_line(
     env_freqs: np.ndarray,
     env_mags: np.ndarray,
@@ -740,7 +773,8 @@ def compute_health_snapshot(
     * ``indicators`` always: rms, peak (``max(|max|, |min|)``), crest
       factor and kurtosis from :func:`extract_time_domain_features`, in the
       DECLARED unit (no conversion here; ``unit`` may be ``None``).
-    * ``one_x`` only with a resolved rpm: the largest amplitude within
+    * ``one_x`` only with a resolved rpm and a bin of the spectrum in the
+      window: the largest amplitude within
       ``one_x_tolerance_pct`` of the shaft frequency on the amplitude
       spectrum of the leading ``fft_segment_s`` seconds (the same spectrum
       ``analyze_fft`` reports by default, in the same convention: a
@@ -879,7 +913,12 @@ def compute_health_snapshot(
         one_x = amplitude_near_frequency(
             freqs, mags, targets["shaft_hz"], resolved_policy.one_x_tolerance_pct
         )
-        one_x["unit"] = unit
+        unread = unread_one_x_reason(one_x)
+        if unread is None:
+            one_x["unit"] = unit
+        else:
+            one_x = None
+            missing["one_x"] = _missing(unread, _UNREAD_ONE_X_REMEDY)
 
         if catalog_problem is not None:
             missing["bearing"] = _missing(
