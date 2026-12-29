@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **CWRU benchmark: the 48 kHz drive-end group.** The benchmark now also covers the 52
+  drive-end fault recordings that CWRU published at 48 kHz. They are scored and reported
+  as a separate group (`groups.48k_de`), and the 12 kHz headline does not change. The
+  labelled fault is supported on 46 of these records, and another fault type is supported
+  as well on 49. The reference grades of this group are not available yet (#47), so its
+  records are reported as ungraded.
+
 ### Changed
 - **The installation texts name version 0.14.0 from PyPI.** `INSTALL.md` and the plugin
   README say that this version has every tool the plugin's workflows need. Their notice on
@@ -14,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table of server versions lists 0.14.0, and the plugin gives the first server version of
   its newer tools instead of calling them unreleased. Text only: no tool and no result
   changes (plugin 1.5.20).
+- The CWRU benchmark results are measured again under the current claim rules. On four
+  records the check had named a single fault type: on three fault records, never the
+  labelled one, and on one healthy baseline. Now it names none. This comes from the rules:
+  the evidence measured on each record is the same.
 
 ## [0.14.0] - 2026-12-29
 

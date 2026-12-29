@@ -56,20 +56,19 @@ a library function) is under test.
   headline numbers.
 - **Known data-quality issues**: per Smith & Randall's Table 3, the documented
   anomalies inside the 12 kHz DE group are clipped sections in the DE channel
-  of files 236 and 237. Inside the 48 kHz DE group, direct inspection of the
-  official `.mat` files confirms 14 flagged records — 11 signal-level anomalies
-  matching the files noted from Smith & Randall's Table 3 plus 3 `.mat`
-  variable-key anomalies:
-  - clipped sections in the drive-end channel (samples saturating at the 15-bit
-    ADC rails): files 191, 214, 215, 228, and 229 (`cwru_092`, `cwru_102`,
-    `cwru_107`, `cwru_108`, `cwru_113`);
-  - electrical noise (elevated >10 kHz impulsive energy): file 177
-    (`cwru_094`);
-  - drive-end and fan-end channels identical up to a constant scale factor
-    (correlation 1.0, constant scale ratio ≈ 1.0154 to float64 precision):
-    files 189, 201, 213, 226, and 238 (`cwru_086`, `cwru_087`, `cwru_097`,
-    `cwru_098`, `cwru_099`);
-  - `.mat` file-structure quirks: `174.mat` (`cwru_085`) stores its DE channel
+  of files 236 and 237. Inside the 48 kHz DE group, 14 records are
+  flagged. Each flag was measured on the official `.mat` files and has not been
+  checked against the paper's Table 3:
+  - clipped drive-end channel: in files 191, 214, 215, 228, and 229
+    (`cwru_092`, `cwru_102`, `cwru_107`, `cwru_108`, `cwru_113`) several samples
+    stop at the same upper limit, +3.417746, and in all of them except 214 also
+    at the same lower limit, -3.417954;
+  - noise: file 177 (`cwru_094`) has by far the largest share of its energy
+    above 10 kHz;
+  - drive-end and fan-end channels identical up to a constant factor of about
+    1.0154: files 189, 201, 213, 226, and 238 (`cwru_086`, `cwru_087`,
+    `cwru_097`, `cwru_098`, `cwru_099`);
+  - variables in the `.mat` file: `174.mat` (`cwru_085`) stores its DE channel
     under `X173_DE_time` with 63,788 samples; `175.mat` (`cwru_088`) carries a
     stray `X217_DE_time` variable alongside `X175_DE_time`; and `217.mat`
     (`cwru_112`) carries a stray `X215_DE_time` variable alongside
@@ -208,7 +207,7 @@ in a visible *ungraded* stratum.
 
 ## Measured results
 
-Produced by `python -m benchmarks.cwru all` on the v1 subset; artifact:
+Produced by `python -m benchmarks.cwru all` on all 116 records; artifact:
 [`benchmarks/cwru/results/results.json`](../benchmarks/cwru/results/results.json)
 (single source of truth — every number below is bound to a key in that file
 and drift-guarded by CI).
@@ -278,13 +277,17 @@ outcomes: <!-- slot: groups.48k_de.overall.outcomes.indicated_correct -->1<!-- /
 <!-- slot: groups.48k_de.overall.outcomes.no_indication -->0<!-- /slot --> no indication,
 no single fault type named on <!-- slot: groups.48k_de.overall.named_fault.none -->52<!-- /slot -->/<!-- slot: groups.48k_de.overall.named_fault.total -->52<!-- /slot -->
 (<!-- slot: groups.48k_de.known_anomalies_flagged.n_records -->14<!-- /slot --> records flagged with known anomalies).
+The healthy baselines were also recorded at 48 kHz. They are counted only in the
+12 kHz group above, so this group has no healthy recordings of its own.
 
 <!-- cwru-benchmark:end -->
 
 Counts are always published with their denominators. The normal baselines are
 reported as counts only: four recordings of one test rig cannot support a
-false-alarm or specificity rate. On the 48 kHz drive-end group, five of the six
-unsupported records are ball faults, including all four at 0.014″.
+false-alarm or specificity rate. On the 48 kHz drive-end group, the labelled
+fault was not supported on files 174, 189, 190, 191, 192, and 226. All of them
+except 174 are ball faults, and 189 to 192 are all the ball faults at 0.014″ in
+this group.
 
 Reading the results: when more than one fault type is supported, the check
 lists them as candidates and singles none out. Each of them has lines of its

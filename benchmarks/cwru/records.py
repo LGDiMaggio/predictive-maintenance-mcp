@@ -14,7 +14,9 @@ scorer can leak a label into a filename, signal id, or pipeline argument.
 :func:`ops_view` enforces this mechanically: an ops table carrying any
 label-bearing key is refused at load, before model validation.
 
-Record enumeration source (official CWRU Bearing Data Center pages):
+Record enumeration source (official CWRU Bearing Data Center pages; the
+12 kHz and baseline pages retrieved 2026-08-10, the 48 kHz page checked
+2026-12-28):
 
 - https://engineering.case.edu/bearingdatacenter/12k-drive-end-bearing-fault-data
 - https://engineering.case.edu/bearingdatacenter/48k-drive-end-bearing-fault-data
