@@ -61,14 +61,20 @@
         show(tabs[(i + step + tabs.length) % tabs.length], true);
       });
     });
+    function follow() {  /* a link can open one of the calls */
+      var tab = tabs.filter(function (t) { return "#" + t.getAttribute("aria-controls") === location.hash; })[0];
+      if (tab) { show(tab); box.scrollIntoView({ block: "start" }); }
+    }
     show(tabs[0]);
+    window.addEventListener("hashchange", follow);
+    follow();
   });
 
   /* ---------- features: one at a time beside the index, or opened in place on a narrow screen ---------- */
   (function () {
     var entries = all(".feat");
     if (!entries.length) return;
-    var links = all(".index a"), pager = document.querySelector(".pager"), start = document.getElementById("vibration-severity"), current = entries.indexOf(start);  /* the clearest answer first */
+    var phone = window.matchMedia("(max-width: 640px)"), whole = false, everything = document.querySelector(".show-all"), links = all(".index a"), pager = document.querySelector(".pager"), start = document.getElementById("vibration-severity"), current = entries.indexOf(start);  /* the clearest answer first */
     entries.forEach(function (entry) {
       entry.querySelector("h2 button").addEventListener("click", function () {
         if (!narrow.matches) return;
@@ -79,10 +85,10 @@
       });
     });
     function layout() {
-      if (narrow.matches) entries[current].classList.add("open");
+      if (narrow.matches && (location.hash || !phone.matches)) entries[current].classList.add("open");  /* a phone starts with the plain list */
       entries.forEach(function (entry, i) {
         var button = entry.querySelector("h2 button");
-        entry.hidden = !narrow.matches && i !== current;
+        entry.hidden = !narrow.matches && !whole && i !== current;
         if (narrow.matches) {
           button.removeAttribute("tabindex");
           button.setAttribute("aria-expanded", String(entry.classList.contains("open")));
@@ -100,8 +106,16 @@
         a.style.visibility = entry ? "visible" : "hidden";
         if (entry) { a.href = "#" + entry.id; a.querySelector("span").textContent = entry.getAttribute("data-name"); }
       });
-      draw(entries[current]);
+      draw(whole ? document : entries[current]);
     }
+    everything.addEventListener("click", function () {
+      whole = !whole;
+      everything.setAttribute("aria-pressed", String(whole));
+      everything.textContent = whole ? "Show one at a time" : "Show everything on one page";
+      document.querySelector(".explore").classList.toggle("whole", whole);
+      if (narrow.matches) entries.forEach(function (entry) { entry.classList.toggle("open", whole); });
+      layout();
+    });
     function follow(first) {
       var i = entries.findIndex(function (entry) { return "#" + entry.id === location.hash; });
       if (i < 0) {
@@ -111,13 +125,44 @@
       }
       current = i;
       layout();
-      var place = narrow.matches ? entries[i] : document.querySelector(".explore");
+      var place = narrow.matches || whole ? entries[i] : document.querySelector(".explore");
       place.scrollIntoView({ block: "start" });
       if (!first && !narrow.matches) { var h = entries[i].querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true }); }
     }
     window.addEventListener("hashchange", function () { follow(false); });
     narrow.addEventListener("change", layout);
     follow(true);
+  })();
+
+  /* ---------- parts that a phone shows as one line ---------- */
+  (function () {
+    var phone = window.matchMedia("(max-width: 640px)"), parts = all("[data-fold]");
+    if (!parts.length) return;
+    function set(part, open) {
+      part.classList.toggle("unfolded", open);
+      part.querySelector("h2 button").setAttribute("aria-expanded", String(open));
+      if (open) draw(part);
+    }
+    function layout() {
+      parts.forEach(function (part) {
+        var button = part.querySelector("h2 button");
+        if (phone.matches) { button.removeAttribute("tabindex"); set(part, part.classList.contains("unfolded")); }
+        else { button.tabIndex = -1; button.removeAttribute("aria-expanded"); }
+      });
+    }
+    function follow() {
+      var target = location.hash && document.getElementById(location.hash.slice(1)), part = target && target.closest("[data-fold]");
+      if (!part || !phone.matches) return;
+      set(part, true);
+      target.scrollIntoView({ block: "start" });
+    }
+    parts.forEach(function (part) {
+      part.querySelector("h2 button").addEventListener("click", function () { if (phone.matches) set(part, !part.classList.contains("unfolded")); });
+    });
+    phone.addEventListener("change", layout);
+    window.addEventListener("hashchange", follow);
+    layout();
+    follow();
   })();
 
   if (!D) return;
@@ -174,12 +219,16 @@
 
   function waveform(host) {
     var b = board(host), L = 42, R = 4, T = 8, B = 30, top = 180;
-    var pw = b.w - L - R, ph = b.h - T - B, n = view.wave.length, peak = D.reference.peak.mean * 1000;
+    var pw = b.w - L - R, ph = b.h - T - B, n = view.wave.length;
     var X = function (i) { return L + i / (n - 1) * pw; }, Y = function (mg) { return T + (1 - mg / top) / 2 * ph; };
     [-0.1, 0, 0.1].forEach(function (g) {
       b.line(L, Y(g * 1000), b.w - R, Y(g * 1000), css("--rule-soft"));
       b.text(L - 8, Y(g * 1000) + 4, g === 0.1 ? "0.1 g" : g, "end");
     });
+    if (view.i === NOW) {  /* the last measurement of the reference, on the same scale */
+      b.path(trace(n, X, function (i) { return M[NOW - 1].wave_mg[i]; }, Y), css("--past"), 1.1, { opacity: 0.6 });
+      b.text(b.w - R, T + ph - 2, "gray: 4 May, reference", "end");
+    }
     var parts = (view.old ? [view.old, view] : [view]).map(function (shown, k) {
       var part = el("rect", { y: 0, height: b.h }), clip = el("clipPath", { id: "part" + k });
       clip.appendChild(part);
@@ -194,8 +243,6 @@
       parts[1].setAttribute("width", x);
     };
     host.step();
-    [peak, -peak].forEach(function (p) { b.line(L, Y(p), b.w - R, Y(p), css("--ink"), { "stroke-dasharray": "4 4" }); });
-    b.text(b.w - R, Y(-peak) + 18, "mean peak of the reference, " + D.reference.peak.mean.toFixed(2) + " g", "end", "an");
     for (var t = 0; t <= 4; t++) b.text(L + t / 4 * pw, b.h - 8, t === 4 ? "0.2 s" : (t * 0.05).toFixed(2), t === 0 ? "start" : t === 4 ? "end" : "middle");
   }
 
@@ -291,10 +338,12 @@
     b.text(2, 10, "mm/s");
   }
 
+  function answer(step) { return D.answers.filter(function (a) { return a.step === step; })[0].result; }
+
   /* twelve readings, and the line through the estimated crossing with the slope the server returned */
   function limit(host) {
     var b = board(host), t = D.time_estimate, L = 34, R = 10, T = 24, B = 28, end = 26, top = 5;
-    var r = D.answers.filter(function (a) { return a.step === "time_estimate"; })[0].result;
+    var r = answer("time_estimate");
     var pw = b.w - L - R, ph = b.h - T - B, last = t.weeks[t.weeks.length - 1], hit = last + r.rul;
     var X = function (w) { return L + w / end * pw; }, Y = function (v) { return T + (1 - v / top) * ph; };
     [0, 2, 4].forEach(function (v) { b.line(L, Y(v), b.w - R, Y(v), css("--rule-soft")); b.text(L - 8, Y(v) + 4, v, "end"); });
@@ -307,6 +356,49 @@
     t.readings.forEach(function (v, i) { b.svg.appendChild(el("circle", { cx: X(t.weeks[i]), cy: Y(v), r: 4, fill: css("--blue"), stroke: "#fff", "stroke-width": 1.5 })); });
   }
 
+  /* hourly readings, and the server's low, middle and high value for each hour ahead. With data-kept the readings of
+     those hours, which the server never received, are drawn over the band. */
+  function forecast(host) {
+    var b = board(host), f = D.forecast, r = answer("forecast"), n = f.history, from = Number(host.getAttribute("data-from")) || 0;
+    var L = 34, R = 4, T = 10, B = 28, low = 1, top = 3, last = n + r.p50.length - 1, pw = b.w - L - R, ph = b.h - T - B;
+    var X = function (h) { return L + (h - from) / (last - from) * pw; }, Y = function (v) { return T + (top - v) / (top - low) * ph; };
+    var points = function (values, start) { return values.map(function (v, i) { return X(start + i).toFixed(1) + " " + Y(v).toFixed(1); }); };
+    [1, 2, 3].forEach(function (v) { b.line(L, Y(v), b.w - R, Y(v), css("--rule-soft")); b.text(L - 8, Y(v) + 4, v, "end"); });
+    for (var h = from; h < n; h += 24) {  /* a tick where a day starts */
+      b.line(X(h), b.h - B, X(h), b.h - B + 6, css("--past"));
+      if (pw > 420) b.text(X(h + 12), b.h - 8, "day " + (h / 24 + 1), "middle");
+    }
+    if (pw <= 420) b.text(L, b.h - 8, "last " + (n - from) / 24 + " days");
+    b.svg.appendChild(el("path", { d: "M" + points(r.p90, n).concat(points(r.p10, n).reverse()).join("L") + "Z", fill: css("--blue"), opacity: 0.16 }));
+    b.path("M" + points(f.readings.slice(from, n), from).join("L"), css("--past"), 1.4);
+    b.path("M" + points(r.p50, n).join("L"), css("--blue"), 1.8, { "stroke-dasharray": "5 4" });
+    b.line(X(n - 0.5), T, X(n - 0.5), b.h - B, css("--ink-3"), { "stroke-dasharray": "2 4" });
+    b.text(b.w - R, b.h - 8, "next " + r.p50.length + NB + "h", "end", "an");
+    if (host.hasAttribute("data-kept")) f.readings.slice(n).forEach(function (v, i) {
+      b.svg.appendChild(el("circle", { cx: X(n + i), cy: Y(v), r: 2.6, fill: css("--ink") }));
+    });
+  }
+
+  /* small forms for the home page, where the value is printed above them */
+  function zones(host) {
+    var b = board(host), z = D.severity.boundaries, top = 6, X = function (v) { return v / top * b.w; };
+    [["A", 0, z.AB], ["B", z.AB, z.BC], ["C", z.BC, z.CD], ["D", z.CD, top]].forEach(function (s, i) {
+      var gap = i ? 1 : 0;
+      b.svg.appendChild(el("rect", { x: X(s[1]) + gap, y: 10, width: X(s[2]) - X(s[1]) - gap, height: 18, fill: css("--z" + s[0].toLowerCase()), opacity: s[0] === D.severity.zone ? 1 : 0.3 }));
+      if (i) b.text(X(s[1]), 47, s[1], "middle");
+    });
+    b.text(b.w, 47, "mm/s", "end");
+    b.line(X(D.severity.rms_velocity_mm_s), 2, X(D.severity.rms_velocity_mm_s), 36, css("--ink"), { "stroke-width": 2 });
+  }
+  function lines(host) {
+    var b = board(host), level = M[NOW].level_db10, last = 125, foot = b.h - 22;
+    var X = function (hz) { return hz / last * b.w; }, Y = function (v) { return 2 + (1 - v) * (foot - 2); };
+    b.line(0, foot, b.w, foot, css("--rule"));
+    b.path(trace(level.length, function (i) { return X((i + 1) / 10); }, function (i) { return Math.pow(10, level[i] / 200); }, Y), css("--blue"), 1.5);
+    b.text(X(shaft), b.h - 5, "shaft speed", "middle", "an");
+    b.text(b.w, b.h - 5, last + NB + "Hz", "end");
+  }
+
   /* the zones of one machine class on a fixed scale: another class moves the zones, not the vibration */
   function scale(host, m, name) {
     var top = Number(host.getAttribute("data-top")) || 12, answer = M[m === undefined ? NOW : m].classes[name || "2-rigid"], z = answer.boundaries;
@@ -314,10 +406,10 @@
       host.className = "zscale";
       host.innerHTML = '<div class="mk ref"></div><div class="mk"><b></b></div><div class="bar"><i>A</i><i>B</i><i>C</i><i>D</i></div>' +
         '<div class="ticks"><span>0</span><span></span><span></span><span></span><span class="u">mm/s</span></div><p class="key">Mean of the reference, ' + reference.mean.toFixed(2) + ' mm/s</p>';
-      all(".bar i", host).forEach(function (i, n) { i.style.background = "var(--z" + "abcd"[n] + ")"; });
+      all(".bar i", host).forEach(function (i, n) { i.style.setProperty("--zone", "var(--z" + "abcd"[n] + ")"); });
     }
     var edges = [0, z.AB, z.BC, z.CD, top], pct = function (v) { return Math.min(100, v / top * 100) + "%"; };
-    all(".bar i", host).forEach(function (i, n) { i.style.flex = "0 1 " + pct(edges[n + 1] - edges[n]); });
+    all(".bar i", host).forEach(function (i, n) { i.style.flex = "0 1 " + pct(edges[n + 1] - edges[n]); i.className = "ABCD"[n] === answer.zone ? "on" : ""; });
     all(".ticks span:not(.u)", host).forEach(function (s, n) { s.style.left = pct(edges[n]); s.textContent = edges[n]; });
     var ref = host.querySelector(".ref"), now = host.querySelector(".mk:not(.ref)");
     ref.style.left = pct(reference.mean);
@@ -325,7 +417,7 @@
     now.firstChild.textContent = answer.rms_velocity_mm_s.toFixed(2) + " mm/s";
   }
 
-  var kinds = { waveform: waveform, spectrum: spectrum, trend: trend, limit: limit, scale: scale };
+  var kinds = { waveform: waveform, spectrum: spectrum, trend: trend, limit: limit, forecast: forecast, zones: zones, lines: lines, scale: scale };
   function draw(from) {
     if (!D || !kinds) return;
     all("[data-plot]", from).forEach(plot);
@@ -356,17 +448,18 @@
     var paint = function () { plots.forEach(function (host) { kinds[host.getAttribute("data-plot")](host); }); };
 
     var words = function () {
-      var i = Number(picked("measurement")), group = picked("group"), support = picked("support"), stated = group + support === "2rigid";
+      var i = Number(picked("measurement")), group = picked("group"), support = picked("support");
       var a = M[i].classes[group + "-" + support];
       out("velocity").textContent = M[i].iso_velocity.toFixed(2);
       out("zone").textContent = a.zone;
       out("zone").setAttribute("data-z", a.zone);
-      out("zoneText").textContent = "Zone " + a.zone + ". " + a.zone_description;
-      var say = i === NOW
-        ? D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% above the reference mean of " + reference.mean.toFixed(2) + NB + "mm/s. One new measurement does not confirm a change."
-        : "One of the three measurements a person declared as the healthy reference. The server did not decide that.";
-      out("next").style.visibility = i === NOW ? "visible" : "hidden";
-      out("say").textContent = stated ? say : say + " The example states a medium machine on a rigid support; this shows the zone for another class.";
+      out("zoneText").textContent = a.zone_description;
+      all(".zones > div", bench).forEach(function (row) { row.classList.toggle("on", row.firstElementChild.textContent === a.zone); });
+      out("change").textContent = i === NOW ? D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% higher, not confirmed yet" : "Part of the reference";
+      /* the zone never speaks for the change: when they disagree, the page says so */
+      out("say").textContent = i !== NOW ? "A person declared this measurement as healthy, with two others. The server did not decide that."
+        : "AB".indexOf(a.zone) < 0 ? "Both answers call for a closer look at this machine."
+        : "The two answers differ. This class allows the level, but the vibration is still " + D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% above this machine's own reference. Find out why before you rely on the zone.";
       out("call").innerHTML = "<b>assess_severity</b>(signal_id=\"m" + i + "\", rpm=1480.0, machine_group=" + group + ", support_type=\"" + support + "\")";
       scale(scaleHost, i, group + "-" + support);
     };

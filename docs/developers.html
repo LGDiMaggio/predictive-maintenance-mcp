@@ -42,7 +42,7 @@
   <div class="wrap">
     <div>
       <h1 id="dev-h">Add vibration analysis to your agent.</h1>
-      <div class="codebox" style="margin-top:28px;max-width:34rem"><header>Python 3.11 or newer<button class="copy" type="button" data-copy="c-install">Copy</button></header><pre id="c-install" class="wraps" tabindex="0">pip install predictive-maintenance-mcp==0.14.0</pre></div>
+      <div class="codebox" style="margin-top:28px;max-width:34rem"><header>Python 3.11 or newer<button class="copy" type="button" data-copy="c-install">Copy</button></header><pre id="c-install" tabindex="0">pip install predictive-maintenance-mcp==0.14.0</pre></div>
     </div>
     <div>
       <p class="lead">Give it a recording of a machine and get numbers, assumptions and the next check as structured data. The server runs on your computer. It needs no API key and no AI model.</p>
@@ -57,9 +57,10 @@
       <div class="calltabs" role="tablist" aria-label="Calls">
           <button type="button" role="tab" id="t-severity" aria-controls="p-severity">Rate a recording<code>assess_severity</code></button>
           <button type="button" role="tab" id="t-refusal_unit" aria-controls="p-refusal_unit">Leave out the unit<code>assess_severity</code></button>
-          <button type="button" role="tab" id="t-change" aria-controls="p-change">Compare with a reference<code>assess_asset_change</code></button>
+          <button type="button" role="tab" id="t-change" aria-controls="p-change">Compare with a reference <small class="exp">Experimental</small><code>assess_asset_change</code></button>
           <button type="button" role="tab" id="t-diagnosis" aria-controls="p-diagnosis">Ask for one diagnosis<code>diagnose_vibration</code></button>
           <button type="button" role="tab" id="t-time_estimate" aria-controls="p-time_estimate">Estimate the time to a limit<code>estimate_rul</code></button>
+          <button type="button" role="tab" id="t-forecast" aria-controls="p-forecast">Project an indicator <small class="exp">Experimental</small><code>forecast_asset_indicator</code></button>
           <button type="button" role="tab" id="t-catalog" aria-controls="p-catalog">Look up a bearing<code>search_bearing_catalog</code></button>
       </div>
       <div>
@@ -149,7 +150,7 @@
   <span class="k">"suggested_verification"</span>: <span class="s">"Repeat the measurement in the same operating conditions."</span>,
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>classification</dt><dd>One new measurement stays unconfirmed. Your agent can ask for a repeat.</dd><dt>indicators_driving</dt><dd>The indicators that left the reference range.</dd><dt>suggested_verification</dt><dd>The next check, ready to show to a person.</dd><dt>status</dt><dd>Check it first. With too few measurements it says insufficient_history.</dd></dl></div>
+          <div class="reads"><dl><dt>classification</dt><dd>One new measurement stays unconfirmed. Your agent can ask for a repeat.</dd><dt>reference</dt><dd>Three measurements a person declared as healthy. A recording counts only if its companion file names the machine, the point and the time.</dd><dt>indicators_driving</dt><dd>The indicators that left the reference range.</dd><dt>suggested_verification</dt><dd>The next check, ready to show to a person.</dd><dt>status</dt><dd>Check it first. With too few measurements it says insufficient_history.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-diagnosis" aria-labelledby="t-diagnosis">
           <h3>Ask for one diagnosis</h3>
@@ -179,7 +180,7 @@
   },
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>parameter_sources</dt><dd>Where each value came from: the measurement, the declared point, or nowhere.</dd><dt>bearing_check</dt><dd>Not requested, because no bearing was declared.</dd><dt>evidence_strength</dt><dd>Counts findings. It is not a probability.</dd></dl></div>
+          <div class="reads"><dl><dt>parameter_sources</dt><dd>Where each value came from: your call (<code>explicit</code>), the measurement or the declared point. With <code>default</code> the server assumed 15 to 300 kW or a rigid support, so ask the user.</dd><dt>bearing_check</dt><dd>Not requested, because no bearing was declared.</dd><dt>evidence_strength</dt><dd>Counts findings. It is not a probability.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-time_estimate" aria-labelledby="t-time_estimate">
           <h3>Estimate the time to a limit</h3>
@@ -204,6 +205,39 @@
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
           <div class="reads"><dl><dt>rul</dt><dd>Time after the last reading until the indicator reaches your limit. Not a predicted failure.</dd><dt>extrapolation_ratio</dt><dd>Above 1, the estimate reaches further than the readings do.</dd><dt>message</dt><dd>The caution belongs to the number. Show both.</dd></dl></div>
+        </div>
+        <div class="callpanel" role="tabpanel" id="p-forecast" aria-labelledby="t-forecast">
+          <h3>Project an indicator</h3>
+          <div class="io"><pre data-call="forecast" tabindex="0" aria-label="The call">answer = await client.call_tool(
+    <span class="s">"forecast_asset_indicator"</span>,
+    {
+        <span class="k">"observed_at"</span>: [<span class="s">"2026-12-01T00:00Z"</span>, <span class="s">"2026-12-01T01:00Z"</span>, <span class="s">"..."</span>],
+        <span class="k">"values"</span>: [<span class="n">1.45</span>, <span class="n">1.6</span>, <span class="s">"..."</span>],
+        <span class="k">"indicator"</span>: <span class="s">"velocity RMS"</span>,
+        <span class="k">"unit"</span>: <span class="s">"mm/s"</span>,
+        <span class="k">"resolution"</span>: <span class="s">"1h"</span>,
+        <span class="k">"horizon_steps"</span>: <span class="n">24</span>,
+        <span class="k">"backend"</span>: <span class="s">"seasonal_naive"</span>,
+        <span class="k">"season_length_steps"</span>: <span class="n">24</span>,
+    },
+)</pre><pre data-json="forecast" tabindex="0" aria-label="The answer">{
+  <span class="k">"status"</span>: <span class="s">"forecast"</span>,
+  <span class="k">"backend"</span>: <span class="s">"seasonal_naive"</span>,
+  <span class="k">"unit"</span>: <span class="s">"mm/s"</span>,
+  <span class="k">"forecast_start"</span>: <span class="s">"2026-12-08T00:00:00Z"</span>,
+  <span class="k">"p10"</span>: [<span class="n">1.40471</span>, <span class="n">1.45471</span>, <span class="s">"..."</span>],
+  <span class="k">"p50"</span>: [<span class="n">1.58</span>, <span class="n">1.63</span>, <span class="s">"..."</span>],
+  <span class="k">"p90"</span>: [<span class="n">1.75529</span>, <span class="n">1.80529</span>, <span class="s">"..."</span>],
+  <span class="k">"warnings"</span>: [
+    {
+      <span class="k">"code"</span>: <span class="s">"stale_history"</span>,
+      <span class="k">"..."</span>: <span class="s">"..."</span>
+    }
+  ],
+  <span class="k">"interpretation"</span>: <span class="s">"A projection of the indicator's future values from its own history. It is not a fault detection, a failure probability or a remaining-useful-life estimate, and it says nothing about the condition of the machine."</span>,
+  <span class="k">"..."</span>: <span class="s">"..."</span>
+}</pre></div>
+          <div class="reads"><dl><dt>p10, p50, p90</dt><dd>A low, middle and high value for each step. Do not compare them with an alarm or a zone.</dd><dt>warnings</dt><dd>Read them first. This example ends on a fixed date, so the server warns that the history is old.</dd><dt>interpretation</dt><dd>What the projection is not. Show it with the numbers.</dd></dl><p class="note" style="margin-top:18px">Experimental. How often real readings stay inside the band has not been validated.</p></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-catalog" aria-labelledby="t-catalog">
           <h3>Look up a bearing</h3>
@@ -236,9 +270,9 @@
   <div class="wrap split code">
     <div>
       <h2 id="fc-h">Make a first call</h2>
-      <p>Copy the program, run it, and read a result. It starts the server, creates a synthetic recording and rates it. Its files stay in a folder named <code>machine-data</code>.</p>
+      <p>This program starts the server, creates a synthetic recording and rates it. Its files stay in a folder named <code>machine-data</code>.</p>
       <h3 style="margin-top:32px;font-size:1.1875rem">Then use your own machine</h3>
-      <p style="margin-top:8px;color:var(--ink-2)">Speed and machine class change the result. Pass <code>rpm</code>, <code>machine_group</code> and <code>support_type</code>. If you leave them out, the server uses group 2, a rigid support and the default evaluation band, 10 to 1000 Hz.</p>
+      <p style="margin-top:8px;color:var(--ink-2)">Load a file with one column of samples and no header. State its sampling rate in Hz and its unit: g, m/s2, mm/s or m/s. Then pass <code>rpm</code>, <code>machine_group</code> and <code>support_type</code>, because they change the result. If you leave them out, the server uses group 2, a rigid support and the default evaluation band, 10 to 1000 Hz.</p>
       <p style="margin-top:12px;color:var(--ink-2)">Before version 1.0 a tool can still change, so pin the version and read the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
     </div>
     <div>
@@ -273,16 +307,48 @@ async def main():
 
 
 asyncio.run(main())</pre></div>
-      <div class="codebox"><header>What you should see</header><pre class="wraps" tabindex="0"><b data-v="printedValue">44.1003 D</b> <span data-v="printedNote">Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.</span></pre></div>
-      <p class="note" style="margin-top:12px">The test signal imitates a strong unbalance and is the same on every run, so the value and the zone should match. The rest of the line says where the limits come from.</p>
+      <div class="codebox"><header>What you should see</header><pre class="wraps" tabindex="0"><b data-v="printedValue">44.1003 D</b> <span data-v="printedFirst">Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme).</span> ...</pre></div>
+      <p class="note" style="margin-top:12px">The test signal imitates a strong unbalance and is the same on every run, so the value and the zone should match.</p>
+      <details class="more"><summary>The rest of that line</summary><p class="note"><span data-v="printedNote">Zone boundaries from ISO 10816-3:2009 (four-zone A-D scheme). ISO 20816-3:2022 supersedes that edition and merges zones A and B; the A/B boundary is kept here for practitioner familiarity. Components near either edge of the evaluation band read too low (about half at the edge itself), so the zone can be better than it should be. No shaft speed was used, so the default band from 10 Hz applies. On a machine below 600 rpm the value can then be far too low and the zone far too good: give the speed (rpm) and assess again.</span></p></details>
+      <div class="codebox" style="margin-top:28px"><header>Your recording<button class="copy" type="button" data-copy="c-load">Copy</button></header><pre id="c-load" tabindex="0">signal = await client.call_tool(
+    "load_signal",
+    {"filepath": "C:/recordings/pump.csv", "sampling_rate": 10000, "signal_unit": "g"},
+)
+signal_id = signal.structured_content["result"]["signal_id"]
+answer = await client.call_tool(
+    "assess_severity",
+    {"signal_id": signal_id, "rpm": 1480, "machine_group": 2, "support_type": "rigid"},
+)</pre></div>
     </div>
   </div>
 </section>
 
-<section class="sec" id="follow" aria-labelledby="fo-h">
-  <div class="wrap split code">
+<section class="sec" id="connect" data-fold aria-labelledby="cn-h">
+  <div class="wrap">
+    <h2 id="cn-h"><button type="button">Put it into your system</button></h2>
+    <div class="fold-body">
+    <ol class="path" aria-label="What goes where">
+      <li><b>Your agent or program</b><p>Sends a tool call with the facts about the machine. Gets numbers, assumptions and the next check as JSON.</p></li>
+      <li class="on"><b>The server, on your computer</b><p>Does the analysis. It needs no API key and no AI model.</p></li>
+      <li><b>Your files</b><p>Recordings, the history of each measuring point and the reports stay in one folder.</p></li>
+    </ol>
+    <p class="note">If your agent uses a hosted model, the results you pass to it leave your computer.</p>
+    <ul class="rows">
+      <li><b>In an agent</b><p>Start the server from your program, as above, and offer the model <a href="#tools">six tools</a>.</p></li>
+      <li><b>After every recording</b><p>Run <a href="#follow"><code>follow_a_point.py</code></a> from a scheduler and store the JSON it prints.</p></li>
+      <li><b>From a sensor or a collector</b><p>Write a small adapter that states the unit, the sampling rate and the speed, or start from the MQTT capture example. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/ADAPTER_GUIDE.md" target="_blank" rel="noopener">Adapter guide</a></p></li>
+      <li><b>For several people</b><p>Serve it over HTTPS. By default, a server reached from another machine does not read signal files. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Deployment guide</a></p></li>
+    </ul>
+    <p class="note" style="margin-top:20px">More detail in one document: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md" target="_blank" rel="noopener">Use it in your agent</a>. To add a tool of your own: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md" target="_blank" rel="noopener">developer quickstart</a>. Setup is documented for Claude Desktop and Claude Code. Other clients and local models have not been verified.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec paper" id="follow" data-fold aria-labelledby="fo-h">
+  <div class="wrap">
+    <h2 id="fo-h"><button type="button">Follow a machine over time</button></h2>
+    <div class="fold-body split code">
     <div>
-      <h2 id="fo-h">Follow a machine over time</h2>
       <p><a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/own_agent/follow_a_point.py" target="_blank" rel="noopener"><code>follow_a_point.py</code></a> is a complete small program. For each new recording it rates the severity, compares it with earlier measurements of the same point and prints one JSON object.</p>
       <p style="margin-top:12px;color:var(--ink-2)">Run it from a scheduler, or let your agent call it. What it could not answer is listed with the reason.</p>
       <p class="note" style="margin-top:20px">The history is kept in a file on your computer. It is experimental and has been tested on synthetic, steady-speed sequences only.</p>
@@ -299,29 +365,32 @@ asyncio.run(main())</pre></div>
   "sources": {"rpm": "measurement", "machine_group": "point", "support_type": "point"},
   "not_answered": []
 }</pre></div>
+    </div>
   </div>
 </section>
 
-<section class="sec paper" id="tools" aria-labelledby="to-h">
+<section class="sec" id="tools" data-fold aria-labelledby="to-h">
   <div class="wrap">
+    <h2 id="to-h"><button type="button">Show the model six tools, not all of them</button></h2>
+    <div class="fold-body">
     <div class="split code">
       <div>
-        <h2 id="to-h">Show the model six tools, not all of them</h2>
-        <p>Names, descriptions and input schemas cost context. Six tools cover severity, spectrum, diagnosis and change. Add others when a task needs them.</p>
+        <p>Names, descriptions and input schemas cost context. Six tools cover severity, spectrum, diagnosis and change. Until a person declares a healthy reference with <code>declare_healthy_baseline</code>, the change is measured against the first recordings of the point, and the answer does not call them healthy. Add other tools when a task needs them.</p>
         <div class="listbars">
           <div>All tools, about <span data-v="listAll">140,000</span> characters<i></i></div>
           <div class="few">These six, about <span data-v="listStarter">28,000</span><i style="width:20%"></i></div>
         </div>
+        <p class="note" style="margin-top:14px">At four characters per token, that is roughly <span data-v="tokensAll">35,000</span> and <span data-v="tokensStarter">7,000</span> tokens. Your model may count differently.</p>
       </div>
       <div class="tablewrap"><table class="toolrows">
-        <thead><tr><th scope="col">Task</th><th scope="col">Tools</th></tr></thead>
+        <thead><tr><th scope="col">Task</th><th scope="col">Tools</th><th scope="col">State</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Start with</th><td><code>load_signal</code> <code>assess_severity</code> <code>analyze_fft</code> <code>diagnose_vibration</code> <code>declare_measurement_point</code> <code>assess_asset_change</code></td></tr>
-          <tr><th scope="row">Unusual recordings</th><td><code>train_anomaly_model</code> <code>predict_anomalies</code></td></tr>
-          <tr><th scope="row">Time to a limit, projection</th><td><code>estimate_rul</code> <code>forecast_asset_indicator</code></td></tr>
-          <tr><th scope="row">Machine manuals</th><td><code>search_documentation</code> <code>extract_manual_specs</code></td></tr>
-          <tr><th scope="row">Exports with headers or several channels</th><td><code>inspect_signal_file</code> <code>validate_signal_import</code> <code>import_signal_file</code></td></tr>
-          <tr><th scope="row">Reports</th><td><code>generate_diagnostic_report</code></td></tr>
+          <tr><th scope="row">Start with</th><td><code>load_signal</code> <code>assess_severity</code> <code>analyze_fft</code> <code>diagnose_vibration</code> <code class="exp">declare_measurement_point</code> <code class="exp">assess_asset_change</code></td><td>Tested. The last two are experimental</td></tr>
+          <tr><th scope="row">Unusual recordings</th><td><code>train_anomaly_model</code> <code>predict_anomalies</code></td><td>Tested</td></tr>
+          <tr><th scope="row">Time to a limit, forecast</th><td><code>estimate_rul</code> <code class="exp">forecast_asset_indicator</code></td><td>Tested. The forecast is experimental</td></tr>
+          <tr><th scope="row">Machine manuals</th><td><code>search_documentation</code> <code>extract_manual_specs</code></td><td>Tested</td></tr>
+          <tr><th scope="row">Exports with headers or several channels</th><td><code class="exp">inspect_signal_file</code> <code class="exp">validate_signal_import</code> <code class="exp">import_signal_file</code></td><td>Experimental</td></tr>
+          <tr><th scope="row">Reports</th><td><code>generate_diagnostic_report</code></td><td>Tested</td></tr>
         </tbody>
       </table>
       <a class="go" style="margin-top:10px" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md" target="_blank" rel="noopener">Every tool, with its state</a></div>
@@ -363,44 +432,33 @@ async def run_tool(client, name, arguments):
         return answer.content[0].text
     return json.dumps(answer.structured_content)</pre></div>
     </div>
+    </div>
   </div>
 </section>
 
-<section class="sec" aria-labelledby="so-h">
-  <div class="wrap split">
-    <div>
-      <h2 id="so-h">Keep the answers sound</h2>
-      <p>An agent can turn a careful result into a wrong instruction. Five rules prevent the common mistakes.</p>
-    </div>
+<section class="sec paper" id="rules" data-fold aria-labelledby="so-h">
+  <div class="wrap">
+    <h2 id="so-h"><button type="button">Keep the answers sound</button></h2>
+    <div class="fold-body split">
+    <p>An agent can turn a careful result into a wrong instruction. Five rules prevent the common mistakes.</p>
     <ul class="rows one">
       <li><b>Show the server's own sentences</b><p>They carry the limits together with the result.</p></li>
       <li><b>A bearing line is not damage</b><p>Healthy bearings can show the same lines. Do not turn a match into a fault or a repair order.</p></li>
       <li><b>Let a person declare the healthy reference</b><p>Ask before calling <code>declare_healthy_baseline</code>.</p></li>
       <li><b>Keep measured and projected values apart</b><p>Never pass a projection to <code>estimate_rul</code> or <code>assess_severity</code>.</p></li>
-      <li><b>Leave the decision to someone who knows the machine</b><p>No part has been validated on real machines in operation.</p></li>
+      <li><b>Do not stop a machine or open a work order automatically</b><p>No part has been validated on machines in operation.</p></li>
     </ul>
+    </div>
   </div>
 </section>
 
-<section class="sec paper" aria-labelledby="ex-h">
-  <div class="wrap">
-    <h2 id="ex-h" style="margin-bottom:36px">Connect and extend</h2>
-    <ul class="rows">
-      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md" target="_blank" rel="noopener">Full guide</a><p>Everything on this page with more detail, in one document.</p></li>
-      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/ADAPTER_GUIDE.md" target="_blank" rel="noopener">Connect a sensor</a><p>Start from the MQTT capture example, or write a small adapter that states the unit, the sampling rate and the speed.</p></li>
-      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md" target="_blank" rel="noopener">Add your own tool</a><p>The server is open source under the MIT license.</p></li>
-      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Serve it over a network</a><p>By default, a server reached from another machine does not read signal files.</p></li>
-    </ul>
-    <p class="note" style="margin-top:20px">Setup is documented for Claude Desktop and Claude Code. Other clients and local models have not been verified.</p>
-  </div>
-</section>
 </main>
 
 <footer class="foot">
   <div class="wrap">
     <div>
       <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
-      <p>Open-source engineering analysis of machine data. It supports the people who decide and does not replace them.</p>
+      <p>Open-source engineering analysis of machine data.</p>
     </div>
     <nav aria-label="Footer">
       <a href="features.html">Features</a>

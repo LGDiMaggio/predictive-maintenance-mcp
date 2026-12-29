@@ -48,6 +48,25 @@
   </div>
 </section>
 
+<section aria-label="The answer in short">
+  <div class="wrap verdict">
+    <div class="did">
+      <h2>What changed</h2>
+      <p class="line">Vibration rose from <span data-v="ref">1.58</span> to <span data-v="now">3.38</span>&nbsp;mm/s RMS, from zone <span data-v="zone0">B</span> to zone <span data-v="zone">C</span>.</p>
+      <p>Zone C: <q data-v="zoneText">Unsatisfactory for long-term operation.</q></p>
+    </div>
+    <div class="todo">
+      <h2>Next check</h2>
+      <q class="line" data-v="verify">Repeat the measurement in the same operating conditions.</q>
+      <p>There is only one new measurement. Repeating it shows whether the increase stays.</p>
+    </div>
+    <div class="open">
+      <h2>Still unknown</h2>
+      <p>The cause, whether it will last, and how the machine was running that day. This result cannot set a date for a shutdown or for maintenance.</p>
+    </div>
+  </div>
+</section>
+
 <section aria-label="The four measurements" style="padding-bottom:var(--sec)">
   <div class="wrap">
     <h2 class="vh">The four measurements</h2>
@@ -74,23 +93,31 @@
       <div class="bench-row">
         <div class="reading" aria-live="polite">
           <p class="num"><span data-out="velocity" data-v="now">3.38</span><small>mm/s RMS</small></p>
-          <p class="zl"><span class="z" data-z="C" data-out="zone" data-v="zone" aria-hidden="true">C</span><span data-out="zoneText">Zone C. Unsatisfactory for long-term operation.</span></p>
-          <p class="say" data-out="say">114 % above the reference mean of 1.58 mm/s. One new measurement does not confirm a change.</p>
-          <p class="todo" data-out="next">Next: <q data-v="verify">Repeat the measurement in the same operating conditions.</q> <a href="#next">All suggested checks</a></p>
+          <dl class="both">
+            <div><dt>Against this machine's own reference</dt><dd data-out="change">114 % higher, not confirmed yet</dd></div>
+            <div><dt>Against the limits for the machine class</dt><dd><span class="z" data-z="C" data-out="zone" data-v="zone" aria-hidden="true">C</span><q data-out="zoneText" data-v="zoneText">Unsatisfactory for long-term operation.</q></dd></div>
+          </dl>
+          <p class="say" data-out="say">Both answers call for a closer look at this machine.</p>
         </div>
         <div>
-          <div class="plot-head"><h3>The zone depends on the machine</h3></div>
-          <div data-plot="scale"></div>
+          <div class="plot-head"><h3>The zone depends on the machine class</h3></div>
+          <div data-plot="scale" data-top="12"></div>
           <div class="klass">
             <fieldset><legend>Rated power</legend><div class="seg"><label><input type="radio" name="group" value="2" checked>15 to 300 kW</label><label><input type="radio" name="group" value="1">above 300 kW</label></div></fieldset>
-            <fieldset><legend>Support</legend><div class="seg"><label><input type="radio" name="support" value="rigid" checked>Rigid</label><label><input type="radio" name="support" value="flexible">Flexible</label></div></fieldset>
+            <fieldset><legend>Foundation</legend><div class="seg"><label><input type="radio" name="support" value="rigid" checked>Rigid</label><label><input type="radio" name="support" value="flexible">Flexible</label></div></fieldset>
           </div>
+          <dl class="zones">
+            <div><dt class="z" data-z="A">A</dt><dd>Typical of a newly commissioned machine.</dd></div>
+            <div><dt class="z" data-z="B">B</dt><dd>Acceptable for long-term operation without restriction.</dd></div>
+            <div class="on"><dt class="z" data-z="C">C</dt><dd>Not acceptable for long-term continuous operation. The machine can usually run for a limited time until it is dealt with.</dd></div>
+            <div><dt class="z" data-z="D">D</dt><dd>Severe enough to damage the machine.</dd></div>
+          </dl>
         </div>
       </div>
       <div class="bench-row">
         <div>
           <div class="plot-head"><h3>Waveform</h3><span class="note">First 0.2 s</span></div>
-          <div data-plot="waveform" data-height="248" role="img" aria-label="Waveform of the chosen measurement. In November the once-per-turn wave is about twice as high as in the reference."></div>
+          <div data-plot="waveform" data-height="248" role="img" aria-label="Waveform of the chosen measurement. In November the once-per-turn wave is about twice as high as in the recording of 4 May, which is drawn in gray."></div>
         </div>
         <div>
           <div class="plot-head"><h3>Spectrum</h3>
@@ -102,22 +129,49 @@
       </div>
       <p class="callline" data-out="call"><b>assess_severity</b>(signal_id="m3", rpm=1480.0, machine_group=2, support_type="rigid")</p>
     </div>
-    <p class="note" style="margin-top:14px">Zone boundaries from ISO 10816-3:2009; ISO 20816-3:2022 merges zones A and B. The velocity reads too low near the ends of the 10 to 1000 Hz band. Here the main line is at <span data-v="onex">24.7</span> Hz, far enough from the end for this to have little effect. <a href="../features.html#vibration-severity">When it matters</a></p>
+    <p class="note" style="margin-top:14px">The example states a medium machine on a rigid foundation. The boundaries are those of ISO 10816-3:2009; ISO 20816-3:2022 merges zones A and B. <a href="../features.html#vibration-severity">Limits of this rating</a></p>
     <noscript><p class="note">The charts and the choice of a measurement need JavaScript. The numbers are in the table below.</p></noscript>
   </div>
 </section>
 
-<section class="sec paper" id="change" aria-labelledby="change-h">
+<section class="sec paper" aria-labelledby="differ-h">
+  <div class="wrap split even differ">
+    <div>
+      <h2 id="differ-h">A good zone does not cancel a change.</h2>
+      <p>The zone compares the vibration with limits for a class of machines. The change compares it with this machine's own past. The two can disagree, and both can be right.</p>
+      <p>A large machine on a flexible foundation may run at <span data-v="now">3.38</span>&nbsp;mm/s for years. For this one, which ran at <span data-v="ref">1.58</span>, that level is far above its own reference. If a repeat confirms it, look for the cause. The reverse also holds: a machine can sit in a poor zone and not have changed at all.</p>
+      <p class="note">ISO 20816-3:2022 treats a change of more than a quarter of the B/C limit as significant, whatever the zone, if both measurements were taken at the same position and in about the same operating conditions. For 15 to 300 kW on a rigid foundation that is <span data-v="changeLimit">0.70</span>&nbsp;mm/s. Here the increase is <span data-v="changeAbs">1.80</span>.</p>
+    </div>
+    <div class="tablewrap"><table class="cmp">
+      <caption>The November measurement, rated for four machine classes</caption>
+      <thead><tr><th scope="col">Machine class</th><th scope="col">Zone</th><th scope="col">Against its own reference</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">15 to 300 kW, rigid</th><td><span class="z" data-z="C" data-v="zone-2-rigid">C</span></td><td>+<span data-v="pct">114 %</span></td></tr>
+        <tr><th scope="row">15 to 300 kW, flexible</th><td><span class="z" data-z="B" data-v="zone-2-flexible">B</span></td><td>+<span data-v="pct">114 %</span></td></tr>
+        <tr><th scope="row">Above 300 kW, rigid</th><td><span class="z" data-z="B" data-v="zone-1-rigid">B</span></td><td>+<span data-v="pct">114 %</span></td></tr>
+        <tr><th scope="row">Above 300 kW, flexible</th><td><span class="z" data-z="A" data-v="zone-1-flexible">A</span></td><td>+<span data-v="pct">114 %</span></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="change" data-fold aria-labelledby="change-h">
   <div class="wrap">
-    <div class="split">
+    <h2 id="change-h"><button type="button">The evidence behind the change</button></h2>
+    <div class="fold-body">
+    <div class="split even">
       <div>
-        <h2 id="change-h">Vibration more than doubled. One measurement does not confirm it.</h2>
-        <p>The first three measurements were declared as the healthy reference. The server compared November with them, indicator by indicator.</p>
-        <p style="margin-top:12px">The highest line is at the shaft speed. It is <span data-v="onexPct">116 %</span> higher than before. <q><span data-v="onexText">Its dominance does not identify a fault, and it is not counted as a finding.</span></q></p>
+        <p>A person declared the three spring measurements as the healthy reference. The server compared November with them, indicator by indicator.</p>
+        <p style="margin-top:12px">The strongest line is at the shaft speed, <span data-v="onexPct">116 %</span> higher than before. <q><span data-v="onexText">Its dominance does not identify a fault, and it is not counted as a finding.</span></q></p>
+        <div id="screening" class="screening">
+          <p class="big"><span data-v="outside">199</span> <small>of</small> <span data-v="segments">199</span> <small>segments stand out</small></p>
+          <p>A model learned the range of the three reference recordings. All segments of the November recording lie outside it. That means “unlike those recordings”. It does not say why.</p>
+        </div>
       </div>
       <div data-plot="trend" data-height="330" role="img" aria-label="Velocity at each measurement: three near 1.6 millimeters per second in spring, one at 3.38 in November, in zone C."></div>
     </div>
-    <div class="tablewrap" style="margin-top:40px"><table class="cmp">
+    <details class="more" style="margin-top:32px"><summary>All six indicators</summary>
+    <div class="tablewrap"><table class="cmp">
       <thead><tr><th scope="col">Indicator</th><th scope="col">Reference<span class="wide-only"> mean</span></th><th scope="col">November</th><th scope="col">Change</th><th scope="col">Outside <span class="wide-only">the reference </span>range</th></tr></thead>
       <tbody>
         <tr><th scope="row">Velocity, 10 to 1000 Hz, mm/s</th><td data-v="ref">1.58</td><td data-v="now">3.38</td><td>+<span data-v="pct">114 %</span></td><td class="out">Yes</td></tr>
@@ -129,15 +183,33 @@
       </tbody>
     </table></div>
     <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, <code>analyze_fft</code> and <code>analyze_statistics</code>. The range is the reference mean plus or minus 25 %. The comparison is experimental and has been tested on synthetic, steady-speed sequences only.</p>
-    <div class="split even" id="screening" style="margin-top:clamp(40px, 5vw, 64px)">
+    </details>
+    <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, which is experimental and tested on synthetic, steady-speed sequences only, and <code>predict_anomalies</code>. That tool labels such a recording “Faulty”. This page does not, because the model cannot establish a fault.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec paper" id="lab" data-fold aria-labelledby="lab-h">
+  <div class="wrap">
+    <h2 id="lab-h"><button type="button">A bearing line is not proof of damage.</button></h2>
+    <div class="fold-body split even">
       <div>
-        <h3>A second look, without limits or machine class</h3>
-        <p style="margin-top:8px;color:var(--ink-2)">A model learned the range of the three reference measurements. The server cut the November measurement into short segments and compared each one with that range.</p>
+        <p>This is a separate example with three public laboratory recordings of one bearing. The dataset labels them healthy, developing fault and faulty. The server looked for the lines the bearing can produce.</p>
+        <p style="margin-top:12px"><b>The result is inconclusive.</b> The healthy bearing shows the same three lines as the faulty one, so their presence alone cannot tell them apart. In the server's words: <q data-v="labText">These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too.</q></p>
+        <p style="margin-top:12px">Compared with the healthy recording, the outer race line is about 13 dB stronger in the other two, while the inner race and cage lines are not. One bearing cannot say how strong is too strong. The server points to a comparison with an earlier, healthy measurement of the same point.</p>
       </div>
       <div>
-        <p class="big"><span data-v="outside">199</span> <small>of</small> <span data-v="segments">199</span></p>
-        <p style="max-width:56ch">segments lie outside the learned range. That means “unlike those recordings”. It does not say why.</p>
-        <p class="note" style="margin-top:8px">The tool labels such a recording “Faulty”. This page does not use that label, because the model cannot establish a fault. From <code>predict_anomalies</code>.</p>
+        <div class="tablewrap"><table class="cmp lab">
+          <caption>Level of each line above the noise around it</caption>
+          <thead><tr><th scope="col">Line</th><th scope="col">Healthy</th><th scope="col">Developing</th><th scope="col">Faulty</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Outer race</th><td data-v="lab-healthy-outer_race">23.5 dB</td><td data-v="lab-developing-outer_race">36.2 dB</td><td data-v="lab-faulty-outer_race">36.5 dB</td></tr>
+            <tr><th scope="row">Inner race</th><td data-v="lab-healthy-inner_race">21.7 dB</td><td data-v="lab-developing-inner_race">21.2 dB</td><td data-v="lab-faulty-inner_race">19.1 dB</td></tr>
+            <tr><th scope="row">Cage</th><td data-v="lab-healthy-cage">22.5 dB</td><td data-v="lab-developing-cage">11.8 dB</td><td data-v="lab-faulty-cage">13.6 dB</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note" style="margin-top:14px">From <code>check_bearing_faults</code>, version <span data-v="labVersion">0.14.0</span>. The recordings have no usable speed channel, so the speed was estimated from the vibration, about <span data-v="labRpm">1784</span> rpm. The line of the rolling element coincides with others and is left out. The recordings and the rule for the result, whether a line is present or not, were fixed before any file was opened. The comparison of levels came afterward.</p>
+        <p class="note" style="margin-top:8px">Data: bearing 6 (H_6_0, O_6_1, O_6_2) of UORED-VAFCLS, version 5, by Mert Sehri and Patrick Dumond, University of Ottawa, <a href="https://doi.org/10.17632/y2px5tg92h.5" target="_blank" rel="noopener">doi:10.17632/y2px5tg92h.5</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Only our results are shown here. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/lab_bearing/lab_bearing.py" target="_blank" rel="noopener">The program</a></p>
       </div>
     </div>
   </div>
@@ -145,58 +217,66 @@
 
 <section class="sec" aria-label="Next checks and limits">
   <div class="wrap split even">
-    <div id="next">
-      <h2>What to check next</h2>
-      <p style="margin-bottom:28px">The server's suggestions, in its own words. The decision stays with the engineer.</p>
+    <div id="next" data-fold>
+      <h2><button type="button">What to check next</button></h2>
+      <div class="fold-body">
+      <p>The server's suggestions, in its own words. The report gives the first one high priority.</p>
       <ol class="checks">
+        <li><q data-v="inspect">An inspection of the machine should be planned to find the source of the vibration. This reading sets no deadline.</q></li>
         <li><q data-v="verify">Repeat the measurement in the same operating conditions.</q></li>
         <li><span>Several causes fit a strong line at shaft speed. <q data-v="narrow">Narrowing these down needs more than this check, such as a finer analysis of the line's frequency, a baseline from the same machine at the same condition, phase, a second radial or an axial channel, or several speeds.</q></span></li>
         <li><q data-v="cause">Establishing a cause needs a physical check of the machine.</q></li>
       </ol>
+      <p class="note" style="margin-top:18px">This example stops at the change. With regular readings you can also <a href="../features.html#forecasting">project an indicator</a> or <a href="../features.html#prognostics">estimate the time to a limit</a>.</p>
+      </div>
     </div>
-    <div id="limits">
-      <h2>What this cannot tell you</h2>
-      <p style="margin-bottom:28px">Four things to keep in mind when you read the result.</p>
+    <div id="limits" data-fold>
+      <h2><button type="button">What this cannot tell you</button></h2>
+      <div class="fold-body">
+      <p>Four things to keep in mind when you read the result.</p>
       <ul class="rows one">
         <li><p><b>How a real machine behaves.</b> The four signals were generated from a fixed seed to show the workflow.</p></li>
         <li><p><b>The cause.</b> A strong line at shaft speed fits unbalance, misalignment, looseness, a resonance or the machine's normal response.</p></li>
         <li><p><b>The zone for your machine.</b> Check that the power and the support match before you act on it.</p></li>
         <li><p><b>Anything about the bearing.</b> The example declares no bearing, so none was checked.</p></li>
       </ul>
+      </div>
     </div>
   </div>
 </section>
 
 <section class="sec paper" id="reports" aria-labelledby="rep-h">
   <div class="wrap">
-    <div class="sec-head">
-      <h2 id="rep-h">The reports it wrote</h2>
-      <p>Open them as your team would receive them. Only the line about synthetic data at the top was added.</p>
-    </div>
+    <h2 id="rep-h">The reports it wrote</h2>
+    <div class="under">
+    <p>Open them as your team would receive them. Only the line about synthetic data at the top was added.</p>
     <div class="reports">
       <a href="reports/diagnostic-report.html" target="_blank" rel="noopener"><span class="frame"><img src="assets/report-diagnostic.webp" width="960" height="720" alt="" loading="lazy"></span><b>Diagnostic report</b><p>Severity, comparison with the reference, limits and recommended actions.</p></a>
       <a href="reports/spectrum-report.html" target="_blank" rel="noopener"><span class="frame"><img src="assets/report-spectrum.webp" width="960" height="720" alt="" loading="lazy"></span><b>Spectrum report</b><p>Interactive spectrum to 500 Hz with the detected lines.</p></a>
       <a href="reports/severity-report.html" target="_blank" rel="noopener"><span class="frame"><img src="assets/report-severity.webp" width="960" height="720" alt="" loading="lazy"></span><b>Severity report</b><p>The zone, its limits and the machine class used.</p></a>
     </div>
-    <p class="note" style="margin-top:20px">The diagnostic report was written without the anomaly model, so it says that no anomaly verdict is available.</p>
+    <p class="note" style="margin-top:20px"><b>Read one sentence with care.</b> The diagnostic report says that “a non-bearing source should be considered”. No bearing was declared or checked here, so nothing supports that sentence and a bearing fault is not excluded. The report was written without the anomaly model and says so.</p>
+    </div>
   </div>
 </section>
 
 <section class="sec" id="run" aria-labelledby="run-h">
   <div class="wrap">
+    <h2 id="run-h">Run it yourself</h2>
+    <div class="under">
     <div class="split">
       <div>
-        <h2 id="run-h">Run it yourself</h2>
         <p>These commands generate the four signals again, run the server and write the three reports on your computer. You need Git and uv, but no AI assistant.</p>
         <div class="actions"><a class="btn" href="../get-started.html">Use your own recordings</a><a class="btn line" href="../developers.html#follow">Do it from a program</a></div>
       </div>
-      <div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="run-cmd">Copy</button></header><pre id="run-cmd" class="wraps" tabindex="0">git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+      <div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="run-cmd">Copy</button></header><pre id="run-cmd" tabindex="0">git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
 cd predictive-maintenance-mcp
 uv sync --locked
 uv run python examples/demo_case/build_demo.py --out pump-example</pre></div>
     </div>
     <div style="margin-top:48px">
-      <details class="more"><summary><span>The <span data-v="calls">19</span> calls behind this example</span></summary><p class="note">A script made these calls in this order, the way an assistant does.</p><ol class="callist" data-calls></ol></details>
+      <details class="more"><summary><span>The <span data-v="calls">19</span> calls that build the example</span></summary><p class="note">A script made these calls in this order. A second script asked for the statistics and the other machine classes.</p><ol class="callist" data-calls></ol></details>
+    </div>
     </div>
   </div>
 </section>
@@ -206,7 +286,7 @@ uv run python examples/demo_case/build_demo.py --out pump-example</pre></div>
   <div class="wrap">
     <div>
       <a class="brand" href="../index.html"><img src="../mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
-      <p>Open-source engineering analysis of machine data. It supports the people who decide and does not replace them.</p>
+      <p>Open-source engineering analysis of machine data.</p>
     </div>
     <nav aria-label="Footer">
       <a href="../features.html">Features</a>

@@ -8,6 +8,7 @@ results are labeled as synthetic.
 
 import asyncio
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -29,14 +30,13 @@ NAMES = [
     "get-started.html",
     "demo/index.html",
 ]
+LAB = "demo/lab-bearing.json"
 TEXT = {name: (DOCS / name).read_text(encoding="utf-8") for name in NAMES}
 VALUE = re.compile(r'(<(\w+)\b[^>]*\bdata-v="([\w-]+)"[^>]*>)([^<]*)(</\2>)')
 WAVE = re.compile(r'(\bdata-wave="\d" d=")([^"]*)')
 ON_THE_DAY = {"date", "version"}  # these two describe the run, not its result
-SIZES = {
-    "listAll",
-    "listStarter",
-}  # these two follow every new word in a tool description
+# these follow every new word in a tool description
+SIZES = {"listAll", "listStarter", "tokensAll", "tokensStarter"}
 
 
 def _saved(folder: Path, name: str) -> dict:
@@ -83,6 +83,8 @@ def rebuilt(demo_case_run, server_env, tmp_path_factory) -> Path:
     (site / "demo").mkdir()
     for name in NAMES:
         shutil.copyfile(DOCS / name, site / name)
+    # the laboratory recordings are not in the repository, so their saved result is an input here
+    shutil.copyfile(DOCS / LAB, site / LAB)
     script = ROOT / "examples" / "demo_case" / "site_data.py"
     subprocess.run(
         [sys.executable, str(script), str(demo_case_run), str(site)],
@@ -140,6 +142,55 @@ def test_a_changed_page_is_reported(tmp_path):
     assert changed != page
     (tmp_path / "index.html").write_text(changed, encoding="utf-8")
     assert _result_text(tmp_path, "index.html") != _result_text(DOCS, "index.html")
+
+
+def test_the_headline_is_true_for_the_saved_numbers():
+    values = dict(_values(DOCS, "index.html"))
+    assert "Vibration more than doubled." in TEXT["index.html"]
+    assert float(values["now"]) > 2 * float(values["ref"])
+
+
+def test_the_laboratory_result_names_its_data_its_license_and_its_version():
+    """Results only: the recordings stay with their authors, and every page that shows a level credits them."""
+    lab = json.loads((DOCS / LAB).read_text(encoding="utf-8"))
+    assert (
+        lab["server_version"] == _saved(DOCS, "site-data.js")["provenance"]["version"]
+    )
+    assert len(lab["recordings"]) == 3
+    assert all(re.fullmatch(r"[0-9a-f]{64}", r["sha256"]) for r in lab["recordings"])
+    assert (DOCS / LAB).stat().st_size < 10_000
+    for name in NAMES:
+        if 'data-v="lab-' in TEXT[name]:
+            for credit in (
+                "Sehri",
+                "Dumond",
+                "10.17632/y2px5tg92h.5",
+                "licenses/by/4.0",
+            ):
+                assert credit in TEXT[name], (name, credit)
+            assert "inconclusive" in TEXT[name], name
+
+
+def test_the_list_of_features_says_the_state_each_feature_gives():
+    page = TEXT["features.html"]
+    listed = dict(
+        re.findall(r'<a href="#([\w-]+)"><span>[^<]+</span><small[^>]*>([^<]+)<', page)
+    )
+    articles = re.findall(
+        r'<article class="feat" id="([\w-]+)".*?<p class="states">(.*?)</p>', page, re.S
+    )
+    assert len(articles) == len(listed) + 1 == 16  # what is planned has no state
+    for name, states in articles:
+        stated = re.findall(r'<span class="state( exp| plan)?">', states)
+        if stated != [" plan"]:
+            kind = (
+                {" exp"}.issuperset(stated)
+                and "Experimental"
+                or " exp" in stated
+                and "Partly experimental"
+                or "Tested"
+            )
+            assert listed[name] == kind, name
 
 
 def test_every_displayed_call_was_made():
@@ -226,6 +277,29 @@ def _code(block: str) -> str:
 )
 def test_the_developer_page_shows_the_code_of_the_guide(block, language, position):
     assert _code(block) == _guide(language)[position]
+
+
+def test_the_example_with_a_recording_runs_as_printed(tmp_path):
+    from predictive_maintenance_mcp.server import mcp
+
+    recording = tmp_path / "pump.csv"
+    recording.write_text(
+        "\n".join(str(math.sin(i * 0.0155)) for i in range(20000)), encoding="utf-8"
+    )
+    steps = _code("c-load").replace("C:/recordings/pump.csv", recording.as_posix())
+    assert recording.as_posix() in steps
+    printed: dict = {}
+    body = "\n".join("    " + line for line in steps.splitlines())
+    exec(f"async def steps(client):\n{body}\n    return answer", printed)
+
+    async def rated():
+        async with Client(mcp) as client:
+            answer = await printed["steps"](client)
+            await client.call_tool("clear_signals", {"signal_id": "pump"})
+            return answer
+
+    answer = asyncio.run(rated())
+    assert not answer.is_error and "zone" in json.dumps(answer.structured_content)
 
 
 def test_the_model_loop_runs_as_printed():
