@@ -2,8 +2,8 @@
 
 Each row is computed from the plugin's own "Check the tools first" lists (as in
 ``test_plugin_tool_check.py``) against a recorded tool list: the current registry for
-``main``, the released surfaces for 0.13.0 and 0.13.1, and no tools at all. A row that
-overstates or understates what runs, or names the wrong workflows, fails.
+``main``, the released surfaces for 0.14.0, 0.13.0 and 0.13.1, and no tools at all. A row
+that overstates or understates what runs, or names the wrong workflows, fails.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ def released(version: str) -> frozenset[str]:
 
 SURFACES = {
     "Built from the `main` branch": INVENTORY,
+    "0.14.0": released("0.14.0"),
     "0.13.0 or 0.13.1": released("0.13.0"),
     "None connected": frozenset(),
 }
@@ -86,8 +87,10 @@ def test_the_two_patch_releases_offer_the_same_tools():
     assert released("0.13.0") == released("0.13.1")
 
 
-#: The plugin README's prerequisites while no published version runs every workflow.
+#: What the install texts say while no published version runs every workflow, and once
+#: one does.
 NO_FULL_RELEASE = "No published version has every tool the plugin's workflows need yet"
+FULL_RELEASE = "Version {} has every tool the plugin's workflows need"
 
 
 def full_releases(fixtures=FIXTURES) -> list[str]:
@@ -101,8 +104,8 @@ def full_releases(fixtures=FIXTURES) -> list[str]:
     return out
 
 
-def prerequisites_violations(readme: str, full: list[str]) -> list[str]:
-    says = NO_FULL_RELEASE in readme
+def prerequisites_violations(text: str, full: list[str]) -> list[str]:
+    says = NO_FULL_RELEASE in text
     if says and full:
         return [
             f"the prerequisites say no published version runs every workflow, but {full} do"
@@ -111,11 +114,16 @@ def prerequisites_violations(readme: str, full: list[str]) -> list[str]:
         return [
             "the prerequisites do not say that no published version runs every workflow"
         ]
+    if full and not any(FULL_RELEASE.format(version) in text for version in full):
+        return [f"the prerequisites do not name one of {full} as a version that does"]
     return []
 
 
-def test_the_prerequisites_say_whether_a_published_version_runs_every_workflow():
-    assert prerequisites_violations(README, full_releases()) == []
+@pytest.mark.parametrize("name", ["plugin/README.md", "INSTALL.md"])
+def test_the_prerequisites_say_whether_a_published_version_runs_every_workflow(name):
+    text = (REPO_ROOT / name).read_text("utf-8")
+    assert full_releases() == ["0.14.0"]
+    assert prerequisites_violations(text, full_releases()) == []
 
 
 # ---------------------------------------------------------------------------
@@ -139,18 +147,24 @@ def test_a_wrong_row_is_reported(old, new):
 
 
 def test_the_prerequisites_sentence_follows_the_recorded_releases(tmp_path):
-    for path in FIXTURES.glob("released_surface_v*.json"):
+    for path in FIXTURES.glob("released_surface_v0.13.*.json"):
         (tmp_path / path.name).write_text(path.read_text("utf-8"), "utf-8")
     assert full_releases(tmp_path) == []
     (tmp_path / "released_surface_v99.0.0.json").write_text(
         json.dumps({"tools": sorted(INVENTORY)}), "utf-8"
     )
     assert full_releases(tmp_path) == ["99.0.0"]
-    assert prerequisites_violations(README, ["99.0.0"]) == [
+    none, full = f"{NO_FULL_RELEASE}.", f"{FULL_RELEASE.format('99.0.0')}."
+    assert prerequisites_violations(none, []) == []
+    assert prerequisites_violations(full, ["99.0.0"]) == []
+    assert prerequisites_violations(none, ["99.0.0"]) == [
         "the prerequisites say no published version runs every workflow, but ['99.0.0'] do"
     ]
-    assert prerequisites_violations(README.replace(NO_FULL_RELEASE, ""), []) == [
+    assert prerequisites_violations(full, []) == [
         "the prerequisites do not say that no published version runs every workflow"
+    ]
+    assert prerequisites_violations(full, ["99.1.0"]) == [
+        "the prerequisites do not name one of ['99.1.0'] as a version that does"
     ]
 
 

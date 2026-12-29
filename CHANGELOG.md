@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The installation texts name version 0.14.0 from PyPI.** `INSTALL.md` and the plugin
+  README say that this version has every tool the plugin's workflows need. Their notice on
+  bearing fault types from a single record covers 0.13.0 and 0.13.1. The plugin README's
+  table of server versions lists 0.14.0, and the plugin gives the first server version of
+  its newer tools instead of calling them unreleased. Text only: no tool and no result
+  changes (plugin 1.5.20).
+
 ## [0.14.0] - 2026-12-29
 
 The bearing check now tests each line against the noise around it, reports it as

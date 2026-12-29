@@ -153,8 +153,8 @@ name.
 - A text export that `load_signal` refuses with a remedy naming
   `inspect_signal_file`, or one with a header, a units row, a preamble or
   several channels, goes through the signal import. `inspect_signal_file`,
-  `validate_signal_import` and `import_signal_file` are not yet in a published
-  release: if `inspect_signal_file` is not available, follow "Check the tools
+  `validate_signal_import` and `import_signal_file` are available from server
+  version 0.14.0: if `inspect_signal_file` is not available, follow "Check the tools
   first" and stop for that file. Call `inspect_signal_file(filepath="<file>")`, then
   `validate_signal_import(filepath="<file>", config=...)` with only the values
   and bases the user gave in the task. Never supply a basis yourself and never
@@ -315,7 +315,7 @@ bearing or gear check never needs it):
   with every observed pattern; its ISO 20816-3 zone is context only
 - `diagnose_vibration` reads the same spectral lines of the same signal: the
   agreement of the two repeats the observation and corroborates nothing
-- `assess_shaft_fault_evidence` is not yet in a published release
+- `assess_shaft_fault_evidence` is available from server version 0.14.0
 
 **If general vibration concern**:
 - Focus on the ISO 20816-3 assessment (Phase 5)
