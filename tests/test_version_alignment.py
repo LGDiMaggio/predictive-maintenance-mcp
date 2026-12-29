@@ -34,8 +34,8 @@ U1 (distribution plan) widened the guarded surfaces after "52 endpoints /
 
 U11 release-bump touchpoints (must change together, this test enforces it):
 pyproject.toml, src/__init__.py, server.json (x2), CITATION.cff, the
-README.md BibTeX block, and docs/index.html (x2: JSON-LD softwareVersion +
-BibTeX block). The plugin manifests (plugin.json + marketplace.json)
+README.md BibTeX block, docs/index.html (JSON-LD softwareVersion) and
+docs/get-started.html (BibTeX block). The plugin manifests (plugin.json + marketplace.json)
 version independently but must match each other.
 
 U2 (README funnel) widened the guarded surfaces again:
@@ -125,17 +125,16 @@ def collect_released_versions() -> dict[str, str]:
     assert m, "README.md: BibTeX version field not found"
     versions["README.md (BibTeX)"] = m.group(1).strip()
 
-    # docs/index.html declares the version TWICE: the JSON-LD
-    # ``softwareVersion`` and the copyable BibTeX block. Both sat at 0.8.0
-    # while the package moved to 0.12.0 — exactly the drift class this
-    # module exists for — so both join the alignment set.
-    index_html = _read("docs/index.html")
-    m = _SOFTWARE_VERSION_RE.search(index_html)
+    # The website declares the version TWICE: the JSON-LD ``softwareVersion``
+    # of the home page and the copyable BibTeX block of the "Get started"
+    # page. Both sat at 0.8.0 while the package moved to 0.12.0 — exactly the
+    # drift class this module exists for — so both join the alignment set.
+    m = _SOFTWARE_VERSION_RE.search(_read("docs/index.html"))
     assert m, "docs/index.html: JSON-LD softwareVersion not found"
     versions["docs/index.html (JSON-LD softwareVersion)"] = m.group(1)
-    m = _BIBTEX_VERSION_RE.search(index_html)
-    assert m, "docs/index.html: BibTeX version field not found"
-    versions["docs/index.html (BibTeX)"] = m.group(1).strip()
+    m = _BIBTEX_VERSION_RE.search(_read("docs/get-started.html"))
+    assert m, "docs/get-started.html: BibTeX version field not found"
+    versions["docs/get-started.html (BibTeX)"] = m.group(1).strip()
     return versions
 
 
@@ -689,7 +688,7 @@ class TestUnreleasedTools:
 
 
 # ---------------------------------------------------------------------------
-# docs/index.html: meta descriptions, JSON-LD, animated counters, BibTeX
+# The website: meta descriptions, JSON-LD, counters, BibTeX
 # ---------------------------------------------------------------------------
 
 _DATA_TARGET_RE = re.compile(r'data-target="(\d+)"')
@@ -804,17 +803,27 @@ def landing_expected(surface_counts, component_counts) -> dict[str, int | str]:
     }
 
 
+#: The pages of the website; each one describes the published package.
+SITE_PAGES = [
+    "docs/index.html",
+    "docs/features.html",
+    "docs/developers.html",
+    "docs/get-started.html",
+    "docs/demo/index.html",
+]
+
+
 class TestLandingPageClaims:
-    def test_index_html_carries_no_stale_claims(self, landing_expected):
-        findings = scan_landing_page_claims(_read("docs/index.html"), landing_expected)
-        assert findings == [], "docs/index.html:\n  " + "\n  ".join(findings)
+    @pytest.mark.parametrize("page", SITE_PAGES)
+    def test_the_page_carries_no_stale_claims(self, page, landing_expected):
+        findings = scan_landing_page_claims(_read(page), landing_expected)
+        assert findings == [], f"{page}:\n  " + "\n  ".join(findings)
 
     def test_index_html_remains_scannable(self):
         """Anti-rot: the scanner must keep finding something to check on the
         live page — a restructure that removed all recognizable claims would
         otherwise leave the guard green while checking nothing."""
         text = _read("docs/index.html")
-        assert _DATA_TARGET_RE.search(text), "no data-target counters found"
         assert _SOFTWARE_VERSION_RE.search(text), "no JSON-LD softwareVersion"
         assert _claims(text, "skills"), "no recognizable skills claim"
 

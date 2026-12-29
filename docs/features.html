@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <script>document.documentElement.className = "js";</script>
+  <title>Features | Predictive Maintenance MCP</title>
+  <meta name="description" content="What the open-source server can do: read vibration recordings, rate severity, follow a machine over time and write reports. With limits and saved results.">
+  <meta name="author" content="Luigi Gianpio Di Maggio">
+  <link rel="canonical" href="https://lgdimaggio.github.io/predictive-maintenance-mcp/features.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Predictive Maintenance MCP">
+  <meta property="og:title" content="Features | Predictive Maintenance MCP">
+  <meta property="og:description" content="What the open-source server can do: read vibration recordings, rate severity, follow a machine over time and write reports. With limits and saved results.">
+  <meta property="og:url" content="https://lgdimaggio.github.io/predictive-maintenance-mcp/features.html">
+  <meta property="og:image" content="https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/cover-social.png">
+  <meta property="og:image:alt" content="Predictive Maintenance MCP, open-source server for the analysis of machine vibration">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="skip" href="#main">Skip to the content</a>
+    <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="links" id="menu" aria-label="Main">
+      <a href="features.html" aria-current="page">Features</a>
+      <a href="demo/index.html">Demo</a>
+      <a href="developers.html">Developers</a>
+      <a href="get-started.html">Get started</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="page-head two" aria-labelledby="f-h">
+  <div class="wrap">
+    <h1 id="f-h">What you can do with it.</h1>
+    <div>
+      <p class="lead">From the raw recording to the report, with what each part returns and what it cannot tell you.</p>
+      <p class="note" style="margin-top:12px">“Tested” means that automated tests run the software. “Experimental” parts<span class="marked">, marked <i class="ring" role="img" aria-label="with a ring"></i> in the list,</span> may change or need more testing. No part has been validated on real machines in operation.</p>
+    </div>
+  </div>
+</section>
+<section aria-label="Features" style="padding-bottom:var(--sec)">
+  <div class="wrap">
+    <div class="explore">
+      <nav class="index" aria-label="Features">
+        <p>Read a recording</p>
+        <a href="#signal-processing"><span>Signal processing</span></a>
+        <a href="#spectrum"><span>Spectrum and envelope</span></a>
+        <a href="#bearing-shaft-gear" class="exp"><span>Bearing, shaft and gear lines<span class="vh">, experimental</span></span></a>
+        <p>Judge the condition</p>
+        <a href="#vibration-severity"><span>Vibration severity</span></a>
+        <a href="#anomaly-screening"><span>Anomaly screening</span></a>
+        <p>Follow it over time</p>
+        <a href="#asset-history" class="exp"><span>Asset history<span class="vh">, experimental</span></span></a>
+        <a href="#prognostics" class="exp"><span>Prognostics<span class="vh">, partly experimental</span></span></a>
+        <p>Bring your data</p>
+        <a href="#recordings" class="exp"><span>Recordings and sensors<span class="vh">, partly experimental</span></span></a>
+        <a href="#specifications"><span>Equipment specifications</span></a>
+        <a href="#manual-search"><span>Manual search</span></a>
+        <p>Use the result</p>
+        <a href="#reports" class="exp"><span>Reports<span class="vh">, partly experimental</span></span></a>
+        <a href="#ai-assistant"><span>AI assistant</span></a>
+        <a href="#your-own-agent"><span>Your own agent</span></a>
+        <a href="#claude-code-plugin"><span>Claude Code plugin</span></a>
+        <p>Not available yet</p>
+        <a href="#planned"><span>Planned</span></a>
+      </nav>
+      <div>
+        <p class="feat-group">Read a recording</p>
+        <article class="feat" id="signal-processing" data-name="Signal processing">
+        <h2><button type="button">Signal processing</button></h2>
+        <p class="hint">Turn a raw recording into the values an analyst reads first.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Turn a raw recording into the values an analyst reads first.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>analyze_statistics</b>(signal_id="m3")</p><div data-plot="waveform" data-height="230" role="img" aria-label="Acceleration of the November measurement against time. The waveform rises to about 0.15 g; the mean peak of the reference is 0.12 g."></div>
+        <table style="margin-top:14px"><thead><tr><th scope="col">Indicator</th><th scope="col">Reference mean</th><th scope="col">November</th></tr></thead><tbody>
+        <tr><th scope="row">RMS, g</th><td data-v="rmsRef">0.0324</td><td data-v="rmsNow">0.0582</td></tr><tr><th scope="row">Peak, g</th><td data-v="peakRef">0.122</td><td data-v="peakNow">0.172</td></tr><tr><th scope="row">Crest factor</th><td data-v="crestRef">3.77</td><td data-v="crestNow">2.96</td></tr><tr><th scope="row">Kurtosis, excess</th><td data-v="kurtRef">−0.51</td><td data-v="kurtNow">−1.04</td></tr></tbody></table></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>RMS, peak, crest factor and kurtosis</li><li>The same features for each segment of a recording</li><li>Power spectral density and spectrogram</li><li>Time-domain plot</li></ul><h3>Know before you use it</h3><p>These values screen a recording. On their own they do not show what is wrong.</p><h3>Tools</h3><ul class="tools"><li>analyze_statistics</li><li>extract_features_from_signal</li><li>compute_power_spectral_density</li><li>compute_spectrogram_stft</li><li>plot_signal</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md#spectral--statistical-analysis-6" target="_blank" rel="noopener">Tool catalog</a></div></div></div>
+        </article>
+        <article class="feat" id="spectrum" data-name="Spectrum and envelope">
+        <h2><button type="button">Spectrum and envelope</button></h2>
+        <p class="hint">See which frequencies stand out, and how each one relates to the shaft speed.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">See which frequencies stand out, and how each one relates to the shaft speed.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>analyze_fft</b>(signal_id="m3")</p><div data-plot="spectrum" data-height="300" role="img" aria-label="Spectrum of the November measurement from 0 to 125 hertz. The highest line is at 24.7 hertz, the shaft speed, at 0.075 g. In the reference it was 0.035 g."></div></div>
+        <a class="go" href="demo/index.html">Move the cursor in the demo</a>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Spectrum with automatic peak detection</li><li>Envelope analysis for repeated impacts</li><li>Interactive spectrum and envelope reports</li></ul><h3>Know before you use it</h3><p>The multiples of shaft speed are only as good as the speed you state.</p><h3>Tools</h3><ul class="tools"><li>analyze_fft</li><li>analyze_envelope</li><li>generate_fft_report</li><li>generate_envelope_report</li></ul></div></div></div>
+        </article>
+        <article class="feat" id="bearing-shaft-gear" data-name="Bearing, shaft and gear lines">
+        <h2><button type="button">Bearing, shaft and gear lines</button></h2>
+        <p class="hint">Check whether the lines a bearing, a shaft or a gear can produce are present. <span class="state exp">Experimental</span></p>
+        <div class="body"><p class="states"><span class="state exp">Experimental</span></p><p class="lead">Check whether the lines a bearing, a shaft or a gear can produce are present.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>calculate_bearing_characteristic_frequencies</b>(..., rpm=1480.0)</p><table><thead><tr><th scope="col">Where a 6205 bearing can show lines</th><th scope="col">At 1480 rpm</th></tr></thead><tbody>
+        <tr><th scope="row">Shaft</th><td data-v="fShaft">24.7 Hz</td></tr><tr><th scope="row">Outer race</th><td data-v="fOuter">88.4 Hz</td></tr><tr><th scope="row">Inner race</th><td data-v="fInner">133.6 Hz</td></tr><tr><th scope="row">Rolling element</th><td data-v="fBall">58.1 Hz</td></tr><tr><th scope="row">Cage</th><td data-v="fCage">9.8 Hz</td></tr></tbody></table></div>
+        <p class="note">This bearing is an example. None is declared for the pump motor.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Bearing frequencies from the geometry or a catalog designation</li><li>A test for bearing lines in the envelope spectrum, against the local noise floor</li><li>Evidence for unbalance, misalignment and looseness from shaft orders, with what fits and what conflicts</li><li>A guided look at the spectrum around the gear mesh frequency. The server computes no gear verdict</li></ul><h3>Know before you use it</h3><p>A line shows that the frequency is present, not that the bearing is damaged. Healthy bearings can show the same lines, so compare with a healthy reference of the same point.</p><p>The bearing check has a blind benchmark on public laboratory recordings. It did not pass the scientific acceptance tests set for it.</p><h3>Tools and prompts</h3><ul class="tools"><li>check_bearing_faults</li><li>calculate_bearing_characteristic_frequencies</li><li>assess_shaft_fault_evidence</li><li>diagnose_bearing</li><li>diagnose_gear</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/benchmark-methodology.md" target="_blank" rel="noopener">Benchmark method</a></div></div></div>
+        </article>
+        <p class="feat-group">Judge the condition</p>
+        <article class="feat" id="vibration-severity" data-name="Vibration severity">
+        <h2><button type="button">Vibration severity</button></h2>
+        <p class="hint">Rate a machine's vibration against the limits for its class.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Rate a machine's vibration against the limits for its class.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>assess_severity</b>(signal_id="m3", rpm=1480.0, machine_group=2, support_type="rigid")</p><span class="big"><span class="z" data-z="C" data-v="zone">C</span> <span data-v="now">3.38</span> <small>mm/s</small></span>
+        <div data-plot="scale" style="margin-top:18px"></div>
+        <table style="margin-top:26px"><thead><tr><th scope="col">The same vibration by machine class</th><th scope="col">Limits, mm/s</th><th scope="col">Zone</th></tr></thead><tbody>
+        <tr><th scope="row">15 to 300 kW, rigid</th><td data-v="limits-2-rigid">1.4 / 2.8 / 4.5</td><td data-v="zone-2-rigid">C</td></tr><tr><th scope="row">15 to 300 kW, flexible</th><td data-v="limits-2-flexible">2.3 / 4.5 / 7.1</td><td data-v="zone-2-flexible">B</td></tr><tr><th scope="row">Above 300 kW, rigid</th><td data-v="limits-1-rigid">2.3 / 4.5 / 7.1</td><td data-v="zone-1-rigid">B</td></tr><tr><th scope="row">Above 300 kW, flexible</th><td data-v="limits-1-flexible">3.5 / 7.1 / 11</td><td data-v="zone-1-flexible">A</td></tr></tbody></table></div>
+        <p class="note">Zone boundaries from ISO 10816-3:2009; ISO 20816-3:2022 merges zones A and B.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Velocity RMS from an acceleration or velocity recording, or from a reading you type in</li><li>Zones A to D for the machine group and support you state</li><li>Your own limits in place of the standard ones</li><li>A lower frequency band for machines below 600 rpm, when you state the speed</li></ul><h3>Know before you use it</h3><p>Without a speed, the server uses the default evaluation band, 10 to 1000 Hz. A machine below 600 rpm can then read far too low.</p><p>The velocity reads too low near the ends of the band. A vibration at 10 Hz reads half of its true value, at 12.5 Hz 86 %, and at 15 Hz 96 %. This mainly affects machines turning at 600 to 900 rpm, which can be placed in a better zone than they should be.</p><p>Without a declared unit the severity is refused. Machines rated below 15 kW are outside the standard.</p><h3>Tools</h3><ul class="tools"><li>assess_severity</li><li>generate_iso_report</li></ul><a class="go" href="demo/index.html">Change the machine class in the demo</a></div></div></div>
+        </article>
+        <article class="feat" id="anomaly-screening" data-name="Anomaly screening">
+        <h2><button type="button">Anomaly screening</button></h2>
+        <p class="hint">Train a model on your own healthy recordings and find the measurements that look unlike them.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Train a model on your own healthy recordings and find the measurements that look unlike them.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>predict_anomalies</b>(signal_id="m3", model_name="demo_reference")</p><span class="big"><span data-v="outside">199</span> <small>of</small> <span data-v="segments">199</span></span>
+        <p style="margin-top:14px">Every segment of the November measurement falls outside the range the model learned from the three reference measurements.</p></div>
+        <p class="note">That means "unlike those recordings". It does not mean "faulty", and it does not say why.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Training on healthy recordings, with a score for each segment</li><li>A map of where recordings fall</li><li>A model is refused for recordings with another sampling rate or unit</li></ul><h3>Know before you use it</h3><p>It says which recordings to look at. How well it finds faults on real machines has not been shown.</p><h3>Tools</h3><ul class="tools"><li>train_anomaly_model</li><li>predict_anomalies</li><li>generate_pca_visualization_report</li></ul><a class="go" href="demo/index.html#screening">See it in the demo</a></div></div></div>
+        </article>
+        <p class="feat-group">Follow it over time</p>
+        <article class="feat" id="asset-history" data-name="Asset history">
+        <h2><button type="button">Asset history</button></h2>
+        <p class="hint">Keep every measurement of a point and see what changed against the reference you declared. <span class="state exp">Experimental</span></p>
+        <div class="body"><p class="states"><span class="state exp">Experimental</span></p><p class="lead">Keep every measurement of a point and see what changed against the reference you declared.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>assess_asset_change</b>(asset_id="demo-pump-01", measurement_point_id="motor-de-h")</p><div data-plot="trend" data-height="290" role="img" aria-label="Velocity at four measurements: three near 1.6 millimeters per second in spring, one at 3.38 in November, outside the reference range and in zone C."></div>
+        <p style="margin-top:16px">Suggested next: <q><span data-v="verify">Repeat the measurement in the same operating conditions.</span></q></p></div>
+        <p class="note">One new measurement does not confirm a change.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Measuring points with machine class, speed, sensor and direction</li><li>A healthy reference of at least three measurements, declared by you</li><li>Each change with the rule applied. A single new reading stays unconfirmed</li><li>A check that unit, speed, sensor and direction can be compared</li></ul><h3>Know before you use it</h3><p>Tested on synthetic, steady-speed sequences only.</p><p>The history is kept in a file on your computer.</p><h3>Tools</h3><ul class="tools"><li>declare_measurement_point</li><li>declare_healthy_baseline</li><li>get_asset_history</li><li>assess_asset_change</li></ul><a class="go" href="demo/index.html#change">See it in the demo</a></div></div></div>
+        </article>
+        <article class="feat" id="prognostics" data-name="Prognostics">
+        <h2><button type="button">Prognostics</button></h2>
+        <p class="hint">Estimate when an indicator could reach your limit, or project where it is heading. <span class="state exp">Projection experimental</span></p>
+        <div class="body"><p class="states"><span class="state">Time estimate tested</span><span class="state exp">Projection experimental</span></p><p class="lead">Estimate when an indicator could reach your limit, or project where it is heading.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>estimate_rul</b>(failure_threshold=4.5, time_unit="weeks", ...)</p><span class="big"><span data-v="weeks">12.8</span> <small>weeks after the last reading</small></span>
+        <div data-plot="limit" data-height="270" style="margin-top:14px" role="img" aria-label="Twelve weekly velocity readings from 1.5 to 2.9 millimeters per second, and their trend extended to the limit of 4.5."></div>
+        <p style="margin-top:14px">The server adds: <q><span data-v="estimateCaution">Caution: the estimate extends 1.2x beyond the observation horizon, so its reliability is low.</span></q></p></div>
+        <p class="note">The readings are synthetic and follow a known line, which reaches the limit after <span data-v="weeksKnown">13.2</span> weeks.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Time to a limit from repeated measurements, with a linear, exponential or Kalman trend</li><li>A refusal when there are too few measurements or no clear rise</li><li>Trend inside one recording, with the point where it starts</li><li>Projection of one indicator with a low, middle and high value</li></ul><h3>Know before you use it</h3><p>Reaching a limit is not a predicted failure.</p><p>Tested on synthetic series.</p><h3>Tools</h3><ul class="tools"><li>analyze_signal_trend</li><li>estimate_rul</li><li>forecast_asset_indicator</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md#prognostics-3" target="_blank" rel="noopener">Tool catalog</a></div></div></div>
+        </article>
+        <p class="feat-group">Bring your data</p>
+        <article class="feat" id="recordings" data-name="Recordings and sensors">
+        <h2><button type="button">Recordings and sensors</button></h2>
+        <p class="hint">Bring in recordings from your data collector or your own sensor. <span class="state exp">Guided import experimental</span></p>
+        <div class="body"><p class="states"><span class="state">Loading tested</span><span class="state exp">Guided import experimental</span></p><p class="lead">Bring in recordings from your data collector or your own sensor.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><h3 style="font-size:1.25rem">When a file does not state its unit, the server asks</h3>
+        <p style="margin-top:12px;color:var(--ink-2)"><q><span data-v="refusalUnit">signal unit not declared — units are never guessed from amplitude.</span></q></p></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>CSV, TXT, WAV, MAT, NPY, Parquet and raw binary recordings</li><li>Guided import of exports with a header, a units row, decimal commas or several channels</li><li>A record of where every imported value came from</li><li>Example adapters for MQTT messages and for the STWIN.box sensor kit</li></ul><h3>Know before you use it</h3><p>You state the unit, the sampling rate and the shaft speed when the file does not.</p><h3>Tools and prompts</h3><ul class="tools"><li>load_signal</li><li>inspect_signal_file</li><li>validate_signal_import</li><li>import_signal_file</li><li>get_signal_imports</li><li>guided_signal_import</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/IMPORT_GUIDE.md" target="_blank" rel="noopener">Import guide</a></div></div></div>
+        </article>
+        <article class="feat" id="specifications" data-name="Equipment specifications">
+        <h2><button type="button">Equipment specifications</button></h2>
+        <p class="hint">Get bearing geometry and machine data without typing them again.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Get bearing geometry and machine data without typing them again.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="shot"><p class="call"><b>search_bearing_catalog</b>(bearing_id="6205")</p><dl><dt>Designation</dt><dd data-v="catName">6205, deep groove ball bearing</dd><dt>Rolling elements</dt><dd data-v="catBalls">9</dd><dt>Pitch diameter</dt><dd data-v="catPitch">39.04 mm</dd><dt>Source</dt><dd data-v="catSource">CWRU Bearing Data Center, drive-end bearing SKF 6205-2RS JEM</dd></dl></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Bearing catalog that names the source of each geometry</li><li>Specifications read from PDF manuals</li></ul><h3>Know before you use it</h3><p>The catalog does not check that a bearing fits your machine. Check a value from a manual against its page.</p><h3>Tools</h3><ul class="tools"><li>search_bearing_catalog</li><li>extract_manual_specs</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md" target="_blank" rel="noopener">Tool catalog</a></div></div></div>
+        </article>
+        <article class="feat" id="manual-search" data-name="Manual search">
+        <h2><button type="button">Manual search</button></h2>
+        <p class="hint">Find the relevant passage in your machine manuals.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Find the relevant passage in your machine manuals.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <p class="said">What is the maximum allowed vibration for this pump?</p>
+        <p style="margin-top:16px">The search runs over the manuals in your own folder and returns the passages the answer rests on. The passages go to the assistant you ask.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Search across manuals and catalogs</li><li>Reading of consecutive pages</li></ul><h3>Know before you use it</h3><p>Search by meaning needs the optional vector-search extra. Keyword search works without it.</p><h3>Tools</h3><ul class="tools"><li>search_documentation</li><li>read_manual_excerpt</li><li>list_machine_manuals</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md#machine-manuals" target="_blank" rel="noopener">Engineer's guide</a></div></div></div>
+        </article>
+        <p class="feat-group">Use the result</p>
+        <article class="feat" id="reports" data-name="Reports">
+        <h2><button type="button">Reports</button></h2>
+        <p class="hint">Give your team one report with the evidence, the limits and what to check next. <span class="state exp">Word experimental</span></p>
+        <div class="body"><p class="states"><span class="state">HTML tested</span><span class="state exp">Word experimental</span></p><p class="lead">Give your team one report with the evidence, the limits and what to check next.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="reports two"><a href="demo/reports/diagnostic-report.html" target="_blank" rel="noopener"><span class="frame"><img src="demo/assets/report-diagnostic.webp" width="960" height="720" alt="" loading="lazy"></span><b>Diagnostic report</b></a><a href="demo/reports/spectrum-report.html" target="_blank" rel="noopener"><span class="frame"><img src="demo/assets/report-spectrum.webp" width="960" height="720" alt="" loading="lazy"></span><b>Spectrum report</b></a></div>
+        <p class="note" style="margin-top:16px">Saved copies, on synthetic data. In the diagnostic report the server writes the conclusions and states their limits.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Diagnostic report in HTML, or in PDF with an optional extra</li><li>Evidence, severity, limits and suggested checks</li><li>Word report, with sections written by the caller</li></ul><h3>Know before you use it</h3><p>In the Word report the caller writes some sections. Check them against the evidence.</p><h3>Tools</h3><ul class="tools"><li>generate_diagnostic_report</li><li>generate_diagnostic_report_docx</li><li>generate_fft_report</li><li>generate_envelope_report</li><li>generate_iso_report</li><li>generate_feature_comparison_report</li><li>generate_maintenance_recommendations</li><li>list_html_reports</li></ul><a class="go" href="demo/index.html#reports">Open the saved reports</a></div></div></div>
+        </article>
+        <article class="feat" id="ai-assistant" data-name="AI assistant">
+        <h2><button type="button">AI assistant</button></h2>
+        <p class="hint">Ask in plain language and let the assistant call the right tools.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Ask in plain language and let the assistant call the right tools.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <p class="said">Is the vibration level of this pump motor acceptable?</p>
+        <div class="shot" style="margin-top:14px"><p class="call"><b>assess_severity</b>(signal_id="m3", rpm=1480.0, machine_group=2, support_type="rigid")</p><p><span class="z" data-z="C" data-v="zone">C</span> <b><span data-v="now">3.38</span> mm/s.</b> <span data-v="zoneText">Unsatisfactory for long-term operation.</span></p></div>
+        <p style="margin-top:16px">The assistant asks, the server computes, and the decision stays with the engineer.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>Model Context Protocol over stdio, SSE or streamable HTTP</li><li>Guided workflows for a bearing check, a gear check, a quick screening and an import</li><li>Setup documented for Claude Desktop</li></ul><h3>Know before you use it</h3><p>No model is built in. Recordings are read on your computer, and the results go to the assistant you connect.</p><p>Other clients and local models have not been verified.</p><h3>Tools and prompts</h3><ul class="tools"><li>load_signal</li><li>list_signals</li><li>get_signal_info</li><li>clear_signals</li><li>diagnose_vibration</li><li>quick_diagnostic_report</li></ul><a class="go" href="get-started.html#machines">Setup steps</a></div></div></div>
+        </article>
+        <article class="feat" id="your-own-agent" data-name="Your own agent">
+        <h2><button type="button">Your own agent</button></h2>
+        <p class="hint">Call the tools from your own program and read structured results.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Call the tools from your own program and read structured results.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="codebox"><pre data-call="change" tabindex="0" aria-label="Example call">answer = await client.call_tool(
+    <span class="s">"assess_asset_change"</span>,
+    {
+        <span class="k">"asset_id"</span>: <span class="s">"demo-pump-01"</span>,
+        <span class="k">"measurement_point_id"</span>: <span class="s">"motor-de-h"</span>,
+    },
+)</pre><pre data-json="change" tabindex="0" aria-label="Part of the answer" style="border-top:1px solid var(--rule-soft)">{
+  <span class="k">"status"</span>: <span class="s">"assessed"</span>,
+  <span class="k">"reference"</span>: {
+    <span class="k">"kind"</span>: <span class="s">"declared_baseline"</span>,
+    <span class="k">"count"</span>: <span class="n">3</span>,
+    <span class="k">"health_declared"</span>: <span class="n">true</span>,
+    <span class="k">"..."</span>: <span class="s">"..."</span>
+  },
+  <span class="k">"derived"</span>: {
+    <span class="k">"deltas"</span>: {
+      <span class="k">"iso_velocity"</span>: {
+        <span class="k">"latest"</span>: <span class="n">3.3792</span>,
+        <span class="k">"mean"</span>: <span class="n">1.5814</span>,
+        <span class="k">"delta_pct"</span>: <span class="n">113.6841</span>,
+        <span class="k">"exceeds"</span>: <span class="n">true</span>,
+        <span class="k">"side"</span>: <span class="s">"above"</span>
+      },
+      <span class="k">"..."</span>: <span class="s">"..."</span>
+    },
+    <span class="k">"..."</span>: <span class="s">"..."</span>
+  },
+  <span class="k">"assessed"</span>: {
+    <span class="k">"classification"</span>: <span class="s">"unconfirmed_single_acquisition"</span>,
+    <span class="k">"direction"</span>: <span class="s">"increase"</span>,
+    <span class="k">"indicators_driving"</span>: [
+      <span class="s">"rms"</span>,
+      <span class="s">"peak"</span>,
+      <span class="s">"one_x"</span>,
+      <span class="s">"iso_velocity"</span>
+    ],
+    <span class="k">"..."</span>: <span class="s">"..."</span>
+  },
+  <span class="k">"suggested_verification"</span>: <span class="s">"Repeat the measurement in the same operating conditions."</span>,
+  <span class="k">"..."</span>: <span class="s">"..."</span>
+}</pre></div>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>A first call in a short Python program</li><li>A small program that follows a machine and returns one JSON object</li><li>Six tools to start with, and others to add</li><li>Your own tools, added to the open-source server</li></ul><h3>Know before you use it</h3><p>Before version 1.0 a tool can still change, so pin the version.</p><h3>Tools</h3><ul class="tools"><li>generate_test_signal</li></ul><a class="go" href="developers.html">Developer page</a></div></div></div>
+        </article>
+        <article class="feat" id="claude-code-plugin" data-name="Claude Code plugin">
+        <h2><button type="button">Claude Code plugin</button></h2>
+        <p class="hint">Run repeatable diagnostic workflows from Claude Code.</p>
+        <div class="body"><p class="states"><span class="state">Tested</span></p><p class="lead">Run repeatable diagnostic workflows from Claude Code.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <div class="codebox"><header>Claude Code<button class="copy" type="button" data-copy="plugin-cmd">Copy</button></header><pre id="plugin-cmd" tabindex="0">/plugin marketplace add LGDiMaggio/predictive-maintenance-mcp
+/plugin install predictive-maintenance@predictive-maintenance-marketplace</pre></div>
+        <p style="margin-top:16px">The skills pass on what the server writes. They add no verdicts of their own.</p>
+        </div><div class="feat-side"><h3>What it does</h3><ul><li>9 domain skills
+<span class="plugin-desc">Bearing diagnosis, gear spectrum inspection (experimental), screening, prognostics, reports, anomaly detection, signal management, docs search, shaft-order evidence (experimental).</span></li><li>2 workflow agents, one deprecated</li><li>3 slash commands</li></ul><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/plugin/README.md" target="_blank" rel="noopener">Plugin guide</a></div></div></div>
+        </article>
+        <p class="feat-group">Not available yet</p>
+        <article class="feat" id="planned" data-name="Planned">
+        <h2><button type="button">Planned</button></h2>
+        <p class="hint">On the public roadmap, with no date. None of these can be used today.</p>
+        <div class="body"><p class="states"><span class="state plan">Planned</span></p><p class="lead">On the public roadmap, with no date. None of these can be used today.</p>
+        <div class="feat-grid"><div class="feat-main">
+        <ul class="rows one"><li><b>Trends across several signals</b></li><li><b>Real-time streaming from MQTT or Kafka</b></li><li><b>A fleet dashboard for many machines</b></li><li><b>Integration with maintenance management systems</b></li></ul>
+        </div></div></div>
+        </article>
+        <nav class="pager" aria-label="Previous and next feature"><a class="prev" href="#signal-processing">Previous: <span></span></a><a class="next" href="#spectrum">Next: <span></span></a></nav>
+        <p class="note" style="margin-top:28px">Synthetic data, not a real machine. Saved copy of a server run, <span data-v="date">29 December 2026</span>, version <span data-v="version">0.14.0</span>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+      <p>Open-source engineering analysis of machine data. It supports the people who decide and does not replace them.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="features.html">Features</a>
+      <a href="demo/index.html">Demo</a>
+      <a href="developers.html">Developers</a>
+      <a href="get-started.html">Get started</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#documentation" target="_blank" rel="noopener">Documentation</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+      <a href="https://pypi.org/project/predictive-maintenance-mcp/" target="_blank" rel="noopener">PyPI</a>
+      <a href="get-started.html#cite">How to cite</a>
+    </nav>
+    <p class="legal"><span>MIT License. © 2025-2026 Luigi Gianpio Di Maggio.</span> <a href="get-started.html#notice">Notice for users of versions 0.13.0 and 0.13.1</a></p>
+  </div>
+</footer>
+<script src="demo/site-data.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

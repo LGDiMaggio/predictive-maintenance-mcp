@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <script>document.documentElement.className = "js";</script>
+  <title>Get started | Predictive Maintenance MCP</title>
+  <meta name="description" content="Two routes to a first result: ask about your machines through Claude Desktop, or call the tools from your own Python program.">
+  <meta name="author" content="Luigi Gianpio Di Maggio">
+  <link rel="canonical" href="https://lgdimaggio.github.io/predictive-maintenance-mcp/get-started.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Predictive Maintenance MCP">
+  <meta property="og:title" content="Get started | Predictive Maintenance MCP">
+  <meta property="og:description" content="Two routes to a first result: ask about your machines through Claude Desktop, or call the tools from your own Python program.">
+  <meta property="og:url" content="https://lgdimaggio.github.io/predictive-maintenance-mcp/get-started.html">
+  <meta property="og:image" content="https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/cover-social.png">
+  <meta property="og:image:alt" content="Predictive Maintenance MCP, open-source server for the analysis of machine vibration">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is Predictive Maintenance MCP?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An open-source server that analyzes machine vibration on your computer. You ask through an AI assistant or from your own program, and it returns the numbers, the assumptions behind them and what to check next."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does my data leave my computer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The server reads your recordings on your computer. The results of the tools go to the assistant or model you connect, so check its data policy before you use sensitive measurements. With a local model through Ollama the results also stay on your computer. That route has not been verified end to end."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What do I need to know about my machine?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The unit and the sampling rate of the recording, the measured shaft speed, the machine's rated power and how it is mounted. If the unit or the speed is missing, the server says so and does not guess."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need signal-processing knowledge?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not to ask a question or run an analysis. To act on the answer, yes: someone who knows the machine should review the evidence and its limits. The server does not certify a machine or a bearing as healthy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can it tell me which bearing fault I have?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It checks whether lines appear at a bearing's characteristic frequencies and reports them with their levels. A line shows that the frequency is present, not that the bearing is damaged. Healthy bearings produce these lines too, so compare with a healthy reference of the same point. It does not establish gear faults, unbalance or misalignment."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which AI assistants are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Setup is documented for Claude Desktop, and a plugin is provided for Claude Code. The server uses the standard Model Context Protocol and does not depend on one model. Other assistants, and local models run through Ollama, have not been verified."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it replace a vibration analyst?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It is a screening and decision-support tool. Critical maintenance decisions should always be validated by a qualified reliability engineer."
+      }
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="skip" href="#main">Skip to the content</a>
+    <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="links" id="menu" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="demo/index.html">Demo</a>
+      <a href="developers.html">Developers</a>
+      <a href="get-started.html" aria-current="page">Get started</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="page-head" aria-labelledby="gs-h">
+  <div class="wrap">
+    <h1 id="gs-h">Get your first result.</h1>
+    <p class="lead">Two routes, one server. Both run on your own computer.</p>
+    <div class="routes">
+      <div>
+        <h2>I look after machines</h2>
+        <p>Ask in plain language through Claude Desktop.</p>
+        <dl>
+          <dt>Install</dt><dd>Git, uv and Claude Desktop</dd>
+          <dt>Set up once</dt><dd>Three lines to paste on Windows. A few more steps on macOS.</dd>
+          <dt>Then</dt><dd>Ask questions. You write no code.</dd>
+        </dl>
+        <div class="actions"><a class="btn" href="#machines">Connect Claude Desktop</a></div>
+      </div>
+      <div>
+        <h2>I build AI agents</h2>
+        <p>Call the tools from your own Python program.</p>
+        <dl>
+          <dt>Install</dt><dd>One package, on Python 3.11 or newer</dd>
+          <dt>Set up once</dt><dd>Nothing: the program starts the server</dd>
+          <dt>Then</dt><dd>Read each answer as structured data.</dd>
+        </dl>
+        <div class="actions"><a class="btn" href="#agents">Install the package</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec paper" id="machines" aria-labelledby="ma-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="ma-h">Ask about your machines</h2>
+      <p>If you do not have them yet, install <a href="https://git-scm.com/" target="_blank" rel="noopener">Git</a>, <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener">uv</a> and <a href="https://claude.ai/download" target="_blank" rel="noopener">Claude Desktop</a>. Recordings are read on your computer, and the results go to the assistant you connect.</p>
+    </div>
+    <ol class="steps">
+      <li><div><h3>Get the server</h3><p>The clone includes 20 bearing recordings to try. The package on PyPI does not. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#which-version-to-install" target="_blank" rel="noopener">Which version to install</a></p></div>
+        <div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="c-clone">Copy</button></header><pre id="c-clone" class="wraps" tabindex="0">git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+cd predictive-maintenance-mcp</pre></div></li>
+      <li><div><h3>Connect Claude Desktop</h3><p>On Windows, one script installs the server and adds it to the Claude Desktop settings. It keeps a copy of your old settings. Then quit Claude Desktop completely and start it again.</p><p class="note"><code>-ExecutionPolicy Bypass</code> lets Windows run this one script. It changes no setting.</p><p>On macOS, follow the steps in the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#quick-start" target="_blank" rel="noopener">Quick Start</a>.</p></div>
+        <div class="codebox"><header>Windows<button class="copy" type="button" data-copy="c-setup">Copy</button></header><pre id="c-setup" class="wraps" tabindex="0">powershell -ExecutionPolicy Bypass -File setup_claude.ps1</pre></div></li>
+      <li><div><h3>Ask a first question</h3><p>The first question shows whether the connection works. The second one runs a complete check on one recording.</p><p class="note">The recordings come from the MathWorks rolling-element bearing dataset (CC BY-NC-SA 4.0).</p></div>
+        <div class="talk"><p class="said">List the available vibration signals.</p><p class="back">You should get the 20 included recordings.</p><p class="said">Load real_train/OuterRaceFault_1.csv. The shaft runs at 1500 rpm: check the bearing against the fault frequencies declared in its metadata, assess the ISO severity and generate the envelope report.</p><p class="back">You should get the lines that stand out, the severity zone with the machine class it assumed, and an HTML report. In this recording both the outer-race and the inner-race line stand out, so the server names no single fault.</p></div></li>
+      <li><div><h3>Use your own recordings</h3><p>Bring the recording and a few facts about it. The guide says what to export from your collector, how to measure again and what to ask.</p></div>
+        <div><ul class="rows one"><li>The unit and the sampling rate</li><li>The measured shaft speed</li><li>The rated power and how the machine is mounted</li><li>To compare over time: the machine, the measuring point and the date</li></ul><div class="actions"><a class="btn line" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md" target="_blank" rel="noopener">Engineer's guide</a></div></div></li>
+    </ol>
+    <details class="more"><summary>Check the setup without an assistant</summary>
+      <p class="note">This runs the server on a synthetic signal with a known answer. Two of its eight calls are meant to be refused; the log shows them as <code>refused, as expected</code>. The run passed if its last line starts with <code>VERIFIED</code>. It shows that the software works on your computer, not that a diagnosis is right for your machine.</p>
+      <div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="c-check">Copy</button></header><pre id="c-check" class="wraps" tabindex="0">uv sync --locked
+uv run python examples/first_verified_value/first_value.py</pre></div>
+    </details>
+  </div>
+</section>
+
+<section class="sec" id="agents" aria-labelledby="ag-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="ag-h">Use it in your own agent</h2>
+      <p>You need Python 3.11 or newer. No AI model is needed for the first call.</p>
+    </div>
+    <ol class="steps">
+      <li><div><h3>Install the package</h3><p>Pin the version. Before version 1.0 a tool can still change.</p></div>
+        <div class="codebox"><header>Python 3.11 or newer<button class="copy" type="button" data-copy="c-pip">Copy</button></header><pre id="c-pip" class="wraps" tabindex="0">pip install predictive-maintenance-mcp==0.14.0</pre></div></li>
+      <li><div><h3>Make a first call</h3><p>A short Python program starts the server, creates a synthetic recording and reads its severity as data.</p></div>
+        <div class="actions"><a class="btn" href="developers.html#first-call">Open the program</a></div></li>
+      <li><div><h3>Follow a machine over time</h3><p>One small program returns one JSON object for each new recording: the severity, the change, the next check and what could not be answered.</p></div>
+        <div class="actions"><a class="btn line" href="developers.html#follow">See its result</a></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec paper" aria-labelledby="with-h">
+  <div class="wrap">
+    <h2 id="with-h" style="margin-bottom:36px">Other ways to run it</h2>
+    <ul class="rows">
+      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/plugin/README.md" target="_blank" rel="noopener">Claude Code plugin</a><p>Install the skills and slash commands inside Claude Code.</p></li>
+      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md" target="_blank" rel="noopener">Other MCP clients</a><p>stdio, SSE and streamable HTTP. Not yet verified with other clients or local models.</p></li>
+      <li><a class="go" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Docker and HTTPS</a><p>For a server that several people reach over a network.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="questions" aria-labelledby="faq-h">
+  <div class="wrap split">
+    <h2 id="faq-h">Questions</h2>
+    <div class="faq">
+      <details class="more"><summary>What is Predictive Maintenance MCP?</summary><p>An open-source server that analyzes machine vibration on your computer. You ask through an AI assistant or from your own program, and it returns the numbers, the assumptions behind them and what to check next.</p></details>
+      <details class="more"><summary>Does my data leave my computer?</summary><p>The server reads your recordings on your computer. The results of the tools go to the assistant or model you connect, so check its data policy before you use sensitive measurements. With a local model through Ollama the results also stay on your computer. That route has not been verified end to end.</p></details>
+      <details class="more"><summary>What do I need to know about my machine?</summary><p>The unit and the sampling rate of the recording, the measured shaft speed, the machine's rated power and how it is mounted. If the unit or the speed is missing, the server says so and does not guess.</p></details>
+      <details class="more"><summary>Do I need signal-processing knowledge?</summary><p>Not to ask a question or run an analysis. To act on the answer, yes: someone who knows the machine should review the evidence and its limits. The server does not certify a machine or a bearing as healthy.</p></details>
+      <details class="more"><summary>Can it tell me which bearing fault I have?</summary><p>No. It checks whether lines appear at a bearing's characteristic frequencies and reports them with their levels. A line shows that the frequency is present, not that the bearing is damaged. Healthy bearings produce these lines too, so compare with a healthy reference of the same point. It does not establish gear faults, unbalance or misalignment.</p></details>
+      <details class="more"><summary>Which AI assistants are supported?</summary><p>Setup is documented for Claude Desktop, and a plugin is provided for Claude Code. The server uses the standard Model Context Protocol and does not depend on one model. Other assistants, and local models run through Ollama, have not been verified.</p></details>
+      <details class="more"><summary>Does it replace a vibration analyst?</summary><p>No. It is a screening and decision-support tool. Critical maintenance decisions should always be validated by a qualified reliability engineer.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec paper" aria-label="Notice and citation">
+  <div class="wrap split even">
+    <div id="notice">
+      <h2 class="small">Notice for users of versions 0.13.0 and 0.13.1</h2>
+      <p>In versions 0.13.0 and 0.13.1, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. In version 0.14.0, a check on a single record names no single fault type, and the maintenance recommendations contain no bearing replacement.</p>
+    </div>
+    <div id="cite">
+      <h2 class="small">How to cite</h2>
+      <p style="margin-bottom:20px">The software has a DOI: <a href="https://doi.org/10.5281/zenodo.17611334" target="_blank" rel="noopener">10.5281/zenodo.17611334</a>.</p>
+      <div class="codebox"><header>BibTeX<button class="copy" type="button" data-copy="bibtex">Copy</button></header><pre id="bibtex" class="wraps" tabindex="0">@software{dimaggio_predictive_maintenance_mcp_2025,
+  title   = {Predictive Maintenance MCP Server},
+  author  = {Di Maggio, Luigi Gianpio},
+  year    = {2026},
+  version = {0.14.0},
+  url     = {https://github.com/LGDiMaggio/predictive-maintenance-mcp},
+  doi     = {10.5281/zenodo.17611334}
+}</pre></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+      <p>Open-source engineering analysis of machine data. It supports the people who decide and does not replace them.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="features.html">Features</a>
+      <a href="demo/index.html">Demo</a>
+      <a href="developers.html">Developers</a>
+      <a href="get-started.html">Get started</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp#documentation" target="_blank" rel="noopener">Documentation</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+      <a href="https://pypi.org/project/predictive-maintenance-mcp/" target="_blank" rel="noopener">PyPI</a>
+      <a href="get-started.html#cite">How to cite</a>
+    </nav>
+    <p class="legal"><span>MIT License. © 2025-2026 Luigi Gianpio Di Maggio.</span> <a href="get-started.html#notice">Notice for users of versions 0.13.0 and 0.13.1</a></p>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

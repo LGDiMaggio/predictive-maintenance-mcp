@@ -1,14 +1,14 @@
-title: Predictive Maintenance AI Agent — Open-Source MCP Server & Claude Plugin for Condition Monitoring
+title: "Predictive Maintenance MCP: engineering analysis of machine data"
 description: >-
-  Open-source AI agent for predictive maintenance and condition monitoring. MCP tools and
-  9 Claude skills for vibration analysis, bearing fault detection, ISO 20816 severity assessment,
-  ML anomaly detection, and remaining useful life estimation — via natural language with Claude,
-  ChatGPT, or Ollama. Privacy-first: your data never leaves your machine.
+  Open-source MCP server for the engineering analysis of machine data, for maintenance teams and
+  for AI agents, with 9 Claude skills in a Claude Code plugin. It rates vibration severity, shows
+  what changed on a machine and which frequencies stand out, and estimates when an indicator could
+  reach a limit. The calculations run on the user's computer.
 url: "https://lgdimaggio.github.io"
 baseurl: "/predictive-maintenance-mcp"
 lang: en
 
-# Custom index.html — no Jekyll theme needed
+# Custom pages, no Jekyll theme needed
 plugins:
   - jekyll-sitemap
 
