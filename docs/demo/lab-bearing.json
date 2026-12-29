@@ -1,0 +1,101 @@
+{
+ "data": "UORED-VAFCLS version 5, Mert Sehri and Patrick Dumond, https://doi.org/10.17632/y2px5tg92h.5, CC BY 4.0",
+ "server_version": "0.14.0",
+ "date": "2026-12-29",
+ "sampling_rate_hz": 42000.0,
+ "geometry": {
+  "num_balls": 8,
+  "ball_diameter_mm": 6.77,
+  "pitch_diameter_mm": 28.5,
+  "contact_angle_deg": 0.0
+ },
+ "recordings": [
+  {
+   "state": "healthy",
+   "file": "H_6_0.mat",
+   "sha256": "09dbaf7edb17dfea0101dbec17bc40f48ee2b566c8fd11369c69b24dd8bf7a62",
+   "estimated_rpm": 1784.2,
+   "lines": {
+    "outer_race": {
+     "state": "supported",
+     "peak_hz": 91.4,
+     "level_db": 23.5
+    },
+    "inner_race": {
+     "state": "supported",
+     "peak_hz": 146.5,
+     "level_db": 21.7
+    },
+    "ball": {
+     "state": "shared",
+     "peak_hz": 116.7,
+     "level_db": 23.1
+    },
+    "cage": {
+     "state": "supported",
+     "peak_hz": 11.4,
+     "level_db": 22.5
+    }
+   },
+   "assessment": "The envelope evidence of this single spectrum is consistent with more than one fault type, and none is singled out: the outer-race line (BPFO) at 91.40 Hz (23.5 dB) for an outer-race defect, the cage line (FTF) at 11.40 Hz (22.5 dB) for a cage defect and the inner-race line (BPFI) at 146.50 Hz (21.7 dB) for an inner-race defect; a bearing in good condition can show the same lines. They are listed by level above the local noise floor, which does not rank them. These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too. Judging the condition takes more than this record, such as a comparison with an earlier measurement of the same point, taken when it was in good condition and under comparable conditions, or other independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault."
+  },
+  {
+   "state": "developing",
+   "file": "O_6_1.mat",
+   "sha256": "7933278ee81fd798ea46530ea4beec73f63854f320bc2342138aa7d7c9c70b05",
+   "estimated_rpm": 1783.8,
+   "lines": {
+    "outer_race": {
+     "state": "supported",
+     "peak_hz": 92.5,
+     "level_db": 36.2
+    },
+    "inner_race": {
+     "state": "supported",
+     "peak_hz": 145.4,
+     "level_db": 21.2
+    },
+    "ball": {
+     "state": "shared",
+     "peak_hz": 115.6,
+     "level_db": 18.3
+    },
+    "cage": {
+     "state": "supported",
+     "peak_hz": 11.5,
+     "level_db": 11.8
+    }
+   },
+   "assessment": "The envelope evidence of this single spectrum is consistent with more than one fault type, and none is singled out: the outer-race line (BPFO) at 92.50 Hz (36.2 dB) for an outer-race defect, the inner-race line (BPFI) at 145.40 Hz (21.2 dB) for an inner-race defect and the cage line (FTF) at 11.50 Hz (11.8 dB) for a cage defect; a bearing in good condition can show the same lines. They are listed by level above the local noise floor, which does not rank them. These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too. Judging the condition takes more than this record, such as a comparison with an earlier measurement of the same point, taken when it was in good condition and under comparable conditions, or other independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault."
+  },
+  {
+   "state": "faulty",
+   "file": "O_6_2.mat",
+   "sha256": "c4bf0c1a8677c88e52a99e920358d99487df6c0700355e9d73426d93992aa947",
+   "estimated_rpm": 1784.2,
+   "lines": {
+    "outer_race": {
+     "state": "supported",
+     "peak_hz": 92.5,
+     "level_db": 36.5
+    },
+    "inner_race": {
+     "state": "supported",
+     "peak_hz": 145.4,
+     "level_db": 19.1
+    },
+    "ball": {
+     "state": "shared",
+     "peak_hz": 115.6,
+     "level_db": 14.9
+    },
+    "cage": {
+     "state": "supported",
+     "peak_hz": 11.5,
+     "level_db": 13.6
+    }
+   },
+   "assessment": "The envelope evidence of this single spectrum is consistent with more than one fault type, and none is singled out: the outer-race line (BPFO) at 92.50 Hz (36.5 dB) for an outer-race defect, the inner-race line (BPFI) at 145.40 Hz (19.1 dB) for an inner-race defect and the cage line (FTF) at 11.50 Hz (13.6 dB) for a cage defect; a bearing in good condition can show the same lines. They are listed by level above the local noise floor, which does not rank them. These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too. Judging the condition takes more than this record, such as a comparison with an earlier measurement of the same point, taken when it was in good condition and under comparable conditions, or other independent evidence. The line test assumes the record's background is random measurement noise, which this single acquisition does not verify; the result is not a confirmed fault."
+  }
+ ]
+}
