@@ -21,7 +21,7 @@ patterns are not validated as fault detectors. The result supports the
 engineer's judgment; it never replaces it.
 
 **Prerequisite**: a predictive-maintenance-mcp server that registers
-`assess_shaft_fault_evidence` (main branch; not yet in a published release).
+`assess_shaft_fault_evidence` (available from server version 0.14.0).
 An installed plugin does not mean the connected server has the tool. If you
 cannot call it, tell the user that the shaft-order assessment is not available
 here and that no shaft-order assessment was run. Name a cause only when you can

@@ -246,12 +246,12 @@ the user can check which value came from which recording.
 Report: trend significance (p-value), fit quality, RUL with its time unit,
 and observation horizon.
 
-## Workflow C: Indicator Projection (not a prognosis; unreleased)
+## Workflow C: Indicator Projection (not a prognosis)
 
 Use `forecast_asset_indicator` only when the user asks where an indicator's
 values are heading in the next hours or days. Questions about time to failure,
 remaining life or when to replace a part go to Workflow B.
-`forecast_asset_indicator` is not yet in a published release: if it is not
+`forecast_asset_indicator` is available from server version 0.14.0: if it is not
 available, follow "Check the tools first"; do not substitute `estimate_rul` or
 extrapolate by hand.
 

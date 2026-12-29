@@ -91,6 +91,10 @@
     {
       "version": "1.5.19",
       "digest": "78acd3f80ff2c644aa43d8e53610d9a86775900079a24dcab32160e500d394aa"
+    },
+    {
+      "version": "1.5.20",
+      "digest": "b214a854aeed5d8a4c6f66c1e2ec9181cede3e363c6a1073168d9283301a8867"
     }
   ]
 }
