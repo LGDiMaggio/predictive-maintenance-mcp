@@ -46,7 +46,7 @@ AGENT = "plugin/agents/diagnostic-pipeline.md (gear branch)"
 PLUGIN_README = "plugin/README.md"
 CATALOG = "docs/TOOL_CATALOG.md (gear row)"
 README = "README.md (plugin skills)"
-SITE = "docs/index.html (plugin card)"
+SITE = "docs/features.html (plugin)"
 INSTRUCTIONS = "server instructions (gear line)"
 MANIFEST = "plugin/.claude-plugin/plugin.json"
 MARKETPLACE = ".claude-plugin/marketplace.json"
@@ -75,7 +75,7 @@ def surfaces() -> dict[str, str]:
     plugin_readme = (PLUGIN_DIR / "README.md").read_text(encoding="utf-8")
     catalog = (REPO_ROOT / "docs" / "TOOL_CATALOG.md").read_text(encoding="utf-8")
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    site = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    site = (REPO_ROOT / "docs" / "features.html").read_text(encoding="utf-8")
     agent = (PLUGIN_DIR / "agents" / "diagnostic-pipeline.md").read_text("utf-8")
     manifest = json.loads((REPO_ROOT / MANIFEST).read_text(encoding="utf-8"))
     market = json.loads((REPO_ROOT / MARKETPLACE).read_text(encoding="utf-8"))
@@ -219,6 +219,7 @@ def test_a_verdict_in_new_words_leaves_the_closed_list(surface, quote):
 
 
 def test_the_project_page_names_no_gear_signature():
-    site = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
-    assert verdict_violations(site.replace("&amp;", "&")) == []
+    for page in ("index.html", "features.html", "demo/index.html", "developers.html"):
+        site = (REPO_ROOT / "docs" / page).read_text(encoding="utf-8")
+        assert verdict_violations(site.replace("&amp;", "&")) == [], page
     assert verdict_violations("<span>Bearing & gear signatures</span>")
