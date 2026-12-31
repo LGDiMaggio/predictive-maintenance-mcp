@@ -27,7 +27,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 7
+INTERPRETATION_POLICY_VERSION = 8
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -270,13 +270,6 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_verdict_tail_unchecked": (
         ", and the bearing was not checked, so it cannot be excluded as the source."
-    ),
-    "report_verdict_tail_non_bearing": (
-        ", so a non-bearing source should be considered."
-    ),
-    "report_verdict_tail_outside_bearing": (
-        ", so a source outside the bearing's characteristic frequencies should "
-        "be considered."
     ),
     # generate_diagnostic_report: evidence
     "report_dominant_frequency": "Dominant frequency in the raw spectrum: {peak_hz:.1f} Hz.",

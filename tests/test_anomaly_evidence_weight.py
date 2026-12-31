@@ -81,8 +81,8 @@ ASKS_FOR_A_MODEL = (
 LABEL_ENTRY = "This label is reported, not counted in the evidence strength."
 VERDICT_FLAG = (
     " The anomaly model nonetheless flags this signal as departing from the "
-    "learned healthy pattern, so a source outside the bearing's characteristic "
-    "frequencies should be considered."
+    "learned healthy pattern, and the bearing was not checked, so it cannot be "
+    "excluded as the source."
 )
 
 GRADES = ("none", "weak", "moderate", "strong")
