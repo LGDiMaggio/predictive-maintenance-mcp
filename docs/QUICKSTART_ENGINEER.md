@@ -1,22 +1,41 @@
 # Engineer's Guide: After the First Diagnosis
 
-> **Not there yet?** The [README Quick Start](../README.md#quick-start) takes you from a fresh copy of the repository to a first diagnosis in Claude Desktop. This guide covers what comes after: your own measurements, machine manuals, complete workflows, anomaly detection, and the questions that come up along the way. Everything happens in conversation; the server computes, you judge.
+> **Not there yet?** The [README Quick Start](../README.md#quick-start) takes you from a fresh copy of the repository to a first diagnosis in Claude Desktop. This guide covers what comes after: your own measurements, the next measurement, machine manuals, complete workflows, unusual recordings, time to a limit, and troubleshooting. You type every request into the chat.
 
 ---
 
-## What This Guide Covers
+## Where to Start
 
-- Loading your own vibration files so that every tool, including the ISO severity assessment, can work on them
-- Reading equipment manuals to get bearing designations and operating speeds
-- Complete workflows: manual, bearing, fault frequencies, envelope analysis, report
-- Training an anomaly model on your healthy baselines
-- Troubleshooting the answers that look wrong
+Three steps take you from an example to your own machine:
+
+1. **See a finished result.** The [pump example](../examples/demo_case/README.md) shows a motor measured four times.
+2. **Analyze one recording of your own.** Start with [what to export](#what-to-export-from-your-data-collector).
+3. **Measure again and compare.** The server shows [what changed](#measure-again-and-see-what-changed) between the measurements.
+
+After that: machine manuals, unusual recordings, and time to a limit.
 
 ---
 
 ## Use Your Own Data
 
 The server reads a signal file and the companion metadata file next to it. Three things decide whether a diagnosis works on your data: the file layout, the companion keys, and the shaft speed.
+
+### What to export from your data collector
+
+You can send this list to the person who takes the measurements.
+
+| Export or write down | Why it matters |
+|----------------------|----------------|
+| The time waveform, as a text file | Spectra, envelope and history are calculated from it. With only an overall velocity value in mm/s RMS (not peak), you can still ask for the severity zone |
+| The unit: g, m/s², mm/s or m/s | Without it, the severity is refused |
+| The sampling rate in Hz | Without it, the recording cannot be analyzed |
+| The shaft speed during the recording | Without it, the diagnosis is refused, and the severity uses the default evaluation band, 10 to 1000 Hz. A machine below 600 rpm can then read far too low. Use the measured speed, not the nameplate |
+| The machine's power, and whether it stands on a rigid or a flexible support | They decide the machine class, which sets the limits of the severity zones |
+| The machine, the measuring point, the date and the time | Without them, the recording cannot join the machine's history |
+| The direction of the sensor | Recordings in different directions cannot be compared |
+| The bearing designation, if you know it | It gives the frequencies to look for |
+
+A file with a header, several channels or decimal commas goes through the [signal import](IMPORT_GUIDE.md), which asks you to confirm what the file does not state.
 
 ### The signal file
 
@@ -59,6 +78,58 @@ check the fault frequencies, assess the ISO severity and generate the envelope r
 
 ---
 
+## Measure Again and See What Changed
+
+To show whether a machine has changed, the server compares recordings of the same measuring point taken on different days.
+
+**1. Describe the measuring point once.**
+
+```
+Declare the measurement point motor_de_h of asset P-101: nominal speed 1480 rpm, machine group 2 on a rigid support, measurements in g, horizontal direction.
+```
+
+Group 1 is for machines above 300 kW, group 2 for 15 to 300 kW. Below 15 kW, the severity zones do not apply.
+
+A full diagnosis reads the speed and the class from here. A request for the severity alone reads only the speed: state the class in it, or the server uses group 2 and a rigid support.
+
+**2. Name the machine in each companion file.**
+
+```json
+{
+  "sampling_rate": 25600,
+  "signal_unit": "g",
+  "measurement": {
+    "asset_id": "P-101",
+    "measurement_point_id": "motor_de_h",
+    "acquired_at": "2026-06-01T09:00:00+02:00",
+    "rpm": 1478,
+    "direction": "horizontal"
+  }
+}
+```
+
+Load each recording as usual. The server adds it to the machine's history on your computer.
+
+**3. Choose the healthy reference.** Name at least three recordings taken when you knew the machine was in good condition, and say who declares it:
+
+```
+Use the recordings of March, April and May as the healthy reference for P-101 motor_de_h. Declared by Anna Rossi.
+```
+
+The name is stored with the reference. Until you declare one, the server compares with the first recordings of the point and does not call them healthy.
+
+**4. Ask what changed.**
+
+```
+What changed on P-101 motor_de_h since the reference?
+```
+
+You get each indicator against its reference, the rule that was applied and, when something changed, one next check. If two recordings cannot be compared, the answer says why.
+
+Keep the speed, the sampling rate and the recording length the same each time. The history is experimental. It has been tested on synthetic, steady-speed sequences only.
+
+---
+
 ## Machine Manuals
 
 Copy PDF or TXT manuals to `resources/machine_manuals/`. A sample is included, `test_pump_manual.pdf`. Then ask:
@@ -83,7 +154,7 @@ The server extracts bearing designations and operating speeds from the manual an
 5. Generate a report with the findings
 ```
 
-The assistant chains the tools; every number in the answer comes from the server.
+The assistant calls the tools one after the other. Every number in the answer comes from the server.
 
 ### Severity for a batch of signals
 
@@ -114,6 +185,20 @@ The model learns the normal pattern from the baselines; each scored signal retur
 
 ---
 
+## Time to a Limit
+
+With several measurements over weeks or months, you can ask when an indicator could reach a limit you set:
+
+```
+These are weekly velocity readings in mm/s: 1.52, 1.72, 1.83, 1.94, 2.05, 2.22, 2.36, 2.43, 2.50, 2.66, 2.81, 2.93. When would they reach 4.5?
+```
+
+The server first tests whether the rise is statistically clear. If it is, you get an estimate with the trend behind it. These readings are synthetic and follow a known line that reaches 4.5 after 13.2 weeks. The server estimates 12.8 weeks. It also warns that the reliability is low, because the estimate looks further ahead than the readings reach back.
+
+Reaching a limit is not a predicted failure. A single recording is refused, because it cannot show a trend between visits.
+
+---
+
 ## Troubleshooting
 
 | Symptom | What to do |
@@ -131,9 +216,5 @@ The model learns the normal pattern from the baselines; each scored signal retur
 
 - **More workflows**: [EXAMPLES.md](../EXAMPLES.md), step-by-step tutorials with the included data
 - **The included dataset**: [data/README.md](../data/README.md)
-- **Give feedback**: your real-world experience shapes what gets built next, [tell us what worked and what did not](https://github.com/LGDiMaggio/predictive-maintenance-mcp/discussions)
+- **Give feedback**: [tell us what worked and what did not](https://github.com/LGDiMaggio/predictive-maintenance-mcp/discussions)
 - **Help validate**: [test the diagnostics with your data](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues)
-
----
-
-**You are the expert on your machines. This tool gives you an assistant that speaks your language.**

@@ -16,83 +16,72 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![LGDiMaggio/predictive-maintenance-mcp MCP server](https://glama.ai/mcp/servers/LGDiMaggio/predictive-maintenance-mcp/badges/score.svg)](https://glama.ai/mcp/servers/LGDiMaggio/predictive-maintenance-mcp)
 
-**Give your AI assistant evidence-based vibration diagnostics — spectral and bearing-frequency checks, ISO-cited severity, and diagnostic reports built to support and accelerate expert decision-making.**
+**Engineering analysis of machine data, for your team and your AI agents.**
 
-An open-source [MCP](https://modelcontextprotocol.io/) server that turns LLMs into condition monitoring assistants for reliability engineers. Its core design rule: **the server refuses to guess**. No diagnosis is ever inferred from filenames or statistical parameters alone — a fault indication requires matching spectral evidence. Every severity claim cites ISO 20816-3, and the evaluative wording in reports is authored by the server, not improvised by the model. The AI orchestrates the analysis and presents the evidence — the frequencies present, what they are consistent with, severity zones — while the final judgment stays with the engineer. Also available as a **Claude Code plugin** with 9 diagnostic skills.
+Predictive Maintenance MCP is an open-source [MCP](https://modelcontextprotocol.io/) server for condition monitoring. It rates vibration severity, shows what changed on a machine and which frequencies stand out, flags recordings unlike your healthy ones, estimates when an indicator could reach your limit, and searches your machine manuals. The calculations run on your computer. An AI assistant or your own program asks the questions.
+
+| I look after machines | I build AI agents or applications |
+|-----------------------|-----------------------------------|
+| Ask about a measurement in plain language. Get the numbers, the assumptions and the next check. No coding. | Give your agent engineering tools. Each call returns structured data, or says what is missing. |
+| 1. [See a finished result](#a-finished-result)<br>2. [Connect Claude Desktop](#quick-start)<br>3. [Use your own recordings](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md) | 1. [Make a first call](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md)<br>2. [Follow a machine over time](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md#4-follow-a-machine-over-time)<br>3. [Add your own tools](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md) |
+
+Also here: the [Claude Code plugin](#claude-code-plugin), and for evaluators the [benchmark](#benchmark) and [how it is measured](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/benchmark-methodology.md).
 
 > **Notice for users of versions 0.13.0 and 0.13.1.** In versions 0.13.0 and 0.13.1, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. In version 0.14.0, a check on a single record names no single fault type, and the maintenance recommendations contain no bearing replacement.
 
 ---
 
-## What a Result Looks Like
+## A Finished Result
 
-This is a saved result of a server run on 7 December 2026 (main branch, commit f1aa029). **The signal is synthetic.** The server generated it from a fixed seed; it is not a measurement from a machine.
+*Has this pump motor changed, and does it need attention?*
 
-| You ask | The server answers |
-|---------|--------------------|
-| What is the main frequency? | 25.0 Hz |
-| How severe is the vibration? | 44.10 mm/s RMS, zone D on a scale from A to D |
-| How severe is it, if nobody declared the unit? | Refused: it never guesses a unit from the amplitude |
-| What is the diagnosis, if nobody gave the shaft speed? | Refused: it names the ways to give the speed |
+| Question | What the server answers |
+|----------|-------------------------|
+| How severe is the vibration? | 3.38 mm/s RMS, zone C on a scale from A to D: unsatisfactory for long-term operation |
+| Has it changed? | It is 114 % above the reference of three earlier measurements. One new measurement does not confirm a change |
+| Which frequency stands out? | 24.7 Hz, the shaft speed. This does not identify a fault |
+| Is it like the healthy recordings? | No. All 199 segments fall outside the range a model learned from the reference |
+| What should I check next? | "Repeat the measurement in the same operating conditions." |
 
-Zone D is the expected answer for the amplitude the generator uses. It says nothing about a real machine, and no bearing check was run. The zone boundaries come from ISO 10816-3:2009, with the server's default machine group and support type.
-
-### Check the setup without an MCP client
-
-You can reproduce this result on your computer. You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/). If a command is still not found after you install them, close the terminal and open a new one.
-
-```bash
-git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
-cd predictive-maintenance-mcp
-uv sync --locked
-uv run python examples/first_verified_value/first_value.py
-```
-
-The last command starts the server, runs it on the seeded synthetic signal and checks the result against a known answer ([details](examples/first_verified_value/README.md)). Two of its eight calls are meant to be refused; the log shows them as `refused, as expected`. The run passed if its last line starts with `VERIFIED`. This shows that the local chain works, not that a diagnosis is right for your machine.
+**The four measurements are synthetic.** They were generated from a fixed seed and do not come from a machine. This is a saved copy of a server run on 29 December 2026 (version 0.14.0), for machine group 2 on a rigid support. The zone boundaries come from ISO 10816-3:2009. You can [rebuild it](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/demo_case/README.md).
 
 ---
 
-## Choose Your Path
+## What You Can Ask
 
-| You are | Start here |
-|---------|------------|
-| **Reliability / maintenance engineer** — diagnostics in plain language, no coding | [Quick Start](#quick-start) below · then [Engineer's guide](docs/QUICKSTART_ENGINEER.md) for your own data, manuals and workflows |
-| **AI / MCP developer** — run, integrate, and extend the server | [Developer's Quickstart](docs/QUICKSTART_DEVELOPER.md) · [Installation](INSTALL.md) |
-| **Researcher / evaluator** — how the numbers are measured | [Benchmark Methodology](docs/benchmark-methodology.md) · [Benchmark](#benchmark) below |
+| Your question | What you get | What is known about it |
+|---------------|--------------|------------------------|
+| **How severe is it?** | Vibration velocity and a zone from A to D, for the machine class you state or against your own limits | Tested on signals with a known answer. Reads low near 10 Hz, see below |
+| **What changed on this machine?** | Each indicator against the reference you declared, the rule applied and one next check | Experimental. Tested on synthetic, steady-speed sequences only |
+| **Which frequencies stand out?** | Spectra and envelope spectra, with the lines a shaft, a bearing or a gear can produce | Spectra tested on signals with a known answer. Bearing, shaft and gear checks are experimental: a line is not damage |
+| **Is this recording unusual?** | A model trained on your own healthy recordings, and the parts of a new one that fall outside it | Software tested. How well it finds faults on real machines has not been shown |
+| **When could it reach my limit?** | A time estimate from repeated measurements, only when the rise is statistically clear | Software tested on synthetic series. Not a prediction of a failure |
+| **Where is this indicator heading?** | A projection with a low, middle and high value for each step | Experimental. Simple reference methods, or an optional forecasting model |
+| **What does the manual say?** | The passages and specifications found in your PDF manuals | Software tested. Check a value against its page |
+| **Can I use my collector's export?** | A guided import that reads the file and asks you to confirm what it cannot verify | Experimental |
+| **Can I share the result?** | Interactive HTML reports with charts, inputs and limits, or a Word report | HTML software tested. The Word report is experimental |
 
----
+Every tool, with its state: [Tool Catalog](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md). Worked examples: [Examples](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/EXAMPLES.md).
 
-## What Can It Do?
+### What is tested, experimental and not validated
 
-**Point the AI at a vibration signal → get the evidence to support your call: the frequencies present, what they are consistent with, and the ISO-cited severity.**
+A part can be in more than one group.
 
-| You say | The AI does |
-|---------|-------------|
-| *"What does the vibration say about this bearing?"* | Loads the signal, tests each characteristic fault line against the noise floor of the envelope spectrum, reports what the evidence is consistent with and what it cannot exclude, cites the ISO 20816-3 severity zone |
-| *"Generate a full diagnostic report"* | Produces an interactive HTML report with charts, fault markers, and server-authored severity wording |
-| *"Extract specs from test_pump_manual.pdf and diagnose the signal"* | Reads the equipment manual, looks up the bearing model, calculates expected fault frequencies, tests each of them in the signal's envelope spectrum |
-| *"Train an anomaly detector on my healthy baselines, then flag anomalies"* | Trains a model on your normal data, scores new signals, flags outliers for your review |
-| *"What changed on pump P-101 since the baseline?"* | Reads the asset's recorded history, compares the latest acquisitions with the declared reference, and reports each indicator's change with the criterion it applied |
-
-The AI doesn't guess: it calls **48 specialized MCP endpoints** (44 tools + 4 prompts) running locally on your machine. Every signal is referenced by a single `signal_id` handle from load to report. Your data never leaves your infrastructure.
-
-Full endpoint reference, grouped by category: **[Tool Catalog](docs/TOOL_CATALOG.md)**.
+- **Implemented and tested:** all tools and prompts. Automated tests call every tool and every prompt. The severity, the statistics, the spectra, the envelope spectra and the bearing check are also tested on generated signals with a known answer. These tests check the software. They do not show that a result is right for a real machine.
+- **Experimental:** the bearing check, the shaft-order and gear assessments, the asset health ledger, the signal import, the projection of one indicator and the Word report. They are the most likely to change or be removed, or need the most further testing. The [tool catalog](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md) names each entry.
+- **Not validated:** no part has been validated on real machines in operation. The bearing check did not pass the scientific acceptance tests set for it. The change assessment of the asset health ledger was tested on synthetic, steady-speed sequences only.
 
 **Known limit of the severity reading.** The vibration velocity reads too low near the ends of the 10 to 1000 Hz band. A vibration at 10 Hz reads half of its true value, at 12.5 Hz 86 %, and at 15 Hz 96 %. This mainly affects machines turning at 600 to 900 rpm, which can be placed in a better zone than they should be.
 
-**What is tested, experimental and not validated.** A part can be in more than one group.
-
-- **Implemented and tested:** all tools and prompts. Automated tests call every tool and every prompt. The severity, the statistics, the spectra, the envelope spectra and the bearing check are also tested on generated signals with a known answer. These tests check the software. They do not show that a result is right for a real machine.
-- **Experimental:** the bearing check, the shaft-order and gear assessments, the asset health ledger, the signal import, the projection of one indicator and the Word report. They are the most likely to change or be removed, or need the most further testing. The [tool catalog](docs/TOOL_CATALOG.md) names each entry.
-- **Not validated:** no part has been validated on real machines in operation. The bearing check did not pass the scientific acceptance tests set for it. The change assessment of the asset health ledger was tested on synthetic, steady-speed sequences only.
+The server does not guess a unit or a shaft speed. Without a declared unit it refuses to rate the severity, and without the speed it refuses to run the diagnosis. Each time it says what to provide.
 
 ---
 
 ## Quick Start
 
-One route, from a fresh clone to a first diagnosis in Claude Desktop. You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it fetches Python 3.11 by itself) and [Claude Desktop](https://claude.ai/download).
+From a fresh clone to a first diagnosis in Claude Desktop. To call the server from your own code, go to [In Your Own Agent](#in-your-own-agent). You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it fetches Python 3.11 by itself) and [Claude Desktop](https://claude.ai/download).
 
-**1. Clone the repository.** The 20 sample signals come with the clone, not with the PyPI package or with the source ZIP and tarball archives generated from this revision: real bearing measurements from the MathWorks rolling-element bearing dataset, healthy baselines plus inner and outer race faults, each with its companion metadata ([data/README.md](data/README.md)).
+**1. Clone the repository.** The 20 sample signals come only with the clone. The PyPI package and the source ZIP and tarball archives generated from this revision do not contain them. They are real bearing measurements from the MathWorks rolling-element bearing dataset, healthy baselines plus inner and outer race faults, each with its companion metadata ([data/README.md](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/data/README.md)).
 
 ```bash
 git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
@@ -135,19 +124,63 @@ Add this entry to `~/Library/Application Support/Claude/claude_desktop_config.js
 
 > *"List the available vibration signals."*
 
-The 20 included signals should appear. If they do not, see [INSTALL.md, Troubleshooting](INSTALL.md#troubleshooting).
+The 20 included signals should appear. If they do not, see [INSTALL.md, Troubleshooting](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#troubleshooting).
 
 **4. First diagnosis.** Try:
 
 > *"Load real_train/OuterRaceFault_1.csv. The shaft runs at 1500 rpm: check the bearing against the fault frequencies declared in its metadata, assess the ISO severity and generate the envelope report."*
 
-What comes back is the server's evidence, not the model's opinion: in the envelope spectrum the outer-race and inner-race lines both stand above the local noise floor, each with a further line of its own, so the evidence of this single spectrum is consistent with more than one fault type, and the check lists both with their levels without singling either out, while neither the ball nor the cage line stands above the floor; the ISO 20816-3 severity zone of the broadband velocity, with the machine group and support type the assessment assumed; and the path of an HTML report in `reports/` with those frequencies marked on the envelope spectrum. The call on the machine stays with you.
+The server returns three things:
+
+- **The bearing check.** In the envelope spectrum the outer-race and inner-race lines both stand above the local noise floor, each with a further line of its own. This means that the evidence of this single spectrum is consistent with more than one fault type. The check lists both with their levels without singling either out. In this recording neither the ball nor the cage line stands above the floor.
+- **The severity.** You get the ISO 20816-3 severity zone of the broadband velocity, with the machine group and support type the assessment assumed.
+- **The report.** You get the path of an HTML report in `reports/` with those frequencies marked on the envelope spectrum.
 
 The file name carries the fault label, but the server never reads names. Ask which frequencies matched and with what deviation: the answer rests on the spectrum alone.
 
-**Use your own data.** Put a single-column CSV without a header row where the server can read it (a folder of yours under `data/signals/`, or an absolute path), add a `<name>_metadata.json` next to it with `sampling_rate` and `signal_unit` (for example `"g"`), and ask for the analysis stating the shaft speed. Details and traps: [Use Your Own Data](docs/QUICKSTART_ENGINEER.md#use-your-own-data). An export with a header, a units row, a preamble or several channels goes through the signal import instead, which reads the file as it is and asks you for every value it cannot verify: [Signal Import Guide](docs/IMPORT_GUIDE.md).
+**Use your own data.** Put a single-column CSV without a header row where the server can read it (a folder of yours under `data/signals/`, or an absolute path), add a `<name>_metadata.json` next to it with `sampling_rate` and `signal_unit` (for example `"g"`), and ask for the analysis stating the shaft speed. Details and traps: [Use Your Own Data](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md#use-your-own-data). An export with a header, a units row, a preamble or several channels goes through the signal import instead, which reads the file as it is and asks you for every value it cannot verify: [Signal Import Guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/IMPORT_GUIDE.md).
 
-> **Other clients**: the [manual setup in INSTALL.md](INSTALL.md#manual-setup-windows--macos--linux) shows the server entry that Claude Desktop uses. For Claude Code, see the [plugin](#claude-code-plugin). VS Code, Cursor and other MCP clients have not been verified with this server.
+### In Your Own Agent
+
+```bash
+pip install predictive-maintenance-mcp
+```
+
+Then run the [first call](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md#2-make-a-first-call): a short Python program that starts the server, creates a synthetic recording and reads its severity as data.
+
+For each new recording of a machine, [`follow_a_point.py`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/own_agent/follow_a_point.py) returns one JSON object: how severe the vibration is, what changed, what to check next, and what could not be answered. For the last pump measurement above:
+
+```json
+{
+  "recording": "demo/m3.csv",
+  "severity": {"rms_velocity_mm_s": 3.3792, "zone": "C", "...": "..."},
+  "change": {
+    "classification": "unconfirmed_single_acquisition",
+    "direction": "increase",
+    "next_check": "Repeat the measurement in the same operating conditions.",
+    "...": "..."
+  },
+  "sources": {"rpm": "measurement", "machine_group": "point", "support_type": "point"},
+  "not_answered": []
+}
+```
+
+Which tools to give a model, and how to connect a sensor: [Use It in Your Own Agent](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md).
+
+### Check the setup without an MCP client
+
+You can run the server on a synthetic signal with a known answer, with no AI client. You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/). If a command is still not found after you install them, close the terminal and open a new one.
+
+```bash
+git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+cd predictive-maintenance-mcp
+uv sync --locked
+uv run python examples/first_verified_value/first_value.py
+```
+
+The last command starts the server, runs it on the seeded synthetic signal and checks the result against a known answer ([details](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/first_verified_value/README.md)). Two of its eight calls are meant to be refused; the log shows them as `refused, as expected`. The run passed if its last line starts with `VERIFIED`. This shows that the local chain works. It says nothing about a diagnosis of your machine.
+
+> **Other clients**: the [manual setup in INSTALL.md](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#manual-setup-windows--macos--linux) shows the server entry that Claude Desktop uses. For Claude Code, see the [plugin](#claude-code-plugin). VS Code, Cursor and other MCP clients have not been verified with this server.
 
 ---
 
@@ -176,10 +209,10 @@ Separately, on the 48 kHz drive-end group (<!-- slot: groups.48k_de.overall.n_re
 **A bearing line is not damage.** The bearing evidence is experimental. A healthy bearing can show the same lines. A supported fault type means that the line is present, not that the bearing is damaged. This benchmark does not measure how well the check tells healthy bearings from damaged ones.
 
 The numbers above are read from the committed, re-runnable artifact
-([results.json](benchmarks/cwru/results/results.json)) and drift-guarded by CI:
+([results.json](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/results/results.json)) and drift-guarded by CI:
 every value is bound to its key in the artifact, and a mismatch fails the build.
 Methodology, blind protocol, and honest-benchmarking notes:
-[docs/benchmark-methodology.md](docs/benchmark-methodology.md). Reproduce with:
+[docs/benchmark-methodology.md](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/benchmark-methodology.md). Reproduce with:
 
 ```bash
 python -m benchmarks.cwru all
@@ -197,25 +230,25 @@ The project includes a **plugin for Claude Code** with domain-specific skills th
 ```
 
 <p align="center">
-  <img src="assets/plugin.gif" alt="Animated demo: adding the predictive-maintenance marketplace, installing the plugin and opening its page, which lists its skills and agents" width="720">
+  <img src="https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/plugin.gif" alt="Animated demo: adding the predictive-maintenance marketplace, installing the plugin and opening its page, which lists its skills and agents" width="720">
 </p>
 
 The plugin adds **9 skills** that activate automatically based on context (bearing-diagnosis, experimental gear-diagnosis, quick-screening, report-generation, anomaly-detection, signal-management, documentation-search, prognostics, experimental shaft-order-evidence), **2 agents** (diagnostic-pipeline, which runs the multi-step diagnostic workflow end-to-end and hands you the evidence, and signal-explorer, deprecated now that signal comparison runs in the report-generation skill), and **3 commands** for quick entry points (`/pm-diagnose`, `/pm-screen`, `/pm-report`).
 
-Full skill, agent, and command reference: [Plugin README](plugin/README.md).
+Full skill, agent, and command reference: [Plugin README](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/plugin/README.md).
 
 ---
 
 ## Reports
 
-All analysis tools generate **interactive HTML reports** you can open in any browser — pan, zoom, hover for details. Also supports structured Word (.docx) exports.
+The report tools write HTML files with interactive charts. Open them in any browser to pan, zoom and hover for details. A Word (.docx) report is also available.
 
 <details>
 <summary><b>Report examples</b></summary>
 
-![Example envelope analysis report, generated from a synthetic test signal](assets/envelope_analysis.png)
+![Example envelope analysis report, generated from a synthetic test signal](https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/envelope_analysis.png)
 
-![Example ISO 20816-3 severity report, generated from a synthetic test signal](assets/iso.png)
+![Example ISO 20816-3 severity report, generated from a synthetic test signal](https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/iso.png)
 
 *Both examples were generated from a synthetic test signal with the `generate_test_signal` tool. They show what the reports contain; the Zone A result does not describe a real machine.*
 
@@ -234,7 +267,9 @@ All analysis tools generate **interactive HTML reports** you can open in any bro
 
 ## Asset Health Ledger
 
-A single diagnosis answers "what does this signal show". The asset health ledger answers "what changed on this machine since the reference": every measurement loaded with a declared identity (asset, measurement point, acquisition instant, operating conditions) is recorded in a local append-only ledger with its derived indicators, compared with the healthy baseline the engineer declares, and judged against the reference band with the rule it applied stated in the result. Four tools carry the workflow: `declare_measurement_point`, `declare_healthy_baseline`, `get_asset_history` and `assess_asset_change`. Contract and operations: [Adapter Guide](docs/ADAPTER_GUIDE.md#declaring-a-measurement) · worked flow: [Examples](EXAMPLES.md#example-8-asset-history) · reference adapter: [STWIN.box](examples/adapters/stwinbox/README.md).
+The asset health ledger shows what changed on a machine since the reference. Load a measurement with a declared identity (asset, measurement point, acquisition instant, operating conditions), and the server records it with its derived indicators in a local append-only ledger. It compares the measurement with the healthy baseline the engineer declares, judges it against the reference band, and states in the result which rule it applied.
+
+There are four tools: `declare_measurement_point`, `declare_healthy_baseline`, `get_asset_history` and `assess_asset_change`. Contract and operations: [Adapter Guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/ADAPTER_GUIDE.md#declaring-a-measurement) · worked flow: [Examples](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/EXAMPLES.md#example-8-asset-history) · reference adapter: [STWIN.box](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/adapters/stwinbox/README.md).
 
 Experimental: its tools and results can change. Its change alarms have been tested on synthetic, steady-speed sequences only, and a complete run from a connected sensor has not been recorded yet.
 
@@ -264,12 +299,14 @@ Experimental: its tools and results can change. Its change alarms have been test
     signals · manuals · models
 ```
 
-The codebase follows a **modular architecture** organized around the ISO 13374 Six-Block Diagnostic standard — signal acquisition, processing, diagnostics, prognostics, and decision support as separate sub-packages. Standards implemented: ISO 13374, ISO 20816-3, MIMOSA OSA-CBM. Module-level detail: [Architecture guide](docs/architecture.md).
+The codebase is organized around the ISO 13374 Six-Block Diagnostic standard, with signal acquisition, processing, diagnostics, prognostics, and decision support as separate sub-packages. Standards implemented: ISO 13374, ISO 20816-3, MIMOSA OSA-CBM. Module-level detail: [Architecture guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/architecture.md).
+
+**48 MCP endpoints** (44 tools + 4 prompts) run on your machine. One `signal_id` identifies a signal from load to report.
 
 **Key design choices:**
-- **Privacy-first** — raw vibration data never leaves your machine; only computed results flow to the LLM
-- **Standard MCP**: the server speaks the Model Context Protocol over stdio, SSE or streamable HTTP and does not depend on a particular LLM. Setup is documented for Claude Desktop, with a plugin for Claude Code. Other MCP clients, and local models run through [Ollama](docs/OLLAMA_GUIDE.md), have not been verified with this server
-- **Modular** — use only the tools you need, extend with your own
+- **Local data**: raw vibration data never leaves your machine. The LLM receives only computed results
+- **Standard MCP**: the server speaks the Model Context Protocol over stdio, SSE or streamable HTTP and does not depend on a particular LLM. Setup is documented for Claude Desktop, with a plugin for Claude Code. Other MCP clients, and local models run through [Ollama](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/OLLAMA_GUIDE.md), have not been verified with this server
+- **Modular**: use only the tools you need, and add your own
 
 ---
 
@@ -277,25 +314,28 @@ The codebase follows a **modular architecture** organized around the ISO 13374 S
 
 | Guide | For |
 |-------|-----|
-| [Engineer's guide](docs/QUICKSTART_ENGINEER.md) | After the first diagnosis: your own data, machine manuals, workflows |
-| [Quickstart for Developers](docs/QUICKSTART_DEVELOPER.md) | Understand MCP, extend the server |
-| [Tool Catalog](docs/TOOL_CATALOG.md) | Every MCP endpoint, grouped by category |
-| [Adapter Guide](docs/ADAPTER_GUIDE.md) | Bring vendor/DAQ raw data in via explicit declarations |
-| [Plugin README](plugin/README.md) | Claude Code plugin installation and usage |
-| [HTTPS Deployment](docs/DEPLOYMENT.md) | Docker + HTTPS for enterprise environments |
-| [Ollama Guide](docs/OLLAMA_GUIDE.md) | Use with local LLMs |
-| [Architecture](docs/architecture.md) | ISO 13374 block mapping and module design |
-| [Benchmark Methodology](docs/benchmark-methodology.md) | How the CWRU diagnostic benchmark is measured |
-| [Examples](EXAMPLES.md) | Complete diagnostic workflows |
-| [Installation](INSTALL.md) | Detailed setup and troubleshooting |
-| [Contributing](CONTRIBUTING.md) | How to contribute (all skill levels welcome) |
-| [Changelog](CHANGELOG.md) | Version history |
+| [Engineer's guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_ENGINEER.md) | After the first diagnosis: your own data, machine manuals, workflows |
+| [Use It in Your Own Agent](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md) | Call the tools from your own code or agent |
+| [Pump example](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/demo_case/README.md) | Rebuild the finished result shown above |
+| [Quickstart for Developers](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md) | Understand MCP, extend the server |
+| [Tool Catalog](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md) | Every MCP endpoint, grouped by category |
+| [Signal Import Guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/IMPORT_GUIDE.md) | Bring in an export with a header, a units row or several channels |
+| [Adapter Guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/ADAPTER_GUIDE.md) | Bring vendor/DAQ raw data in via explicit declarations |
+| [Plugin README](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/plugin/README.md) | Claude Code plugin installation and usage |
+| [HTTPS Deployment](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/DEPLOYMENT.md) | Docker + HTTPS for enterprise environments |
+| [Ollama Guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/OLLAMA_GUIDE.md) | Use with local LLMs |
+| [Architecture](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/architecture.md) | ISO 13374 block mapping and module design |
+| [Benchmark Methodology](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/benchmark-methodology.md) | How the CWRU diagnostic benchmark is measured |
+| [Examples](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/EXAMPLES.md) | Complete diagnostic workflows |
+| [Installation](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) | Detailed setup and troubleshooting |
+| [Contributing](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CONTRIBUTING.md) | How to contribute (all skill levels welcome) |
+| [Changelog](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CHANGELOG.md) | Version history |
 
 ---
 
 ## Testing
 
-**85%+ test coverage**, enforced as a CI minimum, across Windows, macOS, and Linux (Python 3.11 & 3.12) — the current measured figure is on the codecov badge above.
+**85%+ test coverage**, enforced as a CI minimum, across Windows, macOS, and Linux (Python 3.11 & 3.12). The current measured figure is on the codecov badge above.
 
 ```bash
 pytest                                  # run all tests
@@ -314,7 +354,7 @@ pytest --cov=src --cov-report=html      # with coverage report
 - [x] Docker + SSE/HTTP transport for enterprise deployment
 - [x] Semantic document search (FAISS + TF-IDF)
 - [x] Blind, reproducible diagnostic benchmark on the CWRU dataset (extensible to Paderborn)
-- [ ] Customizable severity thresholds
+- [x] Customizable severity thresholds
 - [x] Remaining useful life (RUL) estimation from repeated measurements (linear, exponential, Kalman)
 - [x] Trend analysis and degradation onset detection
 - [x] Asset health ledger: per-asset measurement history with a declared reference and qualified comparability
@@ -329,19 +369,19 @@ pytest --cov=src --cov-report=html      # with coverage report
 
 ## Are you using this?
 
-I'd genuinely love to know. Whether you ran it on real machinery or just tried the sample data, drop a line in [Discussions](https://github.com/LGDiMaggio/predictive-maintenance-mcp/discussions) — one sentence about your machine or use case is enough. Real-world feedback directly shapes what gets built next.
+I'd love to know. Whether you ran it on real machinery or just tried the sample data, drop a line in [Discussions](https://github.com/LGDiMaggio/predictive-maintenance-mcp/discussions). One sentence about your machine or use case is enough. I use this feedback to decide what to build next.
 
 ---
 
 ## Related
 
-**[claude-stwinbox-diagnostics](https://github.com/LGDiMaggio/claude-stwinbox-diagnostics)** — Extends this project by connecting a physical edge sensor (STEVAL-STWINBX1) to Claude via MCP, with Claude Skills for guided condition monitoring. Same analysis engine, real hardware, operator-friendly reports.
+**[claude-stwinbox-diagnostics](https://github.com/LGDiMaggio/claude-stwinbox-diagnostics)** extends this project by connecting a physical edge sensor (STEVAL-STWINBX1) to Claude via MCP. It uses the same analysis engine, and adds Claude Skills for guided condition monitoring and reports for operators.
 
 ---
 
 ## Contributing
 
-Contributions welcome from **everyone** — not just programmers. Domain experts, technical writers, and testers are equally valued. See [CONTRIBUTING.md](CONTRIBUTING.md) for paths tailored to your background.
+You do not have to be a programmer to contribute. Domain experts, technical writers, and testers are welcome too. See [CONTRIBUTING.md](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CONTRIBUTING.md) for where to start with your background.
 
 **Quick start**: browse [Issues](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues) for `good first issue` or `help wanted` labels.
 
@@ -353,7 +393,7 @@ Contributions welcome from **everyone** — not just programmers. Domain experts
 @software{dimaggio_predictive_maintenance_mcp_2025,
   title   = {Predictive Maintenance MCP Server},
   author  = {Di Maggio, Luigi Gianpio},
-  year    = {2025},
+  year    = {2026},
   version = {0.14.0},
   url     = {https://github.com/LGDiMaggio/predictive-maintenance-mcp},
   doi     = {10.5281/zenodo.17611334}
@@ -362,12 +402,8 @@ Contributions welcome from **everyone** — not just programmers. Domain experts
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The sample data in `data/` is licensed separately under CC BY-NC-SA 4.0 (non-commercial); its attribution and terms are in [data/LICENSE](data/LICENSE). For commercial use, replace it with your own machinery data.
+MIT, see [LICENSE](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/LICENSE). The sample data in `data/` is licensed separately under CC BY-NC-SA 4.0 (non-commercial); its attribution and terms are in [data/LICENSE](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/data/LICENSE). For commercial use, replace it with your own machinery data.
 
 ## Acknowledgments
 
 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (descended from [FastMCP](https://github.com/jlowin/fastmcp)) · [Model Context Protocol](https://modelcontextprotocol.io/) by Anthropic · Sample data by Eric Bechhoefer, redistributed by [MathWorks](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data) · Core development assisted by [Claude](https://claude.ai)
-
----
-
-*An open-source predictive maintenance AI agent and condition monitoring copilot — built to support reliability engineers and the developer community.*
