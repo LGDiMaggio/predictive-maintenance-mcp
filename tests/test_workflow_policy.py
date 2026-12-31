@@ -11,7 +11,8 @@ So these rules are asserted, not trusted:
    (without either, the token gets the repository default, which can be
    read-write on everything);
 2. write scopes come only from :data:`ALLOWED_WRITE_SCOPES`, the trusted
-   publishing grants (``id-token: write``) of the four publish jobs;
+   publishing grants (``id-token: write``) of the four publish jobs and
+   the Codecov upload's OIDC grant;
 3. nothing uses ``write-all``;
 4. ``audit.yml`` runs on ``schedule`` and ``workflow_dispatch`` and never
    holds ``issues``, ``contents`` or ``pull-requests`` write: issue
@@ -48,6 +49,13 @@ Checkouts and source archives follow ``tools/audit/third_party_data.json``:
 15. the pull request package smoke writes a placeholder at each manifest path
     before it builds.
 
+The Codecov upload job can mint an OIDC token, and its input comes from a job
+that ran the project and its dependencies:
+
+16. it runs only the three actions in :data:`COVERAGE_UPLOAD_ACTIONS`,
+    unpacks the report outside the checkout, and uploads that one file with
+    no search, no plugin and a signature check that stops the uploader.
+
 Each rule is a pure function over parsed YAML with red-path tests against
 synthetic documents that carry the defect, following ``tests/test_ci_gates.py``:
 a rule that quietly stopped finding anything would otherwise report every real
@@ -80,13 +88,25 @@ WORKFLOW_LEVEL = "<workflow>"
 
 #: (workflow file, job, scope) triples allowed to write. Trusted publishing
 #: needs ``id-token: write`` to mint the OIDC token PyPI and the MCP Registry
-#: accept; nothing else in this repository writes with the workflow token.
+#: accept, and the Codecov upload uses one in place of a stored token;
+#: nothing else in this repository writes with the workflow token.
 ALLOWED_WRITE_SCOPES = {
     ("publish.yml", "publish-testpypi", "id-token"),
     ("publish.yml", "publish-pypi", "id-token"),
     ("publish-mcp.yml", "publish-mcp", "id-token"),
     ("rehearse-testpypi.yml", "publish-testpypi", "id-token"),
+    ("tests.yml", "coverage-upload", "id-token"),
 }
+
+#: Everything the Codecov upload job runs, in order.
+COVERAGE_UPLOAD_ACTIONS = [
+    "actions/checkout",
+    "actions/download-artifact",
+    "codecov/codecov-action",
+]
+
+#: Where that job unpacks the report: outside the checkout.
+COVERAGE_REPORT_DIR = "${{ runner.temp }}/coverage-report"
 
 #: Scopes the weekly audit must never hold with write access.
 AUDIT_FORBIDDEN_WRITES = ("issues", "contents", "pull-requests")
@@ -535,6 +555,38 @@ def placeholder_gaps(job: dict) -> list[str]:
     return [] if max(writes) < min(builds) else ["the placeholders follow the build"]
 
 
+def coverage_upload_gaps(job: dict) -> list[str]:
+    """Rule 16: ways the Codecov upload job could run what it was handed.
+
+    A crafted artifact unpacked in the checkout can replace ``.git/config``,
+    and git then runs the program it names. The uploader's plugins run
+    ``coverage`` and ``gcov`` on files they find. Without
+    ``fail_ci_if_error`` the action only prints a failed signature check and
+    runs the uploader anyway.
+    """
+    steps = [step for _, step in _steps(job)]
+    actions = [str(step.get("uses", "")).partition("@")[0] for step in steps]
+    if actions != COVERAGE_UPLOAD_ACTIONS:
+        return [f"the steps are {actions}"]
+    _, download, upload = (step.get("with") or {} for step in steps)
+    wanted = {
+        "files": f"{COVERAGE_REPORT_DIR}/coverage.xml",
+        "disable_search": True,
+        "plugins": "noop",
+        "fail_ci_if_error": True,
+    }
+    gaps = []
+    if download.get("path") != COVERAGE_REPORT_DIR:
+        gaps.append(f"path is {download.get('path')!r}")
+    for key, value in wanted.items():
+        if upload.get(key) != value:
+            gaps.append(f"{key} is {upload.get(key)!r}")
+    for key in ("binary", "skip_validation", "use_pypi"):
+        if key in upload:
+            gaps.append(f"{key} is set")
+    return gaps
+
+
 def _ignores_majors(rule: Any, distribution: str) -> bool:
     """True when one ``ignore`` entry stops major updates of ``distribution``.
 
@@ -738,6 +790,11 @@ def test_every_git_archive_fetches_no_left_out_blob(workflows):
 def test_the_package_smoke_writes_placeholders_before_it_builds(workflows):
     job = _jobs(workflows[TESTS_WORKFLOW])["package-smoke"]
     assert placeholder_gaps(job) == []
+
+
+def test_the_codecov_upload_job_runs_nothing_it_was_handed(workflows):
+    job = _jobs(workflows[TESTS_WORKFLOW])["coverage-upload"]
+    assert coverage_upload_gaps(job) == []
 
 
 def test_the_audit_suite_matrix_covers_floors_and_newest(audit):
@@ -1521,6 +1578,68 @@ class TestPlaceholders:
 
     def test_a_job_that_stopped_building_is_reported(self):
         assert placeholder_gaps(_smoke_job(WRITE_PLACEHOLDERS)) == ["no build step"]
+
+
+COVERAGE_UPLOAD = """\
+steps:
+  - uses: actions/checkout@v7
+  - uses: actions/download-artifact@v8
+    with:
+      name: coverage-xml
+      path: ${{ runner.temp }}/coverage-report
+  - uses: codecov/codecov-action@v7
+    with:
+      files: ${{ runner.temp }}/coverage-report/coverage.xml
+      disable_search: true
+      plugins: noop
+      fail_ci_if_error: true
+"""
+
+
+class TestCoverageUpload:
+    def test_the_expected_job_has_no_gap(self):
+        assert coverage_upload_gaps(_doc(COVERAGE_UPLOAD)) == []
+
+    @pytest.mark.parametrize(
+        "line, replacement, gap",
+        [
+            ("      path: ${{ runner.temp }}/coverage-report\n", "", "path is None"),
+            (
+                "path: ${{ runner.temp }}/coverage-report\n",
+                "path: .\n",
+                "path is '.'",
+            ),
+            ("      disable_search: true\n", "", "disable_search is None"),
+            ("      plugins: noop\n", "", "plugins is None"),
+            ("plugins: noop", "plugins: pycoverage", "plugins is 'pycoverage'"),
+            (
+                "fail_ci_if_error: true",
+                "fail_ci_if_error: false",
+                "fail_ci_if_error is False",
+            ),
+            (
+                "plugins: noop",
+                "plugins: noop\n      skip_validation: true",
+                "skip_validation is set",
+            ),
+        ],
+    )
+    def test_each_weakening_is_reported(self, line, replacement, gap):
+        assert COVERAGE_UPLOAD.count(line) == 1
+        job = _doc(COVERAGE_UPLOAD.replace(line, replacement))
+        assert coverage_upload_gaps(job) == [gap]
+
+    def test_a_file_from_the_checkout_is_reported(self):
+        old = "files: ${{ runner.temp }}/coverage-report/coverage.xml"
+        job = _doc(COVERAGE_UPLOAD.replace(old, "files: ./coverage.xml"))
+        assert coverage_upload_gaps(job) == ["files is './coverage.xml'"]
+
+    @pytest.mark.parametrize(
+        "step", ["run: pip install -e .", "uses: ./.github/actions/local"]
+    )
+    def test_any_other_step_is_reported(self, step):
+        (gap,) = coverage_upload_gaps(_doc(f"{COVERAGE_UPLOAD}  - {step}\n"))
+        assert gap.startswith("the steps are ")
 
 
 class TestResearchDataGate:

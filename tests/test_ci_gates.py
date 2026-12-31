@@ -59,7 +59,7 @@ JOB_LEVEL = "<job>"
 # or a rate limit there must not fail a PR. Everything else in these
 # workflows is a claim about the tree, and a claim about the tree has to be
 # able to be wrong. Keys are (workflow file, job, step).
-ALLOWED_NON_BLOCKING = {("tests.yml", "test", "Upload coverage to Codecov")}
+ALLOWED_NON_BLOCKING = {("tests.yml", "coverage-upload", "Upload coverage to Codecov")}
 
 
 def non_blocking(workflow):
