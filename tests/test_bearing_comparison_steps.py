@@ -91,14 +91,9 @@ REPEAT_KEYS = (
 )
 
 COMPARE = "an earlier measurement of the same machine under comparable conditions"
-EXAMPLE_CATALOG = (
-    "generate_diagnostic_report with baseline_signal_id, or the measurement "
-    "point's history through get_asset_history"
-)
-EXAMPLE_NO_CATALOG = "the measurement point's history through get_asset_history"
+EXAMPLE = "the measurement point's history through get_asset_history"
 
 #: Health and baseline-validity words no confirmation or comparison step uses.
-#: ``baseline_signal_id`` (a parameter name in an example) is no such word.
 HEALTH_WORDS = re.compile(r"\b(?:healthy|normal|fault-free|baseline)\b", re.IGNORECASE)
 
 SHAFT_HZ = 29.95
@@ -125,70 +120,43 @@ SPECTRA = {
 }
 
 
-def _evaluate(spectrum, *, catalog=False, shaft_hz=SHAFT_HZ):
+def _evaluate(spectrum, *, shaft_hz=SHAFT_HZ):
     lines, hypotheses, power = SPECTRA[spectrum]
     freqs, mags = evidence_tests._noise_spectrum(
         evidence_tests.FAULT_FREE_SEED + 4404, bins=8000
     )
     for line_hz in lines:
         mags = evidence_tests._with_line(freqs, mags, line_hz, power=power)
-    return evaluate_hypotheses(
-        freqs, mags, hypotheses, shaft_hz=shaft_hz, cage_hz=None, catalog=catalog
-    )
+    return evaluate_hypotheses(freqs, mags, hypotheses, shaft_hz=shaft_hz, cage_hz=None)
 
 
 NEXT_STEP_CASES = {
-    "indicated_bearing": (
-        "indicated_bearing",
-        False,
-        [
-            f"Confirm with {COMPARE} (for example {EXAMPLE_NO_CATALOG}), an "
-            "independently established reference or other independent evidence. "
-        ],
-    ),
-    "indicated_bearing_catalog": (
-        "indicated_bearing",
-        True,
-        [
-            f"Confirm with {COMPARE} (for example {EXAMPLE_CATALOG}), an "
-            "independently established reference or other independent evidence. "
-        ],
-    ),
-    "indicated_label": (
-        "indicated_label",
-        False,
-        [
-            f"Confirm with {COMPARE}, an independently established reference or other "
-            "independent evidence before acting on the GMF line. "
-        ],
-    ),
-    "several_types_bearing": (
-        "several_types_bearing",
-        False,
-        [
-            f"Compare with {COMPARE} or an independently established reference, "
-            f"treating {races} as equal candidates. "
-            for races in (
-                "the outer race and the inner race",
-                "the inner race and the outer race",
-            )
-        ],
-    ),
-    "several_types_label": (
-        "several_types_label",
-        False,
-        [
-            f"Compare with {COMPARE} or an independently established reference "
-            f"before acting on the {labels} lines. "
-            for labels in ("A and B", "B and A")
-        ],
-    ),
+    "indicated_bearing": [
+        f"Confirm with {COMPARE} (for example {EXAMPLE}), an "
+        "independently established reference or other independent evidence. "
+    ],
+    "indicated_label": [
+        f"Confirm with {COMPARE}, an independently established reference or other "
+        "independent evidence before acting on the GMF line. "
+    ],
+    "several_types_bearing": [
+        f"Compare with {COMPARE} or an independently established reference, "
+        f"treating {races} as equal candidates. "
+        for races in (
+            "the outer race and the inner race",
+            "the inner race and the outer race",
+        )
+    ],
+    "several_types_label": [
+        f"Compare with {COMPARE} or an independently established reference "
+        f"before acting on the {labels} lines. "
+        for labels in ("A and B", "B and A")
+    ],
 }
 
 
 def _next_step(case: str) -> str:
-    spectrum, catalog, _ = NEXT_STEP_CASES[case]
-    return _evaluate(spectrum, catalog=catalog)["next_step"]
+    return _evaluate(case)["next_step"]
 
 
 def _rendered_actions() -> list[str]:
@@ -226,9 +194,7 @@ def test_each_claim_action_of_the_three_paths_is_the_approved_one(key):
 
 @pytest.mark.parametrize("case", list(NEXT_STEP_CASES))
 def test_each_next_step_of_the_two_paths_is_the_approved_one(case):
-    *_, expected = NEXT_STEP_CASES[case]
-
-    assert _next_step(case) in [e + FIRST_MEASUREMENT for e in expected]
+    assert _next_step(case) in [e + FIRST_MEASUREMENT for e in NEXT_STEP_CASES[case]]
 
 
 def test_the_sentence_has_one_source_in_the_code():
@@ -255,7 +221,6 @@ def test_the_actions_and_next_steps_receive_no_context():
         "weak",
         "shaft_hz",
         "cage_hz",
-        "catalog",
     ]
     for module in (bearing_claims, bearing_evidence):
         tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))

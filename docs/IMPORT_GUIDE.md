@@ -2,9 +2,9 @@
 
 The signal import reads delimited-text exports (`.csv` and `.txt`) that
 `load_signal` cannot read as they are: files with a header, a units row, a
-preamble or several channels. Values written into a signal or the asset
-ledger must have an appropriate recorded basis, which may come from a caller
-statement, accepted file evidence, or an eligible prior import or
+preamble, several channels or decimal commas. Values written into a signal or
+the asset ledger must have an appropriate recorded basis, which may come from a
+caller statement, accepted file evidence, or an eligible prior import or
 measurement-point declaration. Dialect and data lines may instead be accepted
 without caller-supplied bases when validation proves their structure for the
 configured region. That proof does not establish completeness of the original
@@ -111,6 +111,93 @@ partial acquisition. A signal or import record created before this check
 existed shows no result; importing the file again records it, and until then
 such a record cannot be restored by `import_id`.
 
+## The source of the shaft speed
+
+A configuration that sets a shaft speed (`defaults.rpm`) can also state where
+that speed comes from and how accurate it is, in `attestation.speed_reference`.
+The call below validates a file named `speed.csv` in the data directory, with
+one header line, a time column in seconds and one acceleration column in g,
+sampled at 25.6 kHz. It states that the speed of 1480 rpm was measured during
+the recording, within 0.5 percent:
+
+```python
+validate_signal_import(
+    filepath="speed.csv",
+    config={
+        "schema": "pmm-text-import-config/1",
+        "interpretation": {
+            "schema": "pmm-text-import/1",
+            "dialect": {
+                "encoding": "utf-8",
+                "delimiter": ",",
+                "decimal": ".",
+                "header_line": 1
+            },
+            "data_lines": {"first": 2},
+            "time_base": {"source": "stated", "sampling_rate_hz": "25600"},
+            "time_columns": [{"column": 0, "time_unit": "s"}],
+            "channels": [
+                {
+                    "column": 1,
+                    "role": "vibration",
+                    "quantity": "acceleration",
+                    "unit": "g"
+                }
+            ],
+            "defaults": {"rpm": "1480"}
+        },
+        "attestation": {
+            "bases": {
+                "time_base": {"basis": "user_stated"},
+                "channels[1].unit": {"basis": "user_stated"},
+                "defaults.rpm": {"basis": "user_stated"}
+            },
+            "speed_reference": {"source": "measured", "accuracy_pct": "0.5"}
+        }
+    }
+)
+```
+
+- `source` is required when the block is given: `measured` (measured during
+  this recording), `nominal` (the machine's nominal speed) or `estimated`.
+- `accuracy_pct` is optional: the stated uncertainty of the speed, plus or
+  minus that many percent of its value, as a decimal string above 0 and at
+  most 100. `"0.5"` means the speed is stated to be within 0.5 percent of the
+  value in `defaults.rpm`. It has no default: when you leave it out, none is
+  recorded.
+
+The block is allowed only when `defaults.rpm` is set. A speed accepted from the
+measurement point's declaration (`user_accepted_point_value`) is the point's
+nominal speed, so its source can only be `nominal`. The same holds for a speed
+accepted from an earlier import (`user_accepted_prior_value`) that took it from
+a point declaration, directly or through further earlier imports. When the
+import records do not show where the earlier import took the speed, only
+`nominal` is accepted. To state another source, state the speed itself
+(`user_stated`).
+
+The server records this statement as you give it and does not verify it. It
+never guesses either value and never changes the speed. The speed statement of
+the validation repeats them, `get_signal_info` and `list_signals` show them in
+the stored signal's `import_provenance` (`speed_reference`, with the speed it
+describes), and `get_signal_imports` shows them in the import record. The block
+does not change the `import_id`. Like every other part of the attestation it
+changes the `import_digest`, so validate again after changing it.
+
+Importing the same file and interpretation again with another source or
+accuracy, or with none, updates the import record and the stored signals. On a
+signal the store already holds, the statement changes, together with two values
+that describe it: the basis recorded for `defaults.rpm`, when the new
+configuration gives the speed another basis, and `caller_asserted`, which
+becomes true when the new statement is sent through the MCP tools and the
+signal was not caller-asserted before. No later statement sets
+`caller_asserted` back to false. Nothing else the stored signal shows changes,
+and the import's notice names each of these two changes. Restoring an import by
+`import_id` stores the statement the record carries, brings a signal the store
+still holds in line with it, and says so in a notice.
+
+No diagnosis reads these values yet: stating them does not change any analysis
+result.
+
 ## The time base
 
 The sampling rate has one of three sources (`time_base.source`):
@@ -160,6 +247,7 @@ they are read as data, never as instructions.
 | `sensitivity_unit` | `mV/g`, `V/g`, `mV/(m/s2)`, `V/(m/s2)`, `mV/(mm/s)`, `V/(m/s)` | The unit of a sensor sensitivity. |
 | `sensitivity_source` | `datasheet_nominal`, `calibration_certificate`, `teds`, `user_estimate` | Where a sensitivity value comes from; it is recorded with the value. |
 | `dc_policy` | `keep` | The mean of an electrical channel is kept as recorded. |
+| `speed_source` | `measured`, `nominal`, `estimated` | Where the shaft speed in `defaults.rpm` comes from, as you state it in `speed_reference.source`: measured during this recording, the machine's nominal speed, or an estimate. It is recorded as stated, and no diagnosis reads it yet. |
 | `time_unit` | `s`, `ms`, `us`, `ns` | The unit of a time column (`us` for microseconds). |
 | `delimiter` | `,`, `;`, `tab`, `whitespace` | The field delimiter. |
 | `decimal` | `.`, `,` | The decimal mark, never the same character as the delimiter. |
@@ -181,6 +269,13 @@ they are read as data, never as instructions.
   supersedes the channel's earlier declaration in the asset ledger; the
   earlier versions stay in its history. Pass `overwrite=True` to replace the
   signals the earlier import stored.
+- A file with decimal commas that `load_signal` recorded in an asset history
+  before 0.14.0 can be corrected by importing it with the channel bound to a
+  measurement. The earlier entry stays in the history and no longer counts in
+  baselines, trends or change assessments: the import supersedes it, or marks it as
+  not confirmed when the signal is in another column. A converted copy has different
+  content, so load the original again as well: the load is refused and marks its
+  entry.
 
 ## Where imports are read from and recorded
 

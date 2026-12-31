@@ -33,7 +33,6 @@ benchmarks/cwru/results/ slot (maintainer-run artifact, U7).
 
 import json
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any, Optional
 
 import numpy as np
@@ -1277,14 +1276,11 @@ class TestCommittedResultsDerivedFromOutcomes:
             TestCommittedResultsDerivedFromOutcomes._committed_results_text()
         )
         outcomes, provenance = scorer.read_outcomes()
-        recorded = TestCommittedResultsDerivedFromOutcomes._recorded_policy()
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(scorer, "_CURRENT_POLICY", MappingProxyType(recorded))
-            results = scorer.score_results(
-                outcomes,
-                metadata_overrides=committed["metadata"],
-                measurement_provenance=provenance,
-            )
+        results = scorer.score_results(
+            outcomes,
+            metadata_overrides=committed["metadata"],
+            measurement_provenance=provenance,
+        )
         out = tmp_path / "rescored.json"
         scorer.write_results(results, out)
         return out.read_text(encoding="utf-8")
@@ -1314,21 +1310,10 @@ class TestCommittedResultsDerivedFromOutcomes:
     ):
         assert self._rescore(tmp_path) == self._committed_results_text()
 
-    def test_a_normal_score_refuses_the_historical_outcomes(self):
-        """The committed outcomes record an earlier claim policy, and the
-        scorer's own check still refuses them; only the guard above reads
-        them under the versions they record. After a re-measure under the
-        current policy, the substitution and this test go."""
-        recorded = self._recorded_policy()
-        assert recorded != dict(scorer._CURRENT_POLICY)
-        committed = json.loads(self._committed_results_text())
-        outcomes, provenance = scorer.read_outcomes()
-        with pytest.raises(ValueError, match="Refusing to score outcomes measured"):
-            scorer.score_results(
-                outcomes,
-                metadata_overrides=committed["metadata"],
-                measurement_provenance=provenance,
-            )
+    def test_committed_outcomes_match_current_policy(self):
+        """The committed outcomes were measured under the engine's current
+        evidence and claim policy versions."""
+        assert self._recorded_policy() == dict(scorer._CURRENT_POLICY)
 
     def test_every_metadata_key_is_pinned_by_the_committed_artifact(self):
         """The override set above must cover every environment-dependent key.
@@ -1488,3 +1473,87 @@ class TestMeasurementProvenance:
             outcomes, labeled, metadata_overrides=META, measurement_provenance={}
         )
         assert results["measurement_provenance"] == {}
+
+
+# ---------------------------------------------------------------------------
+# Multi-group isolation: 48 kHz DE never folds into the 12 kHz headline
+# ---------------------------------------------------------------------------
+
+
+class TestAcquisitionGroupIsolation:
+    """48 kHz DE records report in groups['48k_de'] and never alter the 12 kHz
+    headline or strata."""
+
+    @staticmethod
+    def _labeled_48k(
+        opaque_id: str,
+        file_id: int,
+        fault_type: str,
+        *,
+        grade: Optional[str] = None,
+        known_anomalies: tuple[str, ...] = (),
+    ) -> LabeledRecord:
+        ops = OpsRecord(
+            opaque_id=opaque_id,
+            file_id=file_id,
+            url=f"https://engineering.case.edu/sites/default/files/{file_id}.mat",
+            internal_mat_key=f"X{file_id}_DE_time",
+            channel="DE",
+            fs_hz=48000,
+            nominal_rpm=1797,
+            load_hp=0,
+            cache_filename=f"{file_id}.mat",
+        )
+        label = LabelRecord(
+            fault_type=fault_type,  # type: ignore[arg-type]
+            or_position="centered_6" if fault_type == "outer_race" else None,
+            fault_diameter_in=None if fault_type == "normal" else 0.007,
+            sr2015_grade=grade,  # type: ignore[arg-type]
+            known_anomalies=list(known_anomalies),
+        )
+        return LabeledRecord(ops=ops, label=label)
+
+    def test_48k_records_never_fold_into_12k_headline(self):
+        """Even a Y1-graded 48 kHz record stays inside groups['48k_de'] and
+        never changes top-level 12 kHz headline counts."""
+        labeled = (
+            _labeled("cwru_001", 105, "inner_race", grade="Y1"),
+            self._labeled_48k("cwru_061", 97, "normal"),
+            self._labeled_48k("cwru_065", 109, "inner_race", grade="Y1"),
+            self._labeled_48k(
+                "cwru_066",
+                122,
+                "ball",
+                grade=None,
+                known_anomalies=("sample_anomaly",),
+            ),
+        )
+        outcomes = {
+            "cwru_001": _outcome("cwru_001", {"BPFI": _supported("high")}),
+            "cwru_061": _outcome("cwru_061"),
+            "cwru_065": _outcome("cwru_065"),  # missed on 48k
+            "cwru_066": _outcome("cwru_066", {"BSF": _supported("moderate")}),
+        }
+        scored = _score(labeled, outcomes)
+
+        # Top-level 12 kHz headline has ONLY cwru_001 (1/1), unaffected by cwru_065 miss
+        assert scored["headline"]["n_records"] == 1
+        assert scored["headline"]["label_supported"]["count"] == 1
+        assert scored["headline"]["label_supported"]["total"] == 1
+        assert scored["strata"]["ungraded"]["normals"]["total"] == 1
+
+        # Separate 48 kHz DE group reports both 48 kHz fault records cleanly
+        assert set(scored["groups"]) == {scorer.GROUP_12K_DE, scorer.GROUP_48K_DE}
+        g48 = scored["groups"][scorer.GROUP_48K_DE]
+        assert g48["overall"]["n_records"] == 2
+        assert g48["overall"]["label_supported"]["count"] == 1
+        assert g48["overall"]["label_supported"]["total"] == 2
+        assert g48["headline"]["n_records"] == 1
+        assert g48["headline"]["label_supported"]["count"] == 0
+        assert g48["known_anomalies_flagged"]["record_ids"] == ["cwru_066"]
+
+        # Per-record group tags
+        assert scored["records"]["cwru_001"]["group"] == scorer.GROUP_12K_DE
+        assert scored["records"]["cwru_061"]["group"] == scorer.GROUP_12K_DE
+        assert scored["records"]["cwru_065"]["group"] == scorer.GROUP_48K_DE
+        assert scored["records"]["cwru_066"]["group"] == scorer.GROUP_48K_DE

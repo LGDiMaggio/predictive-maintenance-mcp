@@ -44,9 +44,11 @@ short allow-list, which would hide exactly the variables a real host passes.
 The checkout's ``data/`` and ``reports/`` are listed before and after, and
 any difference fails the run.
 
-Observations that never fail the run (``--installed`` mode): whether the
-installed package finds bearing 6205 in its catalog, and which folders the
-server creates when launched once in an empty directory WITHOUT
+With ``--installed``, the installed package must also find every bearing of
+``CATALOG_BEARINGS`` in its catalog, each with its source.
+
+An observation that never fails the run (``--installed`` mode): which folders
+the server creates when launched once in an empty directory WITHOUT
 ``PDM_PROJECT_DIR`` (the ``uvx`` and registry install path; the one
 deliberate exception to the sandbox rule, still confined to a temporary
 directory). The import location of ``predictive_maintenance_mcp`` is always
@@ -145,7 +147,8 @@ CHAIN_TOOLS = (
 UNKNOWN_SIGNAL_ID = "pmm-audit-no-such-signal"
 REFUSAL_REMEDY = "load_signal"
 
-CATALOG_BEARING = "6205"
+#: The bearings of the packaged catalog.
+CATALOG_BEARINGS = ("6203", "6205", "UER204")
 
 #: Run by the interpreter under test, from an empty directory: where does the
 #: package import from, and which version do source and metadata declare?
@@ -157,10 +160,16 @@ try:
     distribution = version({DISTRIBUTION!r})
 except PackageNotFoundError:
     distribution = None
+try:
+    from {PACKAGE} import server
+    catalog = {{"key": server.catalog_key(), "refusal": server._prepared.refusal()}}
+except Exception as exc:  # a server without a prepared catalog
+    catalog = {{"error": type(exc).__name__ + ": " + str(exc)}}
 print(json.dumps({{
     "file": package.__file__,
     "version": getattr(package, "__version__", None),
     "distribution": distribution,
+    "prepared_catalog": catalog,
 }}))
 """
 
@@ -545,8 +554,14 @@ class _Deadline:
     is entered and left inside it; per-phase timeouts only move its deadline.
     """
 
-    def __init__(self, request_timeout: float) -> None:
+    def __init__(
+        self, request_timeout: float, startup_timeout: Optional[float] = None
+    ) -> None:
         self.request_timeout = request_timeout
+        #: For the session's first tools/call: over stdio the server may still
+        #: be loading its tools then, behind a prepared tool list.
+        self.startup_timeout = startup_timeout
+        self.calls = 0
         self.scope: Optional[anyio.CancelScope] = None
         self.phase = "spawn"
         self.seconds = request_timeout
@@ -594,7 +609,7 @@ async def _launch(
     client_kwargs: dict[str, Any] = {"message_handler": record_noise}
     if era == "legacy":
         client_kwargs["mode"] = "legacy"
-    clock = _Deadline(config.timeout_request)
+    clock = _Deadline(config.timeout_request, config.timeout_startup)
     started = time.perf_counter()
     # The server writes to this file's descriptor and _read_tail reads the
     # bytes back; text mode only because stdio_client types errlog as TextIO.
@@ -779,7 +794,9 @@ def _check_discovery(
 async def _call(
     client: Client, clock: _Deadline, name: str, arguments: dict[str, Any]
 ) -> Any:
-    clock.start(f"tools/call {name}")
+    first = clock.calls == 0
+    clock.calls += 1
+    clock.start(f"tools/call {name}", clock.startup_timeout if first else None)
     return await client.call_tool(name, arguments)
 
 
@@ -867,32 +884,38 @@ async def _check_refusal(era: str, client: Client, clock: _Deadline, run: _Run) 
         )
 
 
-async def _observe_catalog(client: Client, clock: _Deadline, run: _Run) -> None:
-    result = await _call(
-        client, clock, "search_bearing_catalog", {"bearing_id": CATALOG_BEARING}
-    )
-    content = result.structured_content
-    if isinstance(content, dict) and isinstance(content.get("result"), dict):
-        content = content["result"]
-    if result.is_error or not isinstance(content, dict):
-        state = "error"
-    elif content.get("status") == "not_found":
-        state = "not_found"
-    else:
-        state = "found" if content.get("designation") else "error"
-    run.facts["bearing_catalog_6205"] = state
-    if state != "found":
-        run.add(
-            _finding(
-                "bearing-catalog-not-shipped",
-                "install",
-                "medium",
-                f"search_bearing_catalog {CATALOG_BEARING}",
-                f"The installed package does not find bearing {CATALOG_BEARING} "
-                f"in its catalog ({state})",
-                excerpt=_text(result) or None,
-            )
+async def _check_catalog(client: Client, clock: _Deadline, run: _Run) -> None:
+    states = run.facts["bearing_catalog"] = {}
+    for bearing in CATALOG_BEARINGS:
+        result = await _call(
+            client, clock, "search_bearing_catalog", {"bearing_id": bearing}
         )
+        content = result.structured_content
+        if isinstance(content, dict) and isinstance(content.get("result"), dict):
+            content = content["result"]
+        if result.is_error or not isinstance(content, dict):
+            state = "error"
+        elif content.get("status") == "not_found":
+            state = "not_found"
+        elif content.get("designation") != bearing:
+            state = "error"
+        else:
+            state = "found" if str(content.get("source") or "").strip() else "no source"
+        states[bearing] = state
+        if state != "found":
+            run.add(
+                _finding(
+                    "bearing-catalog-not-shipped",
+                    "install",
+                    "high",
+                    f"search_bearing_catalog {bearing}",
+                    f"The installed package does not serve bearing {bearing} "
+                    f"from its catalog ({state})",
+                    excerpt=_text(result) or None,
+                ),
+                gate="fail",
+                era="legacy",
+            )
 
 
 async def _run_era(
@@ -908,13 +931,13 @@ async def _run_era(
 
     async def body(client: Client, clock: _Deadline) -> None:
         _record_handshake(era, client, run)
-        clock.start("tools/list")
+        clock.start("tools/list", config.timeout_startup)
         _check_discovery(era, await list_all_tools(client), expected, run)
         if era == "legacy":
             await _run_chain(client, clock, root, run)
         await _check_refusal(era, client, clock, run)
         if era == "legacy" and config.installed:
-            await _observe_catalog(client, clock, run)
+            await _check_catalog(client, clock, run)
 
     outcome = await _launch(params, era, config, body)
     run.fact(
@@ -957,6 +980,41 @@ async def _observe_default_launch(config: SmokeConfig, run: _Run) -> None:
             "Launched without PDM_PROJECT_DIR, the server creates "
             f"{len(folders)} folder(s) in its working directory",
             paths=folders,
+        )
+    )
+
+
+def _record_prepared_catalog(catalog: Any, run: _Run) -> None:
+    """Which start the installed server takes over stdio, and why.
+
+    With a catalog that applies, the server lists its tools before it loads
+    them; otherwise it loads every tool before it answers. Either way the
+    smoke's own sessions then show that it serves the full tool list.
+    """
+    run.facts["prepared_catalog"] = catalog
+    if not isinstance(catalog, dict) or "error" in catalog:
+        rule = "prepared-catalog-absent"
+        text = "the installed server has no prepared catalog"
+    elif catalog.get("refusal") is None:
+        rule = "prepared-catalog-applies"
+        text = (
+            "the prepared catalog matches the installed versions: over stdio "
+            "the server lists its tools before it loads them"
+        )
+    else:
+        rule = "prepared-catalog-not-applied"
+        text = (
+            f"{catalog['refusal']}: over stdio the server loads every tool "
+            "before it answers"
+        )
+    run.add(
+        _finding(
+            rule,
+            "install",
+            "info",
+            "predictive_maintenance_mcp prepared catalog",
+            text,
+            classification="harmless",
         )
     )
 
@@ -1027,6 +1085,7 @@ def _probe_import(config: SmokeConfig, run: _Run) -> None:
             paths=[location],
         )
     )
+    _record_prepared_catalog(info.get("prepared_catalog"), run)
     if config.expect_installed_under is not None and not _inside(
         location, Path(config.expect_installed_under)
     ):
@@ -1184,8 +1243,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--installed",
         action="store_true",
-        help="installed-package mode: adds the catalog and default-launch "
-        "observations",
+        help="installed-package mode: adds the catalog check and the "
+        "default-launch observation",
     )
     parser.add_argument(
         "--expect-installed-under",
@@ -1204,13 +1263,16 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--timeout-startup",
         type=_positive_seconds,
         default=DEFAULT_TIMEOUT_STARTUP,
-        help="seconds allowed for spawn plus handshake (default: 120)",
+        help=(
+            "seconds allowed for spawn plus handshake, then for the tool list "
+            "and the first tool call of each launch (default: 120)"
+        ),
     )
     parser.add_argument(
         "--timeout-request",
         type=_positive_seconds,
         default=DEFAULT_TIMEOUT_REQUEST,
-        help="seconds allowed per request after the handshake (default: 60)",
+        help="seconds allowed per later request (default: 60)",
     )
     parser.add_argument("--variant", default=None, help="free label for the run")
 

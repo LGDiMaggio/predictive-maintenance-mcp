@@ -1,34 +1,16 @@
-# 💻 Quickstart for AI & Software Developers
+# Quickstart for AI & Software Developers
 
-> **Goal**: Understand how MCP works, run the server, and create your first custom diagnostic tool in under 20 minutes.
-
----
-
-## What You'll Learn
-
-By the end of this guide, you will:
-
-1. ✅ Understand the Model Context Protocol (MCP) architecture
-2. ✅ Run the server and inspect its tools interactively
-3. ✅ Read and understand the server codebase
-4. ✅ Know how to create a new diagnostic tool from scratch
-5. ✅ Have a clear path to contributing
+> **Goal**: Understand how MCP works, run the server and inspect its tools, find your way around the code, and create your first custom diagnostic tool.
+>
+> **Do you want to use the server from your own agent or application?** Start with [Use It in Your Own Agent](USE_IN_YOUR_AGENT.md). This guide is about extending the server.
 
 ---
 
-## Why This Project Matters (For Developers)
+## What MCP Does Here
 
-### The Problem
+Industrial machines generate sensor data: vibration, temperature, pressure, acoustics. Specialists interpret this data to judge the condition of a machine.
 
-Industrial machines generate **terabytes of sensor data** — vibration, temperature, pressure, acoustics. Expert analysts can interpret this data to predict failures before they happen, saving thousands of euros per avoided downtime. But these experts are rare and expensive.
-
-### The Insight
-
-LLMs are excellent at **reasoning, planning, and communicating** — but they don't know signal processing. Signal processing libraries (NumPy, SciPy, scikit-learn) are excellent at **computation** — but they can't reason or communicate.
-
-### The Solution: MCP
-
-The **Model Context Protocol** is the bridge. It's an open standard (by Anthropic) that defines how an LLM can discover and invoke external tools. Think of it as a universal plugin system:
+An LLM can plan an analysis and explain the result, but it does not do the signal processing. Libraries such as NumPy, SciPy and scikit-learn do the computation, but they cannot plan or explain. The **Model Context Protocol** (MCP) connects the two. It is an open standard (by Anthropic) that defines how an LLM can discover and invoke external tools:
 
 ```
 ┌─────────────┐     MCP Protocol      ┌──────────────────┐
@@ -43,12 +25,10 @@ The **Model Context Protocol** is the bridge. It's an open standard (by Anthropi
 └─────────────┘                      └──────────────────┘
 ```
 
-**The LLM has no idea what FFT is.** It just knows:
+The LLM does not compute the FFT. It reads the description of the tool:
 - *"There's a tool called `analyze_fft`"*
 - *"It takes the id of a signal loaded with `load_signal`"*
 - *"It returns peaks and frequencies"*
-
-This is **the same pattern** you can use for any domain: medical imaging, financial analysis, climate modeling, robotics. This project is a production-quality reference implementation for the **predictive maintenance** domain.
 
 ---
 
@@ -74,7 +54,7 @@ pytest -v
 
 > **Using a git worktree?** A virtualenv installed with `pip install -e .` stays
 > bound to the checkout that installed it, so a second worktree sharing it
-> imports the *first* checkout's source — silently. `pytest` is protected
+> imports the *first* checkout's source without a warning. `pytest` is protected
 > (`tests/conftest.py` pins the package to its own tree), but running the server
 > or `validate_server.py` from a worktree needs its own environment:
 > `python scripts/setup-worktree.py`. See
@@ -131,9 +111,9 @@ def register(mcp):
     mcp.tool()(refusal_boundary(analyze_fft))
 ```
 
-**That's it.** A module-level Python function + one
-`mcp.tool()(refusal_boundary(fn))` line in `register()` = an LLM-accessible
-tool that is also directly importable in tests. The boundary re-raises the
+A tool therefore needs a module-level Python function and one
+`mcp.tool()(refusal_boundary(fn))` line in `register()`. Tests can import the
+function directly. The boundary re-raises the
 `ValueError`/`FileNotFoundError` refusals a tool raises as `ToolError`, the
 only type mcp 2.1+ forwards to the model, so the message reaches the model
 instead of stopping in the server log; `tests/test_error_contract.py` fails
@@ -154,7 +134,7 @@ MCP also defines Resources (read-only data endpoints). This server registers non
 
 ### Using MCP Inspector
 
-The best way to understand the server is to see it live:
+Start the inspector with the published package:
 
 ```bash
 npx @modelcontextprotocol/inspector uvx predictive-maintenance-mcp
@@ -170,7 +150,7 @@ This opens a web UI where you can:
 - Browse all registered Tools and Prompts
 - See each tool's parameters, types, and documentation
 - Call tools with test data and see the results
-- Understand exactly what the LLM sees
+- See the names and descriptions that the LLM receives
 
 ### Using Claude Desktop
 
@@ -180,7 +160,7 @@ Configure the server in Claude Desktop ([see INSTALL.md](../INSTALL.md)) and try
 What tools do you have available for vibration analysis?
 ```
 
-Claude will describe every tool, its parameters, and what it does — because MCP exposes this metadata automatically.
+Claude can describe the tools and their parameters, because MCP gives it this metadata.
 
 ---
 
@@ -188,7 +168,7 @@ Claude will describe every tool, its parameters, and what it does — because MC
 
 Let's add a new tool: **thermographic analysis** (simplified example). This demonstrates the pattern for any new diagnostic capability.
 
-### 4.1 — Write the Tool Function
+### 4.1 Write the Tool Function
 
 Add to the relevant `src/mcp_tools/*.py` module (e.g. `analysis_tools.py`)
 and register it in that module's `register()` as
@@ -227,13 +207,13 @@ def analyze_temperature_trend(
     # Classify severity
     if current >= critical_threshold:
         severity = "CRITICAL"
-        recommendation = "Immediate shutdown recommended"
+        reason = "Above the critical limit you set"
     elif current >= warning_threshold:
         severity = "WARNING"
-        recommendation = "Schedule inspection within 24 hours"
+        reason = "Above the warning limit you set"
     else:
         severity = "NORMAL"
-        recommendation = "No action required"
+        reason = "Below the limits you set"
     
     return {
         "current_temperature": float(current),
@@ -242,12 +222,12 @@ def analyze_temperature_trend(
         "mean_temperature": float(temps.mean()),
         "rate_of_change": float(rate_of_change),
         "severity": severity,
-        "recommendation": recommendation,
+        "reason": reason,
         "samples_analyzed": len(temps)
     }
 ```
 
-### 4.2 — Write Tests
+### 4.2 Write Tests
 
 Create `tests/test_temperature.py`:
 
@@ -284,16 +264,16 @@ def test_analyze_temperature_critical():
     )
     
     assert result["severity"] == "CRITICAL"
-    assert "shutdown" in result["recommendation"].lower()
+    assert "critical limit" in result["reason"]
 ```
 
-### 4.3 — Run Tests
+### 4.3 Run Tests
 
 ```bash
 pytest tests/test_temperature.py -v
 ```
 
-### 4.4 — Test with Claude
+### 4.4 Test with Claude
 
 Restart Claude Desktop and try:
 
@@ -304,8 +284,6 @@ taken hourly. Analyze the trend.
 ```
 
 Claude will automatically discover and call your new tool.
-
-**That's it.** You just extended an industrial AI system with a new diagnostic capability.
 
 ---
 
@@ -323,13 +301,13 @@ Claude will automatically discover and call your new tool.
 
 ### Design Principles
 
-1. **One thin orchestrator, one module per block** — `server.py` only creates the MCPServer instance; every tool lives as an importable module-level function in `src/mcp_tools/`. This makes tools easy to understand, test, and deploy.
+1. **One module per block**: `server.py` only creates the MCPServer instance. Every tool is an importable module-level function in `src/mcp_tools/`.
 
 2. **Tools return structured data**: each tool takes parameters, computes, and returns structured data. Some tools also write local files: reports, trained models, generated test signals, import records and the append-only asset ledger. `load_signal` attempts to record every measurement whose companion declares a `measurement` object there, and reports the outcome in `measurement.ledger_status`.
 
 3. **Declared, never guessed**: the sampling rate and the signal unit come from the companion `_metadata.json` or from the `load_signal` call. A missing unit yields a structured refusal with a remedy, not a default.
 
-4. **Fail gracefully** — Tools return meaningful error messages, not stack traces. The LLM can relay these to the user in natural language.
+4. **Readable errors**: tools return error messages, not stack traces. The LLM can relay these to the user in natural language.
 
 ---
 
@@ -337,29 +315,26 @@ Claude will automatically discover and call your new tool.
 
 ### Good First Issues (Start Here)
 
-These are tasks specifically designed to be completable by someone new to the project:
+Someone new to the project can complete these tasks:
 
 | Task | Skills Needed | Impact |
 |------|---------------|--------|
-| ~~Add Parquet file reading support~~ | ~~Python, pandas~~ | ✅ Done in v0.5.0 (CSV, MAT, WAV, NPY, Parquet all supported) |
-| Make ISO report thresholds configurable | Python | Enables different machine classes (pumps vs turbines) |
+| ~~Add Parquet file reading support~~ | ~~Python, pandas~~ | Done in v0.5.0 (CSV, MAT, WAV, NPY, Parquet all supported) |
 | Add unit conversion tool (mil ↔ mm/s ↔ g) | Python, vibration basics | Helps users with data in different unit systems |
 | Improve error messages for missing metadata | Python | Better UX for new users |
 | Add more bearings to the catalog | JSON editing | Expands bearing frequency lookup without writing code |
 
-Browse all open issues: [GitHub Issues](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues) — filter by `good first issue` label.
+Browse all open issues: [GitHub Issues](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues). Filter by the `good first issue` label.
 
 ### Architecture Contributions (Intermediate)
 
-- **Docker containerization** — Package the whole server into a single `docker run` command
-- **Vector search for manuals** — Integrate ChromaDB for semantic search over large PDFs
-- **Streaming signal support** — Real-time vibration monitoring through Server-Sent Events
+- **Streaming signal support**: real-time vibration monitoring through Server-Sent Events
 
 ### Research Contributions (Advanced)
 
-- **Deep learning models** — Replace OneClassSVM with autoencoders or transformers
-- **Multi-modal fusion** — Combine vibration + temperature + current data
-- **Transfer learning** — Pre-trained models that work across different machine types
+- **Deep learning models**: replace OneClassSVM with autoencoders or transformers
+- **Multi-modal fusion**: combine vibration, temperature and current data
+- **Transfer learning**: pre-trained models that work across different machine types
 
 ---
 
@@ -381,8 +356,3 @@ Browse all open issues: [GitHub Issues](https://github.com/LGDiMaggio/predictive
 2. **Browse the server code**: `src/mcp_tools/` is well-documented
 3. **Pick an issue**: [Issues · good first issue](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 4. **Read the contributing guide**: [CONTRIBUTING.md](../CONTRIBUTING.md)
-5. **Think bigger**: What domain could YOU build an MCP server for?
-
----
-
-**This project is a template. The real power is what you build next.**

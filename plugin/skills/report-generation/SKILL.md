@@ -55,6 +55,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -129,12 +134,19 @@ neither is relayed; results that do not rest on the bearing check, such as
 the ISO 20816-3 zone and its action, are relayed as usual.
 
 **ISO 20816-3 report**:
-`generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>")`
+`generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`
 - machine_group is 1 (large, >300 kW) or 2 (medium, 15-300 kW) and
   support_type is rigid or flexible: pass them as the user states them;
-  `generate_iso_report` does not read a declared measurement point. When they
-  were not stated, leave them out and say that the zone uses the default
+  `generate_iso_report` takes neither from a declared measurement point. When
+  they were not stated, leave them out and say that the zone uses the default
   group 2 / rigid
+- Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+  or as `get_signal_info` reports it. When neither gives one, leave it out:
+  from server version 0.14.0, the server then uses a speed declared for the
+  measurement point, if there is one. If you left it out and the result gives
+  no `operating_speed_rpm`, no shaft speed was used: below 600 rpm the value
+  can be far too low and the zone far too good. Ask the user for the speed and
+  call again. If it is not known, say this limit together with the zone.
 - The signal must have a DECLARED unit; if the assessment is refused, re-load
   with `load_signal(filepath="<file>", signal_unit="mm/s", overwrite=True)`
   after confirming the unit with the user.
@@ -175,7 +187,7 @@ one document whose every sentence the server writes.
 - `rpm` is required. Pass `bearing_id` only when a bearing designation is
   known, `baseline_signal_id` only when the user names a stored signal of the
   same machine in a known-good state, and `machine_group` and `support_type`
-  as the user states them: `generate_diagnostic_report` does not read a
+  as the user states them: `generate_diagnostic_report` takes neither from a
   declared measurement point. When they were not stated, leave them out and
   say that the zone uses the default group 2 / rigid.
 - Pass `anomaly_model_name` only when the connected server's schema for this
@@ -186,6 +198,10 @@ one document whose every sentence the server writes.
   `recommendations` as returned, and the paths in `files`. Add no sentence,
   zone, confidence or fault type of your own to them; when the result does
   not answer a question, say so.
+- Its `asset_history` is not among the `statements`: quote its `statement`, and
+  its `remedy` when there is one. Unless its `status` is `assessed`, no history
+  was assessed, which does not establish that the machine is healthy or
+  unchanged. An older server returns no such block.
 - A result without a `bearing_check` field comes from a server that predates
   the bearing claim: relay none of its bearing sentences, its `verdict`, its
   bearing recommendations or its evidence strength, and say that this bearing

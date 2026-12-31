@@ -229,6 +229,26 @@ DOCSTRING_RETURNS = (
     "than answered without its reference anchors."
 )
 
+#: The forecast description's relay paragraph, which replaces the three
+#: instruction bullets below.
+DESCRIPTION_RELAY = (
+    "Relaying: quote interpretation, method_note and interval_note; report the backend "
+    "that ran and every warning.",
+    "The band is nominal for the reference methods; with chronos2 it comes from the "
+    "model and its coverage on the series is not validated.",
+    "Report the reference anchors beside the model's values: they cover a few steps, "
+    "not every step.",
+    "A flat naive median repeats the last bin by construction; it does not mean the "
+    "indicator will stay stable.",
+)
+#: What the server instructions keep about projections.
+INSTRUCTION_PROJECTION = (
+    "A projection by forecast_asset_indicator is not a fault detection, a failure "
+    "probability or a remaining-useful-life estimate, and its values are not "
+    "measurements: never pass them to estimate_rul or assess_severity.",
+)
+#: The three bullets the instructions carried before; kept as the record of the
+#: approved wording they condense.
 INSTRUCTION_BULLETS = (
     "- forecast_asset_indicator projects one indicator series the user supplies (ISO "
     "8601 instants with Z or a UTC offset, values, a declared unit and resolution) "
@@ -266,7 +286,7 @@ GUIDE = (
     "478 MB of model files.",
     "About 0.7 GB more server memory once the model is used.",
     "The forecast-chronos2 extra pins chronos-forecasting 2.3.2 and accepts torch "
-    "2.13 or 2.14 and transformers 5.14 to 5.20. These ranges are compatibility "
+    "2.13 or 2.14 and transformers 5.14 to 5.27. These ranges are compatibility "
     "boundaries, not a statement that every version in them was tested; each "
     "result's provenance records the versions actually used. If a different version "
     "is installed, the chronos2 backend refuses with a remedy, and the naive and "
@@ -364,6 +384,5 @@ CATALOG_ROW = (
     "(ISO 8601 instants with an offset, declared unit and resolution) with a naive or "
     "seasonal-naive reference method or, where an operator has installed it, the "
     "Chronos-2 forecasting model: P10, P50 and P90 per step. A projection only, never "
-    "a fault finding, a failure probability or a remaining life. Unreleased: main "
-    "branch only |"
+    "a fault finding, a failure probability or a remaining life. |"
 )

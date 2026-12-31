@@ -34,8 +34,8 @@ U1 (distribution plan) widened the guarded surfaces after "52 endpoints /
 
 U11 release-bump touchpoints (must change together, this test enforces it):
 pyproject.toml, src/__init__.py, server.json (x2), CITATION.cff, the
-README.md BibTeX block, and docs/index.html (x2: JSON-LD softwareVersion +
-BibTeX block). The plugin manifests (plugin.json + marketplace.json)
+README.md BibTeX block, docs/index.html (JSON-LD softwareVersion) and
+docs/get-started.html (BibTeX block). The plugin manifests (plugin.json + marketplace.json)
 version independently but must match each other.
 
 U2 (README funnel) widened the guarded surfaces again:
@@ -125,17 +125,16 @@ def collect_released_versions() -> dict[str, str]:
     assert m, "README.md: BibTeX version field not found"
     versions["README.md (BibTeX)"] = m.group(1).strip()
 
-    # docs/index.html declares the version TWICE: the JSON-LD
-    # ``softwareVersion`` and the copyable BibTeX block. Both sat at 0.8.0
-    # while the package moved to 0.12.0 — exactly the drift class this
-    # module exists for — so both join the alignment set.
-    index_html = _read("docs/index.html")
-    m = _SOFTWARE_VERSION_RE.search(index_html)
+    # The website declares the version TWICE: the JSON-LD ``softwareVersion``
+    # of the home page and the copyable BibTeX block of the "Get started"
+    # page. Both sat at 0.8.0 while the package moved to 0.12.0 — exactly the
+    # drift class this module exists for — so both join the alignment set.
+    m = _SOFTWARE_VERSION_RE.search(_read("docs/index.html"))
     assert m, "docs/index.html: JSON-LD softwareVersion not found"
     versions["docs/index.html (JSON-LD softwareVersion)"] = m.group(1)
-    m = _BIBTEX_VERSION_RE.search(index_html)
-    assert m, "docs/index.html: BibTeX version field not found"
-    versions["docs/index.html (BibTeX)"] = m.group(1).strip()
+    m = _BIBTEX_VERSION_RE.search(_read("docs/get-started.html"))
+    assert m, "docs/get-started.html: BibTeX version field not found"
+    versions["docs/get-started.html (BibTeX)"] = m.group(1).strip()
     return versions
 
 
@@ -407,7 +406,7 @@ def _surface_count_mentions(text: str) -> list[str]:
     return found
 
 
-#: Tool names of the latest published release (0.13.0). Update it in the
+#: Tool names of the latest published release (0.14.0). Update it in the
 #: release that ships the unreleased tools.
 RELEASED_TOOLS = frozenset(
     {
@@ -415,16 +414,21 @@ RELEASED_TOOLS = frozenset(
         "analyze_fft",
         "analyze_signal_trend",
         "analyze_statistics",
+        "assess_asset_change",
         "assess_severity",
+        "assess_shaft_fault_evidence",
         "calculate_bearing_characteristic_frequencies",
         "check_bearing_faults",
         "clear_signals",
         "compute_power_spectral_density",
         "compute_spectrogram_stft",
+        "declare_healthy_baseline",
+        "declare_measurement_point",
         "diagnose_vibration",
         "estimate_rul",
         "extract_features_from_signal",
         "extract_manual_specs",
+        "forecast_asset_indicator",
         "generate_diagnostic_report",
         "generate_diagnostic_report_docx",
         "generate_envelope_report",
@@ -434,7 +438,11 @@ RELEASED_TOOLS = frozenset(
         "generate_maintenance_recommendations",
         "generate_pca_visualization_report",
         "generate_test_signal",
+        "get_asset_history",
+        "get_signal_imports",
         "get_signal_info",
+        "import_signal_file",
+        "inspect_signal_file",
         "list_html_reports",
         "list_machine_manuals",
         "list_signals",
@@ -445,6 +453,7 @@ RELEASED_TOOLS = frozenset(
         "search_bearing_catalog",
         "search_documentation",
         "train_anomaly_model",
+        "validate_signal_import",
     }
 )
 
@@ -452,22 +461,29 @@ RELEASED_TOOLS = frozenset(
 #: exactly the registered tools outside RELEASED_TOOLS (checked below). The
 #: catalog rows, the CHANGELOG [Unreleased] section and the main-branch
 #: pointer are checked against it.
-UNRELEASED_TOOLS = frozenset(
-    {
-        "declare_measurement_point",
-        "declare_healthy_baseline",
-        "get_asset_history",
-        "assess_asset_change",
-        "forecast_asset_indicator",
-        "assess_shaft_fault_evidence",
-        "inspect_signal_file",
-        "validate_signal_import",
-        "import_signal_file",
-        "get_signal_imports",
-    }
-)
+UNRELEASED_TOOLS: frozenset[str] = frozenset()
 UNRELEASED_MARKER = "Unreleased: main branch only"
 UNRELEASED_POINTER = "listed under Unreleased in the"
+
+
+#: The surface that is rewritten once a release is published and its installation
+#: checked. The release build itself may still carry the pointer there; main's next
+#: development version may not.
+REWRITTEN_AFTER_PUBLICATION = frozenset({"plugin/README.md"})
+
+
+def pointer_violations(surface: str, text: str, unreleased, build: str) -> list[str]:
+    """What is wrong with *surface*'s pointer to the unreleased tools."""
+    points = UNRELEASED_POINTER in text
+    if unreleased and not points:
+        return [
+            f"{surface}: states main-branch counts without the pointer "
+            f"{UNRELEASED_POINTER!r} to the CHANGELOG's Unreleased section"
+        ]
+    waits = ".dev" not in build and surface in REWRITTEN_AFTER_PUBLICATION
+    if points and not unreleased and not waits:
+        return [f"{surface}: every tool is released, but it still points to Unreleased"]
+    return []
 
 
 @pytest.fixture(scope="module")
@@ -575,11 +591,29 @@ class TestEndpointCountClaims:
 
     @pytest.mark.parametrize("surface", MAIN_BRANCH_SURFACES)
     def test_main_branch_surfaces_point_to_the_unreleased_tools(self, surface):
-        """A main-branch count is distinguished from what PyPI ships."""
-        assert UNRELEASED_POINTER in COUNTED_PROSE_SURFACES[surface](), (
-            f"{surface}: states main-branch counts without the pointer "
-            f"{UNRELEASED_POINTER!r} to the CHANGELOG's Unreleased section"
-        )
+        """A main-branch count is distinguished from what PyPI ships, and only
+        while the two differ."""
+        text = COUNTED_PROSE_SURFACES[surface]()
+        build = collect_build_versions()["pyproject.toml"]
+        assert pointer_violations(surface, text, UNRELEASED_TOOLS, build) == []
+
+    @pytest.mark.parametrize(
+        "surface, points, unreleased, build, expected",
+        [
+            ("README.md", True, {"a_tool"}, "1.3.0.dev0", None),
+            ("README.md", False, frozenset(), "1.3.0", None),
+            ("README.md", False, {"a_tool"}, "1.3.0.dev0", "without the pointer"),
+            ("README.md", True, frozenset(), "1.3.0", "still points"),
+            ("plugin/README.md", True, frozenset(), "1.3.0", None),
+            ("plugin/README.md", True, frozenset(), "1.4.0.dev0", "still points"),
+        ],
+    )
+    def test_the_pointer_follows_the_unreleased_tools(
+        self, surface, points, unreleased, build, expected
+    ):
+        text = f"44 tools, {UNRELEASED_POINTER} CHANGELOG" if points else "44 tools"
+        problems = pointer_violations(surface, text, unreleased, build)
+        assert problems == [] if expected is None else expected in problems[0]
 
     def test_expected_final_surface(self, surface_counts):
         """The current surface, restated here so a surface change makes
@@ -588,12 +622,12 @@ class TestEndpointCountClaims:
         v0.10 added generate_diagnostic_report (33 -> 34 tools); the asset
         ledger (U7) added declare_measurement_point, declare_healthy_baseline,
         get_asset_history and assess_asset_change (34 -> 38 tools); forecast
-        PR 1 added forecast_asset_indicator (38 -> 39 tools, unreleased); the
+        PR 1 added forecast_asset_indicator (38 -> 39 tools); the
         shaft-order evidence added assess_shaft_fault_evidence (39 -> 40
-        tools, unreleased); the signal import added inspect_signal_file,
+        tools); the signal import added inspect_signal_file,
         validate_signal_import, import_signal_file and get_signal_imports
         (40 -> 44 tools) and the guided_signal_import prompt (3 -> 4
-        prompts), unreleased. The additions register lives in
+        prompts). v0.14.0 ships them. The additions register lives in
         tests/test_surface_parity.py."""
         assert surface_counts == {
             "tools": 44,
@@ -654,7 +688,7 @@ class TestUnreleasedTools:
 
 
 # ---------------------------------------------------------------------------
-# docs/index.html: meta descriptions, JSON-LD, animated counters, BibTeX
+# The website: meta descriptions, JSON-LD, counters, BibTeX
 # ---------------------------------------------------------------------------
 
 _DATA_TARGET_RE = re.compile(r'data-target="(\d+)"')
@@ -769,17 +803,27 @@ def landing_expected(surface_counts, component_counts) -> dict[str, int | str]:
     }
 
 
+#: The pages of the website; each one describes the published package.
+SITE_PAGES = [
+    "docs/index.html",
+    "docs/features.html",
+    "docs/developers.html",
+    "docs/get-started.html",
+    "docs/demo/index.html",
+]
+
+
 class TestLandingPageClaims:
-    def test_index_html_carries_no_stale_claims(self, landing_expected):
-        findings = scan_landing_page_claims(_read("docs/index.html"), landing_expected)
-        assert findings == [], "docs/index.html:\n  " + "\n  ".join(findings)
+    @pytest.mark.parametrize("page", SITE_PAGES)
+    def test_the_page_carries_no_stale_claims(self, page, landing_expected):
+        findings = scan_landing_page_claims(_read(page), landing_expected)
+        assert findings == [], f"{page}:\n  " + "\n  ".join(findings)
 
     def test_index_html_remains_scannable(self):
         """Anti-rot: the scanner must keep finding something to check on the
         live page — a restructure that removed all recognizable claims would
         otherwise leave the guard green while checking nothing."""
         text = _read("docs/index.html")
-        assert _DATA_TARGET_RE.search(text), "no data-target counters found"
         assert _SOFTWARE_VERSION_RE.search(text), "no JSON-LD softwareVersion"
         assert _claims(text, "skills"), "no recognizable skills claim"
 

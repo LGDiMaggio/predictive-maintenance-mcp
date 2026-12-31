@@ -88,6 +88,7 @@ from predictive_maintenance_mcp.diagnostics.bearing_analyzer import (
     check_bearing_fault_peak,
     check_frequency_set,
 )
+from predictive_maintenance_mcp.diagnostics.bearing_claims import counts_as_finding
 from tools.audit.report import KNOWN_DEFECT_PREFIX
 
 #: Sampling rate of the synthetic 6205 scenarios (the CWRU drive-end rate).
@@ -623,13 +624,18 @@ class TestStatementsAndActions:
                 anomaly_model_name=NO_MODEL,
             )
             actions = _actions_matching(BEARING_MAINTENANCE, result["recommendations"])
-            if result["evidence_strength"] != "none" or actions:
-                wrong.append((result["evidence_strength"], actions))
+            # The grade counts the ISO zone only, so the claim is read for a finding.
+            claim = result["bearing_faults"]["claim"]
+            finding = counts_as_finding(claim)
+            if finding or result["evidence_strength"] != "none" or actions:
+                wrong.append(
+                    (claim["conditions"], result["evidence_strength"], actions)
+                )
 
         assert not wrong, (
-            f"white noise with bearing 6205 gave fault evidence or a bearing "
-            f"maintenance action on {len(wrong)} of {PIPELINE_NOISE_RECORDS} "
-            f"records: {wrong[:3]}"
+            f"white noise with bearing 6205 gave a bearing finding, a grade or a "
+            f"bearing maintenance action on {len(wrong)} of "
+            f"{PIPELINE_NOISE_RECORDS} records: {wrong[:3]}"
         )
 
     @pytest.mark.parametrize("family", list(FAULT_FREE))
@@ -711,6 +717,7 @@ class TestStatementsAndActions:
         assert mfpt_baseline["bearing_faults"]["claim"]["conditions"] != [
             "single_record"
         ]
+        assert not counts_as_finding(mfpt_baseline["bearing_faults"]["claim"])
         assert mfpt_baseline["evidence_strength"] == "none"
         assert not _actions_matching(
             BEARING_MAINTENANCE, mfpt_baseline["recommendations"]

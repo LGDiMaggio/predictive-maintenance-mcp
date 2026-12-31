@@ -2,7 +2,7 @@
 
 This guide explains how to use the Predictive Maintenance MCP Server with **[Ollama](https://ollama.com/)**, so that the server and the language model both run on your own computer. Offline operation of this setup has not been verified end to end.
 
-> **Why Ollama?** All signal data stays on your machine. No API keys needed. Full privacy for sensitive industrial data.
+> **Why Ollama?** The model runs on your computer, so signals and results do not go to a hosted model, and you need no API key.
 
 ---
 
@@ -32,7 +32,7 @@ ollama list
 
 ## Step 2: Connect via an MCP Client
 
-Ollama itself does not natively speak the MCP protocol. You need an **MCP client** that can bridge Ollama's API with MCP servers. None of the options below has been verified end to end with this server.
+Ollama itself does not support MCP. You need an **MCP client** that connects Ollama's API to MCP servers. None of the options below has been verified end to end with this server.
 
 ### Option A: Open WebUI
 
@@ -76,70 +76,64 @@ If you use [Claude Code](https://docs.anthropic.com/en/docs/claude-code) with Ol
 
 ### Option C: Custom Python Client
 
-For programmatic access, use the MCP Python SDK directly with Ollama's OpenAI-compatible API:
+For programmatic access, use the MCP Python SDK with Ollama's chat API. This example offers the model four tools, sends one request and runs the tool calls the model asks for:
 
 ```python
 import asyncio
 import json
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-import httpx
+import os
+import sys
+import urllib.request
+
+from mcp import Client
+from mcp.client.stdio import StdioServerParameters, stdio_client
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen2.5:14b"
+TOOLS = {"list_signals", "load_signal", "analyze_statistics", "assess_severity"}
+
+
+def chat(messages, tools):
+    body = json.dumps({"model": MODEL, "messages": messages, "tools": tools, "stream": False})
+    request = urllib.request.Request(
+        OLLAMA_URL, data=body.encode("utf-8"), headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)["message"]
+
 
 async def main():
-    # Connect to MCP server
-    server_params = StdioServerParameters(
-        command="python",
-        args=["-m", "predictive_maintenance_mcp"]
+    server = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "predictive_maintenance_mcp"],
+        env=dict(os.environ),  # passes on PDM_PROJECT_DIR, if you set it
     )
-    
-    async with stdio_client(server_params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            
-            # List available tools
-            tools = await session.list_tools()
-            
-            # Convert MCP tools to Ollama format
-            ollama_tools = []
-            for tool in tools.tools:
-                ollama_tools.append({
-                    "type": "function",
-                    "function": {
-                        "name": tool.name,
-                        "description": tool.description,
-                        "parameters": tool.inputSchema
-                    }
-                })
-            
-            # Chat with Ollama
-            messages = [
-                {"role": "user", "content": "List available vibration signals"}
-            ]
-            
-            response = httpx.post(OLLAMA_URL, json={
-                "model": MODEL,
-                "messages": messages,
-                "tools": ollama_tools,
-                "stream": False
-            })
-            
-            result = response.json()
-            
-            # Handle tool calls from Ollama
-            if result["message"].get("tool_calls"):
-                for call in result["message"]["tool_calls"]:
-                    tool_result = await session.call_tool(
-                        call["function"]["name"],
-                        arguments=call["function"]["arguments"]
-                    )
-                    print(f"Tool: {call['function']['name']}")
-                    print(f"Result: {tool_result.content}")
+    async with Client(stdio_client(server)) as client:
+        listed = await client.list_tools()
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.input_schema,
+                },
+            }
+            for tool in listed.tools
+            if tool.name in TOOLS
+        ]
+        reply = chat([{"role": "user", "content": "List available vibration signals"}], tools)
+        for call in reply.get("tool_calls") or []:
+            name, arguments = call["function"]["name"], call["function"]["arguments"]
+            result = await client.call_tool(name, arguments)
+            print(f"Tool: {name}")
+            print(f"Result: {result.content}")
+
 
 asyncio.run(main())
 ```
+
+For other tools, and for using the server without a model, see [Use It in Your Own Agent](USE_IN_YOUR_AGENT.md).
 
 ---
 
@@ -205,8 +199,8 @@ Analyze statistics for real_train/baseline_1.csv
 ## Security Note
 
 Running everything locally (Ollama + MCP server) means:
-- **Signals and analysis results stay on your network**: ideal for proprietary industrial data
-- **No API keys** — no cloud dependency
+- **Signals and analysis results stay on your network**
+- **No API keys** and no cloud service are needed
 - **Local execution**: the server and the model run on your computer. Offline operation has not been verified end to end, and interactive HTML reports load their charting library from a public CDN when opened
 
 See [SECURITY.md](../SECURITY.md) for the full privacy architecture.

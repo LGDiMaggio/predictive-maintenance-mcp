@@ -2,20 +2,7 @@
 
 ## Which Version to Install
 
-No published version has every tool the plugin's workflows need yet, so install the server from the `main` branch: follow the [Quick Start in the README](README.md#quick-start), or [From Source](#from-source) below. The changes on `main` are listed under Unreleased in the [CHANGELOG](CHANGELOG.md).
-
-An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
-
-### Version 0.13.0 from PyPI
-
-> **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
-
-Version 0.13.0 has these further limits:
-
-- The package does not include the bearing catalog, so a catalog search by bearing model finds nothing.
-- The tools listed under Unreleased in the [CHANGELOG](CHANGELOG.md), among them the asset health ledger and the signal import, are not in it.
-- The bearing workflows of the Claude Code plugin relay no bearing fault type and no bearing assessment from it.
-- Run version 0.13.0 over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
+Version 0.14.0 has every tool the plugin's workflows need. Install it from PyPI:
 
 ```bash
 pip install predictive-maintenance-mcp
@@ -28,6 +15,21 @@ predictive-maintenance-mcp
 ```
 
 > **Note**: The PyPI package and the source archives (ZIP or tarball) generated from this revision do not include sample data. Clone the repository (see below) if you need the bundled vibration signals.
+
+To upgrade an existing installation, upgrade its dependencies too: `pip install --upgrade --upgrade-strategy eager predictive-maintenance-mcp`, or install into a new environment.
+
+On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+
+### Versions 0.13.0 and 0.13.1
+
+> **Notice for users of versions 0.13.0 and 0.13.1.** In versions 0.13.0 and 0.13.1, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. In version 0.14.0, a check on a single record names no single fault type, and the maintenance recommendations contain no bearing replacement.
+
+These versions have further limits:
+
+- The package does not include the bearing catalog, so a catalog search by bearing model finds nothing.
+- They lack the tools first published with version 0.14.0, among them the asset health ledger and the signal import.
+- The bearing workflows of the Claude Code plugin relay no bearing fault type and no bearing assessment from them.
+- Run version 0.13.0 over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
 
 ---
 
@@ -180,7 +182,7 @@ All optional.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `PDM_PROJECT_DIR` | auto-detected: the current directory when it holds `data/signals/`, else the directory above the installed package when that does (an editable install), else the current directory | Project root: where `data/`, `models/`, `reports/` and `resources/` live. Set it for a non-editable install, whatever the venv location; without it the server looks for the data in the directory it was launched from. It also keeps the relative file locations recorded in the asset ledger valid across restarts, whatever directory the server is launched from. |
+| `PDM_PROJECT_DIR` | auto-detected: the current directory when it holds `data/signals/`, else the directory above the installed package when that does (an editable install), else the current directory | Project root: where `data/`, `models/`, `reports/` and `resources/` live. Set it for a non-editable install, whatever the venv location; without it the server looks for the data in the directory it was launched from. It also keeps the relative file locations recorded in the asset ledger valid across restarts, whatever directory the server is launched from. If it is set to a folder that does not exist, the server does not start and says why. An earlier version did not stop in this case: it used the folder it was started in, or the clone for an editable install, so the signals, reports and asset history it wrote then are in that folder. |
 | `PMM_LEDGER_DIR` | `data/ledger` under the project root | Directory of the asset health ledger: append-only JSON Lines, one file per asset. Use a local, non-synced path. The server creates it at startup and warns when it is not writable or lies under OneDrive, Dropbox or iCloud Drive, where a sync client can lock the files or replace them with stale copies. Read at each call. |
 | `PMM_MAX_SIGNAL_SIZE` | `500000000` (500 MB) | Size cap in bytes for raw binary loads, checked before a byte is read. Read at each call. |
 | `PMM_SIGNAL_CACHE_GB` | `10` | Memory cap of the in-memory signal repository, in GB. |
@@ -188,6 +190,53 @@ All optional.
 | `MCP_TRANSPORT`, `MCP_HOST`, `MCP_PORT` | `stdio`, `127.0.0.1`, `8000` | Transport settings; the CLI options take precedence. See [DEPLOYMENT.md](docs/DEPLOYMENT.md). |
 
 A backup of the ledger is a copy of its directory. Deleting the history of one asset means deleting its `<asset_id>.jsonl` file while the server is stopped; events inside a file are never removed individually.
+
+---
+
+## For Claude Code Users
+
+The [plugin](plugin/README.md) adds skills, commands and agents. It does not install or register the server, so do that once.
+
+1. Clone the repository and install the server. You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+   ```bash
+   git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
+   cd predictive-maintenance-mcp
+   uv sync --locked
+   ```
+
+2. In the same folder, register the server under the name `predictive-maintenance`. The plugin's agent finds the tools only under that name.
+
+   Windows (PowerShell):
+
+   ```powershell
+   claude mcp add --scope user predictive-maintenance "$PWD\.venv\Scripts\predictive-maintenance-mcp.exe" -e "PDM_PROJECT_DIR=$PWD"
+   ```
+
+   macOS and Linux (not yet tested there):
+
+   ```bash
+   claude mcp add --scope user predictive-maintenance "$PWD/.venv/bin/predictive-maintenance-mcp" -e "PDM_PROJECT_DIR=$PWD"
+   ```
+
+3. Start `claude` in the same folder, confirm that you trust the folder, and type `/mcp`. It should show `predictive-maintenance` as connected.
+
+4. Install the plugin. In the same session, type these two lines, one at a time:
+
+   ```text
+   /plugin marketplace add ./
+   /plugin install predictive-maintenance@predictive-maintenance-marketplace
+   ```
+
+   If Claude Code asks for a scope, choose the user scope, so that the plugin works in every folder, like the server. If it asks you to run `/reload-plugins`, do that. The plugin's commands, such as `/predictive-maintenance:pm-screen`, exist only after this step.
+
+**Failed to connect?** The first start after installing or restarting the computer can take longer than the 30 seconds Claude Code waits. Choose the server in `/mcp`, then Reconnect. To give it more time, set `MCP_TIMEOUT` in the terminal before you start Claude Code: `$env:MCP_TIMEOUT = "120000"` in PowerShell, `export MCP_TIMEOUT=120000` in Bash.
+
+**"Connection closed"?** The server stopped at start, for example because `PDM_PROJECT_DIR` names a folder that does not exist. Claude Code keeps the reason in its log for the server. On Windows, open `%LOCALAPPDATA%\claude-cli-nodejs\Cache`, then the folder named after the one you started `claude` in, then `mcp-logs-predictive-maintenance`.
+
+**Slow first answer?** The server loads its libraries before the first analysis after a start, which can take half a minute or more. Later analyses do not wait for this.
+
+What each version of the server can run: see [Server versions](plugin/README.md#server-versions).
 
 ---
 
@@ -220,16 +269,16 @@ pytest tests/test_real_data.py -v
 ### Code Quality Checks
 ```bash
 # Format code
-black src tests
+black src tests benchmarks tools
 
 # Check formatting
-black --check src tests
+black --check src tests benchmarks tools
 
 # Lint code
-flake8 src --max-line-length=120
+flake8 src tests benchmarks --select=E9,F63,F7,F82
 
 # Type check
-mypy src --ignore-missing-imports
+python tools/check_mypy_baseline.py
 ```
 
 ---
@@ -314,7 +363,7 @@ python validate_server.py
 - `scikit-learn>=1.7.2` - Machine learning
 - `plotly>=5.24.0` - Interactive visualizations
 - `pydantic>=2.12.0` - Data validation
-- `pypdf>=4.0` - PDF text extraction
+- `pypdf>=7.3.1` - PDF text extraction
 
 ### Optional Extras
 
@@ -346,6 +395,10 @@ pip install predictive-maintenance-mcp[full]
 | `full` | All of the above | Install all optional features at once. |
 
 > **Note**: `vector-search` pulls in PyTorch (~2 GB). For lightweight installs, skip it — TF-IDF keyword search works well for technical documentation.
+>
+> **Downloads**: the first semantic search downloads the search model, `all-MiniLM-L6-v2`, from the Hugging Face Hub. From version 5.25, transformers can also download compiled code for a model and run it. The server keeps that off by setting `USE_HUB_KERNELS=NO`; to allow it, set `USE_HUB_KERNELS=YES` in the server's environment. The setting does not stop the download of the search model.
+>
+> This is a precaution. With transformers 5.25.1 and 5.27.1, on a simulated graphics card and with all connections blocked, document search asked for no compiled code, with or without the setting. It was not checked on a real graphics card.
 
 ### Development Dependencies
 - `pytest>=8.0.0` - Testing

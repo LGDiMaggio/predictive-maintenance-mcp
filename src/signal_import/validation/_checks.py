@@ -26,7 +26,7 @@ from .. import statements as st
 from ..inspection import _classify_unit, _unit_text
 from ..attestation import MAX_EXCLUSIONS
 from ..region_audit import BlockTally, ExcludedBlock, RegionAudit, three_significant
-from ._common import _ASK, _Run, _decimal, _delimiter_words, _printed
+from ._common import _ASK, _Run, _citation, _decimal, _delimiter_words, _printed
 from ._evidence import (
     _Evidence,
     _Preamble,
@@ -373,6 +373,58 @@ def _check_value_bases(
             f"earlier import of these bytes that used the same.",
             field_path=path,
         )
+
+
+_NOMINAL_REMEDY = (
+    "State 'nominal', or state the speed itself with the basis 'user_stated' for "
+    "'defaults.rpm'."
+)
+
+
+def _check_speed_origin(run: _Run, prior: _Prior) -> None:
+    """A speed accepted from an earlier import comes from wherever that
+    import took it, through every earlier import it cites in turn.
+
+    The configuration refuses a source other than ``nominal`` for a speed
+    accepted from a measurement point's declaration, which holds the point's
+    nominal speed. That rule follows the value: when an earlier import took
+    the speed from a point declaration, citing that import does not make the
+    speed anything else. When the import records do not show where the
+    earlier import took it, the source is refused too, never accepted.
+    """
+    stated = run.attestation.get("speed_reference")
+    entry = run.basis("defaults.rpm")
+    if (
+        stated is None
+        or stated["source"] == "nominal"
+        or entry is None
+        or entry["basis"] != "user_accepted_prior_value"
+    ):
+        return
+    origins = prior.speed_origins(entry["import_id"])
+    if origins is not None and "point_declaration" not in origins:
+        return
+    opening = (
+        f"The speed reference states the source '{stated['source']}', but "
+        f"the shaft speed is accepted from an earlier import ({_citation(entry)})"
+    )
+    if origins is None:
+        found = (
+            f"{opening}, and the import records read in this validation do not "
+            f"show where that import took it, so it may be a measurement point's "
+            f"nominal speed."
+        )
+    else:
+        found = (
+            f"{opening} that took it from a measurement point's declaration, "
+            f"which holds the point's nominal speed."
+        )
+    run.issue(
+        "basis_mismatch",
+        "invalid",
+        f"{found} {_NOMINAL_REMEDY}",
+        field_path="defaults.rpm",
+    )
 
 
 def _channel_basis_problem(

@@ -43,6 +43,7 @@ yielded commands before any "found nothing" from them is believed.
 import ast
 import importlib
 import importlib.util
+import json
 import re
 import shlex
 import tomllib
@@ -1567,3 +1568,66 @@ class TestEnvironmentVariables:
             "PMM_BARE",
             "PMM_MAPPED",
         ]
+
+
+# ---------------------------------------------------------------------------
+# Registering the server in Claude Code
+# ---------------------------------------------------------------------------
+
+
+def test_the_claude_code_registration_lines_are_usable_as_written():
+    """``claude mcp add`` runs in the reader's shell, where nothing here can
+    execute it. The name must be the one the plugin's agent calls the tools
+    under, and the line must carry no ``--``: PowerShell drops it before the
+    npm wrapper of Claude Code sees it, so any argument after it is refused."""
+    text = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    scripts = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    (script,) = scripts["project"]["scripts"]
+
+    lines = re.findall(r"^ *(claude mcp add .+)$", text, flags=re.MULTILINE)
+
+    assert len(lines) == 2
+    for line, command in zip(lines, (f"{script}.exe", script)):
+        tokens = shlex.split(line.replace("\\", "/"))
+        assert tokens[3:6] == ["--scope", "user", "predictive-maintenance"]
+        assert tokens[6].rsplit("/", 1)[-1] == command
+        assert tokens[7:] == ["-e", "PDM_PROJECT_DIR=$PWD"]
+
+
+def test_both_documents_say_that_the_plugin_does_not_register_the_server():
+    install = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    plugin = (REPO_ROOT / "plugin" / "README.md").read_text(encoding="utf-8")
+
+    assert "## For Claude Code Users" in install.splitlines()
+    assert "It does not install or register the server" in install
+    assert "The plugin does not install or register the server." in plugin
+    assert "/blob/main/INSTALL.md#for-claude-code-users" in plugin
+
+
+@pytest.mark.parametrize("document", ["INSTALL.md", "plugin/README.md"])
+def test_the_lines_that_install_the_plugin_from_the_clone_can_work(document):
+    """Claude Code refuses a bare ``.`` as a marketplace, and a folder that has
+    no marketplace file. The install line must name a plugin of that file."""
+    text = (REPO_ROOT / document).read_text(encoding="utf-8")
+    sources = re.findall(r"^ */plugin marketplace add (\S+)$", text, flags=re.MULTILINE)
+    installs = re.findall(r"^ */plugin install (\S+)$", text, flags=re.MULTILINE)
+
+    local = [source for source in sources if source.startswith(".")]
+
+    assert local
+    assert installs
+    for source in local:
+        assert source.startswith("./"), source
+        path = REPO_ROOT / source / ".claude-plugin" / "marketplace.json"
+        market = json.loads(path.read_text(encoding="utf-8"))
+        offered = {f"{plugin['name']}@{market['name']}" for plugin in market["plugins"]}
+        assert set(installs) <= offered
+
+
+def test_the_plugin_commands_named_in_the_guide_exist():
+    text = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    commands = re.findall(r"`/predictive-maintenance:([\w-]+)`", text)
+
+    assert commands
+    for command in commands:
+        assert (REPO_ROOT / "plugin" / "commands" / f"{command}.md").is_file(), command

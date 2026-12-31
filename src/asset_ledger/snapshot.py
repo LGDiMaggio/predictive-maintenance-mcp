@@ -22,7 +22,19 @@ change the numbers; the golden tripwire
 without a bump. Data-dependent values (the envelope band resolved from the
 sampling rate, the number of samples) live in the informative ``effective``
 block, outside the key, so lineages never fragment by file. Package and
-library versions are provenance, not key.
+library versions are provenance, not key. The two keys
+``envelope_line_amplitude`` and ``envelope_line_reading`` of a bearing label
+were added without a version step, because no number recorded before
+changes: a snapshot recorded before them simply does not hold them, and
+since a snapshot id is never written twice an earlier measurement keeps that
+snapshot without them. A further snapshot of an earlier measurement holds
+them like any new snapshot: re-processing writes one when the measurement
+has none for the current lineage and the current declared context (after a
+change of that context, for instance), and so does a load with a corrected
+declaration. The earlier snapshot stays. A 1x amplitude that no bin of the
+spectrum covers is an absent block, also without a version step, because no
+measured number changes: a snapshot recorded before holds it as amplitude 0.0
+with ``bins_searched`` 0, which :func:`unread_one_x_reason` recognises.
 
 Context digest. ``context_digest`` hashes the RESOLVED inputs of the
 snapshot (rpm and its source, bearing or fault orders, machine group and
@@ -60,9 +72,13 @@ from ..signal_acquisition.import_config import is_raw_declaration
 from ..signal_acquisition.measurement import VALID_DIRECTIONS
 from ..signal_processing.features import extract_time_domain_features
 from ..signal_processing.spectral import (
+    HANN_WINDOW,
+    LINE_INTERPOLATED,
     amplitude_near_frequency,
     amplitude_spectrum,
+    envelope_amplitude_scale,
     envelope_spectrum_arrays,
+    estimate_lines,
     resolve_envelope_band,
     select_leading_segment,
 )
@@ -123,6 +139,12 @@ SNAPSHOT_BLOCKS: tuple[str, ...] = ("one_x", "bearing", "iso")
 #: :func:`~..signal_processing.spectral.resolve_envelope_band`".
 ENVELOPE_BAND_DEFAULT = "default"
 
+#: The ``envelope_line_reading`` of a line amplitude that was interpolated
+#: between frequency bins. Any other reading holds the amplitude of the
+#: largest bin, which for a single line can be up to 15 % below the line;
+#: a tested window that holds no bin has no reading and amplitude 0.
+ENVELOPE_LINE_INTERPOLATED = LINE_INTERPOLATED
+
 #: Length of every identifier derived here: the first 16 hex of a SHA-256.
 _ID_HEX_CHARS = 16
 
@@ -131,6 +153,15 @@ _RPM_REMEDY = (
     'declare "rpm" in the "measurement" object of the companion and re-load the '
     "file, or declare nominal_rpm for the measurement point via "
     "declare_measurement_point and re-process"
+)
+
+#: Remedy of a 1x amplitude that no bin of the spectrum covers.
+_UNREAD_ONE_X_REMEDY = (
+    "check the declared shaft speed and the sampling rate, which must be above "
+    "twice the shaft frequency; if both are right, analyze_fft with a longer "
+    "segment_duration can read the line when the recording is longer than one "
+    "second, but the asset history does not store that value: re-loading or "
+    "re-processing does not add it"
 )
 
 #: Remedy for a computed fault frequency the analyzers refuse, keyed by where
@@ -569,6 +600,72 @@ def _missing(reason: str, remedy: str) -> dict[str, str]:
     return {"reason": reason, "remedy": remedy}
 
 
+def unread_one_x_reason(one_x: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Why a 1x block holds no measured amplitude, or None when it holds one.
+
+    Nothing was read when no bin of the spectrum lies in the window around the
+    shaft frequency: ``bins_searched`` is 0, and the amplitude 0.0 beside it is
+    not a measurement. An amplitude of 0.0 read from a bin is one.
+
+    Args:
+        one_x: The output of :func:`amplitude_near_frequency` for the shaft
+            frequency, or the ``one_x`` block of a recorded snapshot; None
+            for an absent block, whose reason is in ``missing``.
+    """
+    if not isinstance(one_x, Mapping) or one_x.get("bins_searched") != 0:
+        return None
+    return (
+        f"1x amplitude not read: no bin of the spectrum lies within "
+        f"{one_x['tolerance_pct']:g}% of the shaft frequency "
+        f"({one_x['target_hz']:g} Hz)"
+    )
+
+
+def _envelope_line(
+    env_freqs: np.ndarray,
+    env_mags: np.ndarray,
+    num_samples: int,
+    fs: float,
+    peak_hz: Optional[float],
+) -> tuple[float, Optional[str]]:
+    """The envelope line at one bin, as an amplitude of the signal.
+
+    The bin is the one :func:`amplitude_near_frequency` found: the strongest
+    of the tested window. It is read alone with :func:`estimate_lines`, the
+    way the baseline comparison of the bearing check reads a line, so the
+    value of a label does not depend on which other labels are tested.
+
+    Args:
+        env_freqs: Frequencies of the envelope spectrum (Hz).
+        env_mags: Its magnitudes, as :func:`envelope_spectrum_arrays` gives
+            them.
+        num_samples: Number of samples of the record the spectrum is of.
+        fs: Sampling frequency (Hz).
+        peak_hz: Frequency of the strongest bin of the tested window, a
+            value of *env_freqs* itself, or None when the window holds no
+            bin.
+
+    Returns:
+        The amplitude of the envelope oscillation in the unit of the signal
+        and the estimator's word for the reading (``SpectralLine.status``):
+        interpolated between frequency bins when the estimator can, else the
+        amplitude of the bin in that unit, for a single line a lower bound.
+        ``(0.0, None)`` when the window holds no bin: nothing was read.
+    """
+    if peak_hz is None:
+        return 0.0, None
+    peak = int(np.flatnonzero(env_freqs == peak_hz)[0])
+    (line,) = estimate_lines(
+        env_mags,
+        np.asarray([peak], dtype=int),
+        num_samples,
+        fs / num_samples,
+        HANN_WINDOW,
+        envelope_amplitude_scale(num_samples),
+    )
+    return float(line.amplitude), line.status
+
+
 def _bearing_block(
     signal: np.ndarray,
     fs: float,
@@ -586,7 +683,12 @@ def _bearing_block(
     with :func:`amplitude_near_frequency` at the line tested (2 x BSF for
     the rolling element) in the same window, on the SAME envelope spectrum
     the analyzer tested, so it exists for every label in every snapshot,
-    detected or not, and measures the line the state describes.
+    detected or not, and measures the line the state describes. It is the
+    largest bin of that window on the scale of the spectrum, which grows
+    with the number of samples. Beside it, ``envelope_line_amplitude`` is the
+    same bin read as a line (:func:`_envelope_line`): the amplitude of the
+    envelope oscillation in the unit of the signal, with
+    ``envelope_line_reading`` saying how it was read.
 
     Raises:
         ValueError: From the analyzers (empty or non-positive frequencies).
@@ -628,6 +730,9 @@ def _bearing_block(
         envelope = amplitude_near_frequency(
             env_freqs, env_mags, line_hz, policy.tolerance_pct
         )
+        line_amplitude, line_reading = _envelope_line(
+            env_freqs, env_mags, int(signal.size), fs, envelope["frequency_hz"]
+        )
         labels[label] = {
             "expected_hz": expected_hz,
             "line_frequency_hz": check["line_frequency_hz"],
@@ -640,6 +745,8 @@ def _bearing_block(
             "harmonics_detected": [dict(h) for h in check["harmonics_detected"]],
             "envelope_amplitude": float(envelope["amplitude"]),
             "envelope_peak_hz": envelope["frequency_hz"],
+            "envelope_line_amplitude": line_amplitude,
+            "envelope_line_reading": line_reading,
         }
     return {
         "source": targets["source"],
@@ -666,7 +773,8 @@ def compute_health_snapshot(
     * ``indicators`` always: rms, peak (``max(|max|, |min|)``), crest
       factor and kurtosis from :func:`extract_time_domain_features`, in the
       DECLARED unit (no conversion here; ``unit`` may be ``None``).
-    * ``one_x`` only with a resolved rpm: the largest amplitude within
+    * ``one_x`` only with a resolved rpm and a bin of the spectrum in the
+      window: the largest amplitude within
       ``one_x_tolerance_pct`` of the shaft frequency on the amplitude
       spectrum of the leading ``fft_segment_s`` seconds (the same spectrum
       ``analyze_fft`` reports by default, in the same convention: a
@@ -676,7 +784,11 @@ def compute_health_snapshot(
     * ``bearing`` only with a resolved rpm AND a catalog designation or
       declared fault orders; per label the analyzer verdict plus the
       envelope amplitude at the line tested (twice the ball spin frequency
-      for the rolling element).
+      for the rolling element): the largest bin of the tested window as the
+      envelope spectrum gives it (``envelope_amplitude``, which grows with
+      the number of samples) and that bin read as a line
+      (``envelope_line_amplitude``, the amplitude of the envelope
+      oscillation in the declared unit, with ``envelope_line_reading``).
     * ``iso`` only when the unit, the machine group and the support type
       are all declared, via :func:`assess_severity_raw`; the block records
       the DECLARED direction (never the ``"vertical"`` default of the older
@@ -801,7 +913,12 @@ def compute_health_snapshot(
         one_x = amplitude_near_frequency(
             freqs, mags, targets["shaft_hz"], resolved_policy.one_x_tolerance_pct
         )
-        one_x["unit"] = unit
+        unread = unread_one_x_reason(one_x)
+        if unread is None:
+            one_x["unit"] = unit
+        else:
+            one_x = None
+            missing["one_x"] = _missing(unread, _UNREAD_ONE_X_REMEDY)
 
         if catalog_problem is not None:
             missing["bearing"] = _missing(

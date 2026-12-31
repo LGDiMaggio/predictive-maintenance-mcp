@@ -2,17 +2,14 @@
 
 The advisory (``decision_support/advisory.py``) is meant to be the single
 author of single-acquisition verdicts, assessments and maintenance
-recommendations, with every other surface projecting what it wrote. Today two
-functions author them (``_synthesize_diagnosis`` behind
-``diagnose_vibration``, ``build_advisory`` behind
-``generate_diagnostic_report``), and for the same input their outputs
-diverge. Each divergence that rule already makes a defect is held here as a
+recommendations, with every other surface projecting what it wrote. The
+recommendations and the shaft-order statement have one author, and their
+parity is an ordinary test here. The verdict still has two
+(``_synthesize_diagnosis`` behind ``diagnose_vibration``, ``build_advisory``
+behind ``generate_diagnostic_report``), and for the same input they differ. A
+divergence that rule already makes a defect is held here as a
 ``pytest.mark.xfail(strict=True, raises=AssertionError)`` tripwire whose
-reason starts with ``audit-known-defect:``:
-
-- the recommended actions;
-- the verdict;
-- the shaft-order statement, which the report omits.
+reason starts with ``audit-known-defect:``: the verdict.
 
 Each predicate asserts parity only. Which wording, order, recommendation table
 or projection format is right is still open, and no predicate prefers one
@@ -35,7 +32,7 @@ import copy
 
 import pytest
 
-from _t2_matrix import (
+from _t2_matrix import (  # noqa: F401  (t2_sandbox is a pytest fixture)
     SAME_INPUT_CASES,
     SHAFT_ORDER_FIRST_WORDS,
     actions_agree,
@@ -57,11 +54,11 @@ def known_defect(short_id: str, text: str) -> str:
     return f"{KNOWN_DEFECT_PREFIX} {short_id}: {text}"
 
 
-#: Same-input cases where the two tools agree on the actions today (the
+#: Same-input cases where the two tools always agreed on the actions (the
 #: undeclared unit: both recommend the ISO refusal's remedy and nothing else).
-ACTIONS_AGREE_TODAY = ("undeclared_unit",)
-ACTIONS_DIVERGE_TODAY = tuple(
-    c for c in SAME_INPUT_CASES if c not in ACTIONS_AGREE_TODAY
+ACTIONS_ALWAYS_AGREED = ("undeclared_unit",)
+ACTIONS_ONCE_DIVERGED = tuple(
+    c for c in SAME_INPUT_CASES if c not in ACTIONS_ALWAYS_AGREED
 )
 
 #: Same-input cases where the diagnosis text already states the report's
@@ -81,14 +78,6 @@ SHAFT_ORDER_CASES = (
     "combined_defect",
 )
 
-ACTION_PARITY_DEFECT = known_defect(
-    "diagnosis-report-action-parity",
-    "for the same input diagnose_vibration and generate_diagnostic_report recommend "
-    "different actions, although one author is meant to write both: the pipeline's "
-    "synthesis keeps its own zone ladder (no action in zones A and B, its own wording "
-    "in C and D) and its own default action, while the advisory takes the "
-    "recommendation table's zone actions",
-)
 VERDICT_PARITY_DEFECT = known_defect(
     "diagnosis-report-verdict-parity",
     "diagnose_vibration's overall_diagnosis does not state the verdict "
@@ -97,16 +86,10 @@ VERDICT_PARITY_DEFECT = known_defect(
     "not-computed headline with its zone addendum) that the pipeline's synthesis "
     "never writes",
 )
-SHAFT_ORDER_DEFECT = known_defect(
-    "report-omits-shaft-order-statement",
-    "generate_diagnostic_report omits the shaft-order statement that "
-    "diagnose_vibration carries for the same input",
-)
 
 
 class TestActionParity:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=ACTION_PARITY_DEFECT)
-    @pytest.mark.parametrize("case_id", ACTIONS_DIVERGE_TODAY)
+    @pytest.mark.parametrize("case_id", ACTIONS_ONCE_DIVERGED)
     def test_both_tools_recommend_the_same_actions(
         self, case_id, t2_sandbox, monkeypatch
     ):
@@ -117,7 +100,7 @@ class TestActionParity:
             "report only": sorted(report - diagnosis),
         }
 
-    @pytest.mark.parametrize("case_id", ACTIONS_AGREE_TODAY)
+    @pytest.mark.parametrize("case_id", ACTIONS_ALWAYS_AGREED)
     def test_control_the_predicate_holds_where_the_tools_already_agree(
         self, case_id, t2_sandbox, monkeypatch
     ):
@@ -130,11 +113,11 @@ class TestActionParity:
         corrected["dv"]["recommendations"] = sorted(report_actions(corrected))
         assert actions_agree(corrected)
 
-    @pytest.mark.parametrize("case_id", ACTIONS_DIVERGE_TODAY)
+    @pytest.mark.parametrize("case_id", ACTIONS_ONCE_DIVERGED)
     def test_the_divergence_is_in_the_zone_and_default_actions_only(
         self, case_id, t2_sandbox, monkeypatch
     ):
-        """Why the tripwire fails today, case by case: every report action the
+        """Where the two could differ, case by case: every report action the
         diagnosis lacks is a zone action of the recommendation table (its
         evidence is the ISO statement alone), and the diagnosis adds at most one
         action of its own, never one of the report's other actions (bearing
@@ -181,7 +164,6 @@ class TestVerdictParity:
 
 
 class TestShaftOrderStatementParity:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=SHAFT_ORDER_DEFECT)
     @pytest.mark.parametrize("case_id", SHAFT_ORDER_CASES)
     def test_the_report_states_the_shaft_order_statement(
         self, case_id, t2_sandbox, monkeypatch
@@ -211,7 +193,7 @@ class TestShaftOrderStatementParity:
     def test_the_cases_are_exactly_those_whose_diagnosis_states_the_line(
         self, t2_sandbox, monkeypatch
     ):
-        """The tripwire's precondition, today: these cases, one statement each."""
+        """The parity test's precondition: these cases, one statement each."""
         counts = {
             case_id: run_case(case_id, t2_sandbox, monkeypatch)["dv"][
                 "overall_diagnosis"

@@ -37,7 +37,8 @@ Canonical form (schema ``pmm-text-import-config/1``)::
         "declared_by": "J. Engineer",
         "exclusions": [{"source_sha256": "<64 hex>", "import_id": "<64 hex>",
                         "first_line": 2, "last_line": 101, "rows": 100,
-                        "reason": "warm-up before the run"}]
+                        "reason": "warm-up before the run"}],
+        "speed_reference": {"source": "measured", "accuracy_pct": "0.5"}
       }
     }
 
@@ -45,6 +46,14 @@ Canonical form (schema ``pmm-text-import-config/1``)::
 rows the data range leaves out, so a configuration without one keeps its
 canonical form and its ``import_digest``. It enters the digest, never the
 ``import_id`` it is bound to.
+
+``speed_reference`` is present only when the configuration gives it, for the
+same reason. It states where the shaft speed in ``defaults.rpm`` comes from
+(``measured`` during this recording, ``nominal`` or ``estimated``) and,
+optionally, its accuracy: the stated uncertainty of that speed, plus or minus
+that many percent of its value. The import records what is stated and does
+not verify it: nothing here derives either value or changes the speed, and no
+diagnosis reads them. It enters the digest, never the ``import_id``.
 
 A basis names the user's act, never the server's or the assistant's: a value
 the file states, the data derive, an earlier import or the point declaration
@@ -55,6 +64,7 @@ basis that arrives as an MCP tool argument is recorded as caller-asserted:
 it states what the caller claimed, never who the caller is.
 """
 
+import decimal
 import re
 from collections.abc import Mapping
 from typing import Any, Optional
@@ -66,6 +76,7 @@ from ..signal_acquisition.import_config import (
     InterpretationError,
     InterpretationProblem,
     is_import_id,
+    normalize_decimal,
     normalize_interpretation,
 )
 from ..signal_acquisition.measurement import validate_free_text
@@ -83,6 +94,9 @@ __all__ = [
     "BASIS_CITATIONS",
     "OVERRIDABLE_FIELDS",
     "MAX_EXCLUSIONS",
+    "SPEED_SOURCES",
+    "MAX_SPEED_ACCURACY_PCT",
+    "SPEED_ACCURACY_BOOLEAN_PROBLEM",
     "ConfigurationError",
     "parse_field",
     "is_caller_asserted",
@@ -177,7 +191,33 @@ OVERRIDABLE_FIELDS: tuple[str, ...] = (
     "defaults.acquired_at",
 )
 
-_ATTESTATION_FIELDS = ("schema", "bases", "overrides", "declared_by", "exclusions")
+#: What a configuration may state about where its shaft speed comes from:
+#: measured during this recording, the machine's nominal speed, or an
+#: estimate.
+SPEED_SOURCES: tuple[str, ...] = ("measured", "nominal", "estimated")
+
+#: Largest accuracy a speed reference may state: the uncertainty of the speed,
+#: plus or minus that many percent of its value. The import layer has no other
+#: percentage, so the bound is the plain one: above 0 and at most 100.
+MAX_SPEED_ACCURACY_PCT = 100
+
+#: What a refusal says of an accuracy given as a boolean, after the name of
+#: the field. The MCP input model says the same before it reads the value as
+#: a number, so a client is told what it sent.
+SPEED_ACCURACY_BOOLEAN_PROBLEM = (
+    'is a boolean: pass a decimal string such as "0.5", or leave accuracy_pct '
+    "out to state no accuracy"
+)
+
+_ATTESTATION_FIELDS = (
+    "schema",
+    "bases",
+    "overrides",
+    "declared_by",
+    "exclusions",
+    "speed_reference",
+)
+_SPEED_REFERENCE_FIELDS = ("source", "accuracy_pct")
 _EXCLUSION_FIELDS = (
     "source_sha256",
     "import_id",
@@ -651,6 +691,109 @@ def _normalize_exclusions(
     return sorted(kept, key=lambda item: (item["first_line"], item["last_line"]))
 
 
+def _normalize_speed_reference(
+    given: object,
+    path: str,
+    interpretation: Optional[Mapping[str, Any]],
+    bases: Mapping[str, Mapping[str, Any]],
+    problems: _Problems,
+) -> Optional[dict[str, Any]]:
+    """The speed reference of an attestation, or None when none is given.
+
+    It states the source of the shaft speed in ``defaults.rpm`` and,
+    optionally, its accuracy: the stated uncertainty of that speed, plus or
+    minus that many percent of its value (a decimal string above 0 and at
+    most :data:`MAX_SPEED_ACCURACY_PCT`, with no default). It is refused
+    without a ``defaults.rpm`` to describe, and a speed accepted from the
+    measurement point's declaration, which holds the point's nominal speed,
+    can only be ``nominal``. Validation applies the same rule to a speed
+    accepted from an earlier import, which this pure function cannot read.
+    Nothing is derived: an absent accuracy stays absent."""
+    if given is None:
+        return None
+    if not isinstance(given, Mapping):
+        problems.add(
+            path,
+            f"is {_shown(given)}: pass an object with the keys "
+            f"{list(_SPEED_REFERENCE_FIELDS)}",
+        )
+        return None
+    for key in given:
+        if key not in _SPEED_REFERENCE_FIELDS:
+            problems.add(
+                path,
+                f"has the unknown key {_shown(key)}: the allowed keys are "
+                f"{list(_SPEED_REFERENCE_FIELDS)}",
+                kind="unknown_key",
+            )
+    if interpretation is not None and interpretation["defaults"]["rpm"] is None:
+        problems.add(
+            path,
+            "describes a shaft speed, but the interpretation sets no defaults.rpm: "
+            "set defaults.rpm to the speed it describes, or remove speed_reference",
+        )
+    source = given.get("source")
+    if source is None:
+        problems.add(
+            f"{path}.source",
+            "is required: state 'measured', 'nominal' or 'estimated'",
+            kind="missing",
+        )
+    elif not isinstance(source, str) or source not in SPEED_SOURCES:
+        problems.add(
+            f"{path}.source",
+            f"{_shown(source)} is not one of {list(SPEED_SOURCES)}: state whether "
+            f"the speed was measured during this recording, is the machine's "
+            f"nominal speed, or is an estimate",
+        )
+        source = None
+    elif (
+        source != "nominal"
+        and (bases.get("defaults.rpm") or {}).get("basis")
+        == "user_accepted_point_value"
+    ):
+        problems.add(
+            f"{path}.source",
+            f"{_shown(source)} cannot describe a speed accepted from the "
+            f"measurement point's declaration, which holds the point's nominal "
+            f"speed: state 'nominal', or state the speed itself with the basis "
+            f"'user_stated' for 'defaults.rpm'",
+        )
+        source = None
+    accuracy: Optional[str] = None
+    accuracy_path = f"{path}.accuracy_pct"
+    if isinstance(given.get("accuracy_pct"), bool):
+        # A boolean is not a number: it gets its own words, not the ones the
+        # decimal rule has for a JSON number.
+        problems.add(accuracy_path, SPEED_ACCURACY_BOOLEAN_PROBLEM)
+    elif given.get("accuracy_pct") is not None:
+        try:
+            accuracy = normalize_decimal(
+                given["accuracy_pct"], field="speed_reference.accuracy_pct"
+            )
+        except ValueError as exc:
+            text, truncated = escape_file_text(str(exc), cap=600)
+            problems.add(
+                accuracy_path, f"is refused: {text}{'...' if truncated else ''}"
+            )
+        else:
+            stated = decimal.Decimal(accuracy)
+            if stated <= 0:
+                problems.add(
+                    accuracy_path, f"{_shown(accuracy)} must be greater than zero"
+                )
+            elif stated > MAX_SPEED_ACCURACY_PCT:
+                problems.add(
+                    accuracy_path,
+                    f"{_shown(accuracy)} is over {MAX_SPEED_ACCURACY_PCT}: state the "
+                    f"uncertainty of the shaft speed as plus or minus a percentage "
+                    f"of its value, above 0 and at most {MAX_SPEED_ACCURACY_PCT}",
+                )
+    if source is None:
+        return None
+    return {"source": source, "accuracy_pct": accuracy}
+
+
 def _normalize_attestation(
     value: object,
     interpretation: Optional[Mapping[str, Any]],
@@ -715,6 +858,13 @@ def _normalize_attestation(
     exclusions = _normalize_exclusions(
         value.get("exclusions"), f"{path}.exclusions", problems
     )
+    speed_reference = _normalize_speed_reference(
+        value.get("speed_reference"),
+        f"{path}.speed_reference",
+        interpretation,
+        bases,
+        problems,
+    )
     canonical: dict[str, Any] = {
         "schema": ATTESTATION_SCHEMA,
         "bases": dict(sorted(bases.items())),
@@ -725,6 +875,11 @@ def _normalize_attestation(
         # Absent when empty, so every configuration without acknowledgments
         # keeps its canonical attestation and its import_digest.
         canonical["exclusions"] = exclusions
+    if speed_reference is not None:
+        # Absent when not given, for the same reason: a configuration that
+        # states no speed reference keeps its canonical attestation, its
+        # import_digest and what its import records.
+        canonical["speed_reference"] = speed_reference
     return canonical
 
 
@@ -746,8 +901,14 @@ def normalize_configuration(configuration: object) -> dict[str, Any]:
             vocabulary or without the citation it requires, an import profile
             basis (not offered in this version), a field path outside the
             grammar or naming a value the interpretation does not hold, an
-            override on a field that takes none or without a reason, and
-            free text the measurement contract's single rule refuses.
+            override on a field that takes none or without a reason, a
+            speed reference without a ``defaults.rpm``, with a source outside
+            :data:`SPEED_SOURCES`, with an accuracy that is not a decimal
+            string above 0 and at most :data:`MAX_SPEED_ACCURACY_PCT`, or
+            that calls a speed accepted from the point declaration anything
+            but ``nominal`` (validation extends this to a speed accepted from
+            an earlier import), and free text the measurement contract's
+            single rule refuses.
     """
     problems = _Problems()
     if not isinstance(configuration, Mapping):

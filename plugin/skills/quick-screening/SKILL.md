@@ -50,6 +50,11 @@ and fill in the names:
   answered in a form this workflow does not expect, so I did not use that
   result. The connected server may be a different version." Where this file
   says what to do with an older server's result, do that instead.
+- **The tools are listed twice, under two server names:** "The
+  predictive-maintenance server is registered twice, by the plugin and by
+  hand, so I see each of its tools twice. Remove the one you registered by
+  hand with `claude mcp remove predictive-maintenance`, then restart Claude
+  Code." Until then, use only the tools of the server the plugin started.
 
 Never work out, estimate or imitate what a missing tool would have returned,
 and never use a tool of another server in its place, even one with the same
@@ -86,8 +91,10 @@ identify no fault and are not a health verdict.
 Call `analyze_fft(signal_id="<id>")`.
 
 Report:
-- Peak frequency and magnitude
-- Top 3 spectral peaks (frequency + magnitude)
+- The strongest listed spectral peaks, up to 3 (highest `magnitude_db`):
+  frequency, and the amplitude each peak's `note` states, with its unit and
+  any limit the note gives. An older server leaves `note` empty: give
+  `magnitude_db` instead
 - Any obvious harmonic patterns
 
 A strongest line at 1x or 2x, or a harmonic series, names no fault on its own.
@@ -97,10 +104,12 @@ attributes no fault. It is optional and not part of the screening card.
 
 ### Step 4 — ISO Severity Assessment
 
-Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>")`.
+Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`.
+Values in angle brackets are placeholders, not your machine's values: the notes
+below say where each comes from and when to leave it out.
 
 Report:
-- RMS velocity in mm/s
+- RMS velocity in mm/s, and the shaft speed used (`operating_speed_rpm`)
 - The zone (A, B, C or D) with its `zone_description`, as returned
 
 If the assessment is refused, relay its reason and remedy as returned, and
@@ -109,13 +118,21 @@ give no zone, zone action or verdict in its place.
 Notes:
 - Pass machine_group (1 = large >300 kW, 2 = medium 15-300 kW) and
   support_type (rigid or flexible) as the user states them; `assess_severity`
-  does not read a declared measurement point. When they were not stated,
+  takes neither from a declared measurement point. When they were not stated,
   leave them out and say that the zone uses the default group 2 / rigid.
+- Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+  or as `get_signal_info` reports it. When neither gives one, leave it out:
+  from server version 0.14.0, the server then uses a speed declared for the
+  measurement point, if there is one. If you left it out and the result gives
+  no `operating_speed_rpm`, no shaft speed was used: below 600 rpm the value
+  can be far too low and the zone far too good. Ask the user for the speed and
+  call again. If it is not known, say this limit together with the zone.
 - The verdict requires a DECLARED signal unit. If it is refused, re-load with
   `load_signal(filepath="<file>", signal_unit="g", overwrite=True)` after
   confirming the unit with the user — units are never guessed.
 - If only a portable-instrument reading is available (no signal file), use
   `assess_severity(rms_velocity_mm_s=3.2, machine_group=2, support_type="rigid")`.
+  This needs no speed: leave the speed line out of the card.
 
 ### Step 5 — Summary Card
 
@@ -130,6 +147,7 @@ Signal: {signal_id}
 Key Indicators:
   RMS: {value}  |  CF: {value}  |  Kurt: {value}
   ISO Zone: {zone} ({zone_description}), or the refusal's reason and remedy
+  Shaft speed used: {operating_speed_rpm} rpm, or none, with the limit of Step 4
 
 Zone action:
   {the output of generate_maintenance_recommendations}

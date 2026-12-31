@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,56 @@ class TestCommittedFile:
 
     def test_the_header_names_the_lock_blob(self, text):
         assert re.search(r"\(git blob [0-9a-f]{40}\)", text)
+
+
+#: What builds the API documentation from docs/conf.py, and what only it needs.
+DOC_BUILDERS = {"sphinx", "sphinx-rtd-theme", "sphinx-autodoc-typehints", "docutils"}
+#: What the server reads manuals and catalogs with, searches them with, and
+#: writes documents with. The full extra must keep installing all of it.
+DOCUMENT_READERS_AND_WRITERS = {
+    "pypdf",
+    "pytesseract",
+    "pillow",
+    "pdf2image",
+    "faiss-cpu",
+    "sentence-transformers",
+    "python-docx",
+    "weasyprint",
+}
+
+
+class TestDocumentationTools:
+    """Building the documentation is a development task: no install of the
+    server, and not the image, may bring its tools in. ``docs-build`` is the
+    dependency group that holds them."""
+
+    @pytest.fixture(scope="class")
+    def pyproject(self) -> dict:
+        return tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+
+    def test_no_install_of_the_server_needs_them(self, pyproject, lock):
+        extras = pyproject["project"]["optional-dependencies"]
+        assert {"docs", "full"} <= set(extras)
+        brought_in = {
+            extra: sorted(DOC_BUILDERS & cr.lock_closure(lock, extra))
+            for extra in extras
+        }
+        assert {extra: names for extra, names in brought_in.items() if names} == {}
+
+    def test_the_image_does_not_install_them(self, text):
+        names = {entry.key for entry in cr.parse_requirements(text)}
+        assert "pypdf" in names
+        assert names & DOC_BUILDERS == set()
+
+    def test_the_group_declares_them(self, pyproject):
+        group = {
+            cr.normalize(re.split(r"[<>=!~\[ ;]", item)[0])
+            for item in pyproject["dependency-groups"]["docs-build"]
+        }
+        assert group == DOC_BUILDERS - {"docutils"}
+
+    def test_full_keeps_every_document_reader_and_writer(self, lock):
+        assert DOCUMENT_READERS_AND_WRITERS <= cr.lock_closure(lock, "full")
 
 
 def _first_pin(text: str) -> cr.Entry:
@@ -483,6 +534,17 @@ class TestDockerfile:
             "COPY docker/requirements-cpu.txt ./docker/requirements-cpu.txt",
         ):
             assert command in dockerfile
+
+    def test_the_builder_has_the_catalog_before_it_installs(self, dockerfile):
+        """The package takes its bearing catalog from resources/, so the stage
+        that installs it needs the file; the runtime stage's copy is not it."""
+        builder = dockerfile.split("\nFROM ")[1]
+        copy = (
+            "\nCOPY resources/bearing_catalogs/common_bearings_catalog.json "
+            "./resources/bearing_catalogs/\n"
+        )
+        assert copy in builder
+        assert builder.index(copy) < builder.index("pip install")
 
     def test_the_runtime_stage_replaces_the_base_site_packages(self, dockerfile):
         """Merging the builder's site-packages into the base image's left a

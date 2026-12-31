@@ -39,7 +39,7 @@ import logging
 import math
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, NamedTuple, Optional, Sequence
+from typing import Any, Mapping, NamedTuple, Optional, Sequence
 
 import numpy as np
 
@@ -59,6 +59,8 @@ __all__ = [
     "build_reference_context",
     "assess_measurement_comparability",
     "grade_of",
+    "reading_not_confirmed",
+    "recorded_by_direct_load",
     "summarize_comparability",
 ]
 
@@ -67,7 +69,8 @@ COMPARABILITY_GRADES: tuple[str, ...] = ("comparable", "qualified", "non_compara
 
 #: Closed vocabulary of qualification codes, grouped by concern in the order
 #: the rules run (unit, direction, sensor, speed, operating condition,
-#: acquisition setup, amplitude, timestamps, point declaration).
+#: acquisition setup, amplitude, reading of the file, timestamps, point
+#: declaration).
 QUALIFICATION_CODES: tuple[str, ...] = (
     "unit_not_declared",
     "unit_incompatible",
@@ -83,6 +86,7 @@ QUALIFICATION_CODES: tuple[str, ...] = (
     "operating_condition_differs",
     "acquisition_setup_differs",
     "amplitude_not_physical",
+    "text_reading_not_confirmed",
     "timezone_not_declared",
     "timestamp_suspect",
     "timestamp_collision",
@@ -98,8 +102,13 @@ EXCLUDING_CODES: frozenset[str] = frozenset(
         "direction_differs_from_reference",
         "rpm_deviation_excluded",
         "amplitude_not_physical",
+        "text_reading_not_confirmed",
     }
 )
+
+#: ``text_reading`` of a declaration recorded by a direct load that did not
+#: check the commas of its text file: the ledger's mark on such an entry.
+READING_NOT_CONFIRMED = "not_confirmed"
 
 #: Codes that are reported but do NOT lower the grade.
 INFORMATIONAL_CODES: frozenset[str] = frozenset({"unit_converted"})
@@ -736,6 +745,35 @@ def _assess_amplitude(
     return False
 
 
+def reading_not_confirmed(declaration: Mapping[str, Any]) -> bool:
+    """Whether the ledger marked the declaration as read from a text file
+    whose commas cannot be read with certainty (see
+    ``service.mark_unconfirmed_reading``)."""
+    return bool(declaration.get("text_reading") == READING_NOT_CONFIRMED)
+
+
+def recorded_by_direct_load(declaration: Mapping[str, Any]) -> bool:
+    """Whether a direct load of a self-describing file declared the entry: the
+    only entries that can hold misread commas (raw files and imported channels
+    carry a ``raw_format``)."""
+    return declaration.get("raw_format") is None
+
+
+def _assess_reading(
+    declaration: dict[str, Any], qualifications: list[dict[str, str]]
+) -> None:
+    """Reading rule: an entry marked as not confirmed keeps its place in the
+    history and never counts."""
+    if reading_not_confirmed(declaration):
+        qualifications.append(
+            _qualification(
+                "text_reading_not_confirmed",
+                "recorded from a text file whose commas cannot be read with "
+                "certainty; import the file, or load a converted copy",
+            )
+        )
+
+
 def _assess_timestamps(
     declaration: dict[str, Any],
     point: dict[str, Any],
@@ -879,6 +917,7 @@ def assess_measurement_comparability(
     not_physical = _assess_amplitude(
         _location_of(measurement), declaration, qualifications
     )
+    _assess_reading(declaration, qualifications)
     _assess_timestamps(
         declaration,
         point_context,

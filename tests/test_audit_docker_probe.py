@@ -380,6 +380,18 @@ class TestImageWorkflow:
         assert "COPY planted/ /app/models/" in runs
         assert 'test "$code" -eq 1' in runs
 
+    def test_it_looks_a_bearing_up_in_the_installed_package(self, workflows):
+        """From a folder without a catalog, so the answer can only come from
+        the installed package, not from the image's /app/resources."""
+        (lookup,) = [
+            step["run"]
+            for step in workflows["docker-image.yml"]["jobs"]["image"]["steps"]
+            if "lookup_bearing_in_catalog" in step.get("run", "")
+        ]
+        assert "-w /tmp -e PDM_PROJECT_DIR=/tmp " in lookup
+        assert " pmm-image-check -c " in lookup
+        assert "assert " in lookup
+
     def test_it_no_longer_expects_the_weight_control_missing(self, workflows):
         """With the weight exclusions in place the flag would turn the weights
         probe into an error (``weights_verdict``), so it must be gone."""

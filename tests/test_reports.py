@@ -3,13 +3,11 @@ Test Report Generation System
 """
 
 import asyncio
-from pathlib import Path
 
 from predictive_maintenance_mcp.signal_acquisition.loaders import load_signal_data
 from predictive_maintenance_mcp.mcp_tools.diagnostics_tools import (
     assess_severity,
 )
-from predictive_maintenance_mcp.config import DATA_DIR
 from predictive_maintenance_mcp.report_generator import (
     save_fft_report,
     save_envelope_report,

@@ -1,31 +1,42 @@
 # Predictive Maintenance Plugin for Claude Code
 
-Industrial-grade predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. Every workflow is designed to support and accelerate expert decision-making — never to replace it.
+Industrial-grade predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. The analysis workflows say which measurements a result rests on and what those measurements cannot show.
 
 ## Prerequisites
 
-The `predictive-maintenance-mcp` MCP server must be installed and connected. Until a version newer than 0.13.0 is published, install the server from the `main` branch, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes.
+The `predictive-maintenance-mcp` MCP server must be installed and connected. Version 0.14.0 has every tool the plugin's workflows need: `pip install predictive-maintenance-mcp` installs it, as the [installation guide](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md) describes. The table under [Server versions](#server-versions) shows what each version can run.
 
-An installation from the `main` branch reports the development version 0.14.0.dev0. On any version, treat a bearing fault type from a single record as a lead, not as a finding.
+On any version, treat a bearing fault type from a single record as a lead, not as a finding.
 
-> **Notice for users of version 0.13.0.** In version 0.13.0, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. This notice does not announce a release or a release date.
+> **Notice for users of versions 0.13.0 and 0.13.1.** In versions 0.13.0 and 0.13.1, a bearing check on a single record can report a fault type from one envelope spectrum, and the maintenance recommendations can turn that type into a bearing replacement action. One envelope spectrum cannot establish a bearing fault or its type. Treat a bearing fault type from a single record as a lead to check against earlier comparable measurements or independent evidence, not as a finding, and do not plan bearing work from it alone. In version 0.14.0, a check on a single record names no single fault type, and the maintenance recommendations contain no bearing replacement.
 
 The bearing workflows read the `claim` and `outcome` fields of
-`check_bearing_faults`. With a server that does not return them (0.13.0 and
+`check_bearing_faults`. With a server that does not return them (0.13.1 and
 earlier), the workflows relay no bearing fault type or bearing assessment, no
 evidence strength of a diagnosis that ran the bearing check and no bearing
 matches of an envelope report; they say why, and relay results that do not
 rest on the bearing check, such as the ISO 20816-3 zone, as usual.
 
-Version 0.13.0 also does not include the bearing catalog, and the tools listed under Unreleased in the server's CHANGELOG are not in it.
+Versions 0.13.0 and 0.13.1 also do not include the bearing catalog, and they lack the tools first published with version 0.14.0.
 
 If you run version 0.13.0 of the server, run it over stdio, the default, or bind it to 127.0.0.1 and do not make it reachable from other machines.
 
 ### Missing tools
 
-Before a workflow starts, the plugin compares the tools it needs with the tools Claude can call, once per session. If a needed tool is missing, the workflow does not start and Claude tells you which one. If only an extra step needs it, Claude skips that step and tells you. It never replaces a missing tool with its own estimate. The check reads tool names only, so it does not recognize an older server that has a tool of the same name: for bearing results from version 0.13.0, the limits above apply.
+Before a workflow starts, the plugin compares the tools it needs with the tools Claude can call, once per session. If a needed tool is missing, the workflow does not start and Claude tells you which one. If only an extra step needs it, Claude skips that step and tells you. It never replaces a missing tool with its own estimate. The check reads tool names only, so it does not recognize an older server that has a tool of the same name: for bearing results from versions 0.13.0 and 0.13.1, the limits above apply.
+
+## Server versions
+
+| Server | What the plugin can run |
+|---|---|
+| Built from the `main` branch | All 18 workflows |
+| 0.14.0 | All 18 workflows |
+| 0.13.0 or 0.13.1 | 15 of 18 workflows. Indicator projection, shaft-order evidence and the import of a text export need tools these versions do not have, so the plugin does not start them |
+| None connected | No workflow: the plugin says it cannot find the server |
 
 ## Installation
+
+The plugin does not install or register the server. Register it first, under the name `predictive-maintenance`: see [For Claude Code Users](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/INSTALL.md#for-claude-code-users).
 
 ### From Marketplace
 
@@ -39,11 +50,7 @@ Before a workflow starts, the plugin compares the tools it needs with the tools 
 ### Local Development
 
 ```shell
-/plugin marketplace add .
-/plugin install predictive-maintenance@predictive-maintenance-marketplace
-
-# Optional: test only the plugin subdirectory marketplace
-/plugin marketplace add ./plugin
+/plugin marketplace add ./
 /plugin install predictive-maintenance@predictive-maintenance-marketplace
 ```
 
@@ -80,7 +87,7 @@ Skills activate automatically when Claude detects relevant context.
 
 | Skill | Trigger Examples | Description |
 |---|---|---|
-| **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Full bearing fault diagnostic workflow |
+| **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Guided bearing check (experimental) |
 | **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear spectrum inspection (experimental) |
 | **quick-screening** | "quick check", "is this machine healthy" | Fast health screening (<30s) |
 | **report-generation** | "generate report", "create PDF", "compare these signals" | Server-written diagnostic report (HTML, PDF), report files and multi-signal comparison |
@@ -88,7 +95,7 @@ Skills activate automatically when Claude detects relevant context.
 | **signal-management** | "load signal", "generate test signal" | Signal loading, generation, cache management |
 | **documentation-search** | "search manual", "look up bearing" | RAG search across manuals and catalogs |
 | **prognostics** | "trend analysis", "remaining useful life" | Within-recording screening + multi-measurement RUL |
-| **shaft-order-evidence** | "is this unbalance", "misalignment or looseness" | Experimental shaft-order evidence; attributes no fault (unreleased tool) |
+| **shaft-order-evidence** | "is this unbalance", "misalignment or looseness" | Experimental shaft-order evidence; attributes no fault (from server version 0.14.0) |
 
 **gear-diagnosis**: Experimental. This workflow helps inspect a spectrum around the gear mesh frequency. The server has no gear fault test, so it cannot confirm or rule out a gear fault.
 
@@ -107,24 +114,24 @@ Quick entry points for common workflows. Each command hands over to one skill.
 
 | Command | Usage | Description |
 |---|---|---|
-| `/pm-diagnose` | `/pm-diagnose real_train_baseline_1` | Start bearing fault diagnosis |
+| `/pm-diagnose` | `/pm-diagnose real_train_baseline_1` | Start a bearing check |
 | `/pm-screen` | `/pm-screen real_train_baseline_1` | Quick health screening |
 | `/pm-report` | `/pm-report real_train_baseline_1 full` | Generate diagnostic reports |
 
 ## MCP Tool Coverage
 
-This plugin provides domain expertise for the predictive-maintenance-mcp server on the main branch, which registers 44 tools (plus 4 guided prompts, 48 endpoints total); tools listed under Unreleased in the server's [CHANGELOG](../CHANGELOG.md) are not yet in a published release. Signals loaded through `load_signal` or created through `import_signal_file` are referenced by their returned `signal_id`.
+This plugin provides domain expertise for version 0.14.0 of the predictive-maintenance-mcp server, which registers 44 tools (plus 4 guided prompts, 48 endpoints total). Earlier versions do not have the tools marked "from server version 0.14.0". Signals loaded through `load_signal` or created through `import_signal_file` are referenced by their returned `signal_id`.
 
 - **Signal Lifecycle**: load_signal, list_signals, get_signal_info, generate_test_signal, clear_signals
 - **Spectral & Statistical Analysis**: analyze_fft, analyze_envelope, analyze_statistics, extract_features_from_signal, compute_power_spectral_density, compute_spectrogram_stft
-- **Diagnostics & Health Assessment**: assess_severity, check_bearing_faults, diagnose_vibration, calculate_bearing_characteristic_frequencies, search_bearing_catalog, train_anomaly_model, predict_anomalies, assess_shaft_fault_evidence (unreleased, experimental)
+- **Diagnostics & Health Assessment**: assess_severity, check_bearing_faults, diagnose_vibration, calculate_bearing_characteristic_frequencies, search_bearing_catalog, train_anomaly_model, predict_anomalies, assess_shaft_fault_evidence (experimental, from server version 0.14.0)
 - **Documentation**: list_machine_manuals, read_manual_excerpt, extract_manual_specs, search_documentation
 - **Reports**: plot_signal, generate_fft_report, generate_envelope_report, generate_iso_report, generate_diagnostic_report, generate_diagnostic_report_docx, generate_pca_visualization_report, generate_feature_comparison_report, list_html_reports
-- **Prognostics**: analyze_signal_trend, estimate_rul, forecast_asset_indicator (unreleased)
+- **Prognostics**: analyze_signal_trend, estimate_rul, forecast_asset_indicator (from server version 0.14.0)
 - **Decision Support**: generate_maintenance_recommendations
-- **Asset Health Ledger** (unreleased): declare_measurement_point, declare_healthy_baseline, get_asset_history, assess_asset_change
-- **Signal Import** (unreleased): inspect_signal_file, validate_signal_import, import_signal_file, get_signal_imports
-- **Guided Prompts**: diagnose_bearing, diagnose_gear, quick_diagnostic_report, guided_signal_import (unreleased)
+- **Asset Health Ledger** (from server version 0.14.0): declare_measurement_point, declare_healthy_baseline, get_asset_history, assess_asset_change
+- **Signal Import** (from server version 0.14.0): inspect_signal_file, validate_signal_import, import_signal_file, get_signal_imports
+- **Guided Prompts**: diagnose_bearing, diagnose_gear, quick_diagnostic_report, guided_signal_import (from server version 0.14.0)
 
 ## Standards Compliance
 

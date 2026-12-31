@@ -23,6 +23,7 @@ from ...signal_acquisition.import_config import (
     build_import_format,
     import_id as compute_import_id,
 )
+from ...signal_acquisition.measurement import measurement_id_from_digest
 from ...signal_acquisition.text_decoder import (
     DecodeMode,
     DecodeResult,
@@ -51,6 +52,7 @@ from ..records import ImportRecordStore
 from ..region_audit import ExcludedBlock
 from ._checks import (
     _check_excluded_rows,
+    _check_speed_origin,
     _check_stated_defaults,
     _check_time_like_channel,
     _check_units,
@@ -186,8 +188,9 @@ class Validated(NamedTuple):
         attestation: The canonical attestation.
         identities: The identity block of each bound channel, by column.
         formats: The ``import_format`` of each decoded channel, by column.
-        holders: For each bound measurement, the assets the bounded history
-            read shows holding it as a current measurement.
+        holders: For each bound measurement, and for the one a direct load of
+            the file records, the assets the bounded history read shows
+            holding it as a current measurement.
         completeness: The result of the check for rows left out of the data
             range, ``{partial_acquisition, excluded_rows}``, from the census
             of this validation (None when the parse stopped).
@@ -415,13 +418,17 @@ def validate_for_import(
         )
         _check_history(run, views, prior, candidates)
         holders = {
-            identity["measurement_id"]: views.holders(identity["measurement_id"])
-            for identity in identities.values()
+            mid: views.holders(mid)
+            for mid in {
+                measurement_id_from_digest(decode.source_sha256, 0),
+                *(identity["measurement_id"] for identity in identities.values()),
+            }
         }
         channels_out = _channel_results(run, decode, evidence, identities)
     if decode is not None:
         _structure_statements(run, decode, proofs, excluded)
     _check_value_bases(run, evidence, prior, points)
+    _check_speed_origin(run, prior)
     _required_bases(run, evidence, proofs, companion)
     _statements(run, channels_out, identities, shift, declared_value)
 

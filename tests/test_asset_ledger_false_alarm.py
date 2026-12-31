@@ -599,6 +599,29 @@ def test_h2_envelope_indicators_are_reported_and_never_drive(
     assert unreported == []
 
 
+def test_every_assessment_of_the_harness_reads_the_line_amplitude(
+    fault_free, reference_line, bpfo_ramp, rolling_element_ramp, record_property
+):
+    """Every snapshot of the harness is computed here, so every evaluated slot
+    holds the envelope line amplitude and each assessment reads it: the
+    requirements of this module are met on that quantity, not on the spectrum
+    bin a history recorded before it keeps."""
+    runs = [
+        *fault_free["stable"],
+        *fault_free["white_noise"],
+        *reference_line,
+        bpfo_ramp,
+        rolling_element_ramp[1],
+    ]
+    used = Counter(
+        result["observed"]["envelope_quantity"]["used"]
+        for run in runs
+        for result in run.values()
+    )
+    record_property("envelope_quantity", json.dumps(dict(used), sort_keys=True))
+    assert set(used) == {"line_amplitude"}
+
+
 @pytest.mark.parametrize(
     "ramp, label, persists_from",
     [

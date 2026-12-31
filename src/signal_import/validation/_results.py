@@ -279,6 +279,9 @@ def _statements(
                 citation=_citation(entry),
                 shift=shift if name == "acquired_at" else None,
                 override=run.override(f"defaults.{name}"),
+                speed_reference=(
+                    run.attestation.get("speed_reference") if name == "rpm" else None
+                ),
             )
         )
     if run.basis("companion") is not None or any(

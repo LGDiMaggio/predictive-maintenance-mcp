@@ -8,6 +8,8 @@ All templates are self-contained with inline CSS and use Plotly.js CDN for inter
 from html import escape
 from typing import Dict, List, Any, Optional
 
+from .diagnostics.iso20816 import severity_limits
+
 
 def get_base_template(
     title: str,
@@ -455,8 +457,8 @@ def create_envelope_report(
         line_test: Optional result of the central bearing line test, as
             ``save_envelope_report`` prepares it: ``statements``, ``labels``
             and one row per tested line (``name``, ``line_hz``, ``peak_hz``,
-            ``level_db``, ``badge``, ``emphasised``). Every word of it is
-            server-authored; this template only places it.
+            ``level_db``, ``badge``). Every word of it is server-authored;
+            this template only places it.
 
     Returns:
         Complete HTML report
@@ -518,14 +520,13 @@ def create_envelope_report(
             level_text = (
                 f"{row['level_db']:.1f}" if row.get("level_db") is not None else "-"
             )
-            badge = "badge-warning" if row["emphasised"] else "badge-info"
             rows += (
                 "<tr style='border-bottom: 1px solid #e0e0e0;'>"
                 f"<td style='padding: 0.75rem;'>{escape(row['name'])}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{row['line_hz']:.2f}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{peak_text}</td>"
                 f"<td style='padding: 0.75rem; font-family: monospace;'>{level_text}</td>"
-                f"<td style='padding: 0.75rem;'><span class='badge {badge}'>{escape(row['badge'])}</span></td>"
+                f"<td style='padding: 0.75rem;'><span class='badge badge-info'>{escape(row['badge'])}</span></td>"
                 "</tr>"
             )
         labels = "".join(f"<li>{escape(label)}</li>" for label in line_test["labels"])
@@ -769,6 +770,15 @@ def create_iso_report(
     </div>
     """
 
+    # The speed selected the band; a declared speed is never called measured.
+    speed = "No speed used"
+    if iso_result.get("operating_speed_rpm") is not None:
+        source = iso_result.get("operating_speed_source")
+        speed = (
+            f"{iso_result['operating_speed_rpm']:g} rpm, "
+            f"{'source not stated' if source == 'not_stated' else source}"
+        )
+
     # Info cards
     info_cards = f"""
     <div class="info-grid">
@@ -787,6 +797,14 @@ def create_iso_report(
         <div class="info-item">
             <div class="info-label">Support Type</div>
             <div class="info-value">{iso_result['support_type'].title()}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Evaluation Band</div>
+            <div class="info-value">{escape(iso_result['frequency_range'])}</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Shaft Speed</div>
+            <div class="info-value">{speed}</div>
         </div>
     </div>
     """
@@ -819,6 +837,7 @@ def create_iso_report(
         <p style="font-size: 1.1rem; line-height: 1.8; color: var(--text-primary);">
             {iso_result['zone_description']}
         </p>
+        <p>{severity_limits(iso_result.get('operating_speed_rpm'))}</p>
     </div>
     """
 

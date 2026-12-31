@@ -27,11 +27,11 @@ from .html_templates import create_fft_report, create_envelope_report, create_is
 from .config import REPORTS_DIR
 from .diagnostics.bearing_claims import (
     CLAIM_SENTENCES,
-    emphasised_candidates,
     envelope_labels,
     line_display_name,
     state_badge,
 )
+from .diagnostics.iso20816 import severity_limits
 from .path_safety import safe_resolve
 
 logger = logging.getLogger(__name__)
@@ -329,7 +329,6 @@ def save_envelope_report(
     if line_check is not None:
         labels = envelope_labels(line_check)
         assessment = line_check["overall_assessment"]
-        marked = {c["fault_type"] for c in emphasised_candidates(line_check)}
         statements = [assessment]
         if line_check.get("shaft_frequency_hz") is None:
             # A claim with shaft_tests_not_run already says the speed was not
@@ -352,7 +351,6 @@ def save_envelope_report(
                     "peak_hz": c.get("line_peak_hz"),
                     "level_db": c.get("level_db"),
                     "badge": state_badge(c["state"], line_check["claim"], c),
-                    "emphasised": c["fault_type"] in marked,
                 }
                 for c in line_check["fault_checks"]
             ],
@@ -439,6 +437,9 @@ def save_iso_report(signal_file: str, iso_result: Dict[str, Any]) -> Dict[str, A
         "severity_level": iso_result["severity_level"],
         "machine_group": iso_result["machine_group"],
         "support_type": iso_result["support_type"],
+        "frequency_range": iso_result["frequency_range"],
+        "operating_speed_rpm": iso_result.get("operating_speed_rpm"),
+        "operating_speed_source": iso_result.get("operating_speed_source"),
         "report_type": "iso_20816",
     }
 
@@ -462,7 +463,7 @@ def save_iso_report(signal_file: str, iso_result: Dict[str, Any]) -> Dict[str, A
         "severity": iso_result["severity_level"],
         "rms_velocity": iso_result["rms_velocity"],
         "metadata": metadata,
-        "message": f"✓ ISO 20816-3 report saved: {output_file.name} - Zone {iso_result['zone']} ({iso_result['severity_level']})",
+        "message": f"✓ ISO 20816-3 report saved: {output_file.name} - Zone {iso_result['zone']} ({iso_result['severity_level']}). {severity_limits(iso_result.get('operating_speed_rpm'))}",
     }
 
 
@@ -470,6 +471,7 @@ def save_integrated_diagnostic_report(
     advisory: Dict[str, Any],
     figure: Optional[Dict[str, Any]] = None,
     formats: Sequence[str] = ("html",),
+    asset_history: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Save the integrated diagnostic report in one or more renderings.
@@ -488,6 +490,10 @@ def save_integrated_diagnostic_report(
         figure: Optional figure description from
             ``figures.build_annotated_envelope_figure``.
         formats: Renderings to write — any of 'html', 'pdf'.
+        asset_history: Optional ``asset_history`` block of the diagnosis of
+            the same signal, rendered as the document's "Asset history"
+            section. Its sentences are the block's own and are not repeated
+            in ``statements``.
 
     Returns:
         Dictionary with ``files`` (one entry per rendering), the authored
@@ -517,7 +523,7 @@ def save_integrated_diagnostic_report(
 
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     html = create_integrated_diagnostic_report(
-        advisory, figure, generated_at=generated_at
+        advisory, figure, generated_at=generated_at, asset_history=asset_history
     )
     label = str(advisory.get("signal_id", "signal"))
 
@@ -691,8 +697,13 @@ def save_diagnostic_report_docx(
     - ``iso``         –  dict mapped from ``assess_severity`` output
     - ``diagnosis``   –  free-text diagnostic summary (str)
 
+    Any other non-empty section, and one of ``statistics``,
+    ``bearing_frequencies`` and ``iso`` that is not a dict, is printed as
+    text under its own name, after these.
+
     Returns:
-        Dictionary with file path and metadata.
+        Dictionary with file path and metadata. ``sections_included`` names
+        the sections that are in the document.
 
     Raises:
         ValueError: If the optional python-docx dependency is not installed.
@@ -704,6 +715,7 @@ def save_diagnostic_report_docx(
         )
 
     doc = DocxDocument()
+    printed: set[str] = set()
 
     # -- styles -----------------------------------------------------------
     style = doc.styles["Normal"]
@@ -721,6 +733,7 @@ def save_diagnostic_report_docx(
     # -- 1. Statistics table ----------------------------------------------
     stats = sections.get("statistics")
     if stats and isinstance(stats, dict):
+        printed.add("statistics")
         doc.add_heading("Statistical Summary", level=1)
         table = doc.add_table(rows=1, cols=2, style="Light Shading Accent 1")
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -734,6 +747,7 @@ def save_diagnostic_report_docx(
     # -- 2. FFT peaks table -----------------------------------------------
     fft_peaks = sections.get("fft_peaks")
     if fft_peaks:
+        printed.add("fft_peaks")
         doc.add_heading("FFT Spectrum — Top Peaks", level=1)
         table = doc.add_table(rows=1, cols=3, style="Light Shading Accent 1")
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -752,6 +766,7 @@ def save_diagnostic_report_docx(
     # -- 3. Envelope peaks table ------------------------------------------
     env_peaks = sections.get("envelope_peaks")
     if env_peaks:
+        printed.add("envelope_peaks")
         doc.add_heading("Envelope Analysis — Top Peaks", level=1)
         table = doc.add_table(rows=1, cols=3, style="Light Shading Accent 1")
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -770,6 +785,7 @@ def save_diagnostic_report_docx(
     # -- 4. Bearing characteristic frequencies ----------------------------
     bf = sections.get("bearing_frequencies")
     if bf and isinstance(bf, dict):
+        printed.add("bearing_frequencies")
         doc.add_heading("Bearing Characteristic Frequencies", level=1)
         table = doc.add_table(rows=1, cols=2, style="Light Shading Accent 1")
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -783,21 +799,34 @@ def save_diagnostic_report_docx(
     # -- 5. ISO 20816 evaluation ------------------------------------------
     iso = sections.get("iso")
     if iso and isinstance(iso, dict):
+        printed.add("iso")
         doc.add_heading("ISO 20816-3 Evaluation", level=1)
         zone = iso.get("zone", "?")
         severity = iso.get("severity_level", "?")
-        rms_v = iso.get("rms_velocity", 0)
+        # assess_severity returns the first name; the second is the older one.
+        rms_v = iso.get("rms_velocity_mm_s")
+        if rms_v is None:
+            rms_v = iso.get("rms_velocity")
+        velocity = "not given" if rms_v is None else f"{rms_v:.3f} mm/s"
         p = doc.add_paragraph()
         p.add_run(f"Zone {zone}").bold = True
-        p.add_run(f"  —  {severity}  (RMS velocity: {rms_v:.3f} mm/s)")
+        p.add_run(f"  —  {severity}  (RMS velocity: {velocity})")
         if iso.get("thresholds"):
             doc.add_paragraph(f"Thresholds: {iso['thresholds']}")
 
     # -- 6. Free-text diagnosis -------------------------------------------
     diagnosis = sections.get("diagnosis")
     if diagnosis:
+        printed.add("diagnosis")
         doc.add_heading("Diagnostic Summary", level=1)
         doc.add_paragraph(str(diagnosis))
+
+    # -- 7. Every other section, under the caller's name ------------------
+    for name, content in sections.items():
+        if content and name not in printed:
+            printed.add(name)
+            doc.add_heading(name, level=1)
+            doc.add_paragraph(str(content))
 
     # -- save (timestamped: consecutive runs never overwrite) --------------
     output_file = REPORTS_DIR / timestamped_report_name(
@@ -813,6 +842,6 @@ def save_diagnostic_report_docx(
         "file_name": output_file.name,
         "file_size_kb": output_file.stat().st_size / 1024,
         "report_type": "diagnostic_docx",
-        "sections_included": [k for k in sections if sections[k]],
+        "sections_included": [name for name in sections if name in printed],
         "message": f"✓ DOCX report saved: {output_file.name} ({output_file.stat().st_size / 1024:.1f} KB)",
     }

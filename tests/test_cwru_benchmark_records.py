@@ -67,8 +67,8 @@ class TestTablesLoadAndValidate:
     def test_both_tables_load_and_align(self):
         ops = ops_view()
         labeled = label_view()
-        assert len(ops) == 64
-        assert len(labeled) == 64
+        assert len(ops) == 116
+        assert len(labeled) == 116
         # label_view preserves ops-table order
         assert [rec.ops.opaque_id for rec in labeled] == [rec.opaque_id for rec in ops]
 
@@ -88,13 +88,20 @@ class TestTablesLoadAndValidate:
         assert ops_ids == label_ids
 
     def test_v1_subset_counts(self):
-        """Counts match the official CWRU group tables.
+        """Counts match the official CWRU 12 kHz and 48 kHz drive-end tables.
 
         The 12k drive-end table has known gaps: 0.014" outer race exists
         only centered @6:00, and 0.028" has no outer-race records at all.
+        The 48k drive-end table has 52 records: 0.007", 0.014" (centered OR
+        only), and 0.021" (no 0.028" records, no file 216).
         """
         labeled = label_view()
-        by_type = Counter(rec.label.fault_type for rec in labeled)
+        v1_group = [
+            rec
+            for rec in labeled
+            if rec.label.fault_type == "normal" or rec.ops.fs_hz == 12000
+        ]
+        by_type = Counter(rec.label.fault_type for rec in v1_group)
         assert by_type == {
             "inner_race": 16,
             "ball": 16,
@@ -102,14 +109,14 @@ class TestTablesLoadAndValidate:
             "normal": 4,
         }
 
-        faults = [rec for rec in labeled if rec.label.fault_type != "normal"]
-        assert len(faults) == 60
-        by_diameter = Counter(rec.label.fault_diameter_in for rec in faults)
+        faults_12k = [rec for rec in v1_group if rec.label.fault_type != "normal"]
+        assert len(faults_12k) == 60
+        by_diameter = Counter(rec.label.fault_diameter_in for rec in faults_12k)
         assert by_diameter == {0.007: 20, 0.014: 12, 0.021: 20, 0.028: 8}
 
         by_or_position = Counter(
             rec.label.or_position
-            for rec in faults
+            for rec in faults_12k
             if rec.label.fault_type == "outer_race"
         )
         assert by_or_position == {
@@ -118,11 +125,42 @@ class TestTablesLoadAndValidate:
             "opposite_12": 8,
         }
 
+        faults_48k = [
+            rec
+            for rec in labeled
+            if rec.label.fault_type != "normal" and rec.ops.fs_hz == 48000
+        ]
+        assert len(faults_48k) == 52
+        assert Counter(rec.label.fault_type for rec in faults_48k) == {
+            "inner_race": 12,
+            "ball": 12,
+            "outer_race": 28,
+        }
+        assert Counter(rec.label.fault_diameter_in for rec in faults_48k) == {
+            0.007: 20,
+            0.014: 12,
+            0.021: 20,
+        }
+        assert Counter(
+            rec.label.or_position
+            for rec in faults_48k
+            if rec.label.fault_type == "outer_race"
+        ) == {
+            "centered_6": 12,
+            "orthogonal_3": 8,
+            "opposite_12": 8,
+        }
+        # File 174 carries internal key X173_DE_time in the official .mat
+        rec_174 = next(rec for rec in faults_48k if rec.ops.file_id == 174)
+        assert rec_174.ops.internal_mat_key == "X173_DE_time"
+
     def test_sampling_rates_and_nominal_rpm(self):
-        """Fault group at 12 kHz, normal baselines at 48 kHz; rpm by load."""
+        """12 kHz DE faults, 48 kHz DE faults, and 48 kHz normal baselines."""
         for rec in label_view():
-            expected_fs = 48000 if rec.label.fault_type == "normal" else 12000
-            assert rec.ops.fs_hz == expected_fs, rec.ops.opaque_id
+            if rec.label.fault_type == "normal":
+                assert rec.ops.fs_hz == 48000, rec.ops.opaque_id
+            else:
+                assert rec.ops.fs_hz in {12000, 48000}, rec.ops.opaque_id
             assert (
                 rec.ops.nominal_rpm == RPM_BY_LOAD[rec.ops.load_hp]
             ), rec.ops.opaque_id
@@ -192,16 +230,26 @@ class TestUngradedGrades:
         assert record.grade_stratum == "ungraded"
 
     def test_vendored_table_grades_are_complete_for_faults(self):
-        """Every fault record carries a transcribed S&R 2015 grade (Table B2,
-        DE channel, best-of-methods); normal baselines are not fault-graded
-        and land in the visible 'ungraded' stratum, never disappearing."""
+        """Every 12 kHz DE fault record carries a transcribed S&R 2015 grade
+        (Table B2, DE channel, best-of-methods); normal baselines and 48 kHz
+        DE records (pending direct Table B3 transcription) land in the
+        visible 'ungraded' stratum, never disappearing."""
         for rec in label_view():
             if rec.label.fault_type == "normal":
                 assert rec.label.sr2015_grade is None
                 assert rec.grade_stratum == "ungraded"
-            else:
+            elif rec.ops.fs_hz == 12000:
                 assert rec.label.sr2015_grade in {"Y1", "Y2", "P1", "P2", "N1", "N2"}
                 assert rec.grade_stratum == rec.label.sr2015_grade
+            else:
+                assert rec.label.sr2015_grade is None or rec.label.sr2015_grade in {
+                    "Y1",
+                    "Y2",
+                    "P1",
+                    "P2",
+                    "N1",
+                    "N2",
+                }
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +305,7 @@ class TestMutationGuard:
         the same variant loads — so the red above is the guard, not the
         harness."""
         clean = _write_ops_variant(tmp_path, lambda entries: None)
-        assert len(ops_view(clean)) == 64
+        assert len(ops_view(clean)) == 116
 
 
 class TestOpsTableUniqueness:

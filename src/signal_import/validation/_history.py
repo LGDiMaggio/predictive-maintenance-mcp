@@ -20,6 +20,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Mapping, Optional
 
+from ...asset_ledger.comparability import (
+    reading_not_confirmed,
+    recorded_by_direct_load,
+)
 from ...asset_ledger.store import (
     EVENT_MEASUREMENT_RECORDED,
     EVENT_TYPES,
@@ -38,6 +42,7 @@ from ...signal_acquisition.measurement import (
 )
 from ...signal_acquisition.text_decoder import DecodeResult
 from .. import statements as st
+from ..attestation import BASIS_ORIGIN
 from ..contracts import ChannelPrecheck
 from ..records import (
     RECORD_SUFFIX,
@@ -46,6 +51,7 @@ from ..records import (
     ImportRecordError,
     ImportRecordStore,
     _corrupt,
+    _event,
     _verified_line_one,
     proven_sources,
 )
@@ -208,6 +214,42 @@ def _record_line_one(import_id: str, data: bytes) -> dict[str, Any]:
     return _verified_line_one(import_id, segments[0])
 
 
+#: The bases a recorded confirmation can name for a shaft speed that end a
+#: chain of citations: the speed was stated, printed by the file, or taken
+#: from a measurement point's declaration.
+_SPEED_END_BASES = (
+    "user_stated",
+    "user_accepted_file_value",
+    "user_accepted_point_value",
+)
+
+
+def _speed_bases(import_id: str, data: bytes) -> Optional[list[Any]]:
+    """The basis entry each confirmation of a record read as *data* names for
+    the shaft speed (``defaults.rpm``), in file order; None for a confirmation
+    that names none.
+
+    Returns None for the whole record when one of its later lines cannot be
+    read (a torn last line included): a confirmation may then be missing, so
+    the record does not show where its speed comes from.
+    """
+    segments, tail, _end = split_records(data)
+    if tail:
+        return None
+    found: list[Any] = []
+    for index, raw in enumerate(segments[1:], start=1):
+        event = _event(index, raw, import_id)
+        if event is None:
+            return None
+        if event.kind == "attestation":
+            attested = event.payload.get("attestation")
+            bases = attested.get("bases") if isinstance(attested, Mapping) else None
+            found.append(
+                bases.get("defaults.rpm") if isinstance(bases, Mapping) else None
+            )
+    return found
+
+
 def _ledger_stem(stem: object) -> bool:
     """Whether *stem* is a name the store gives an asset ledger."""
     try:
@@ -245,6 +287,8 @@ class _Prior:
     incomplete: Optional[str] = None
     #: What the caller can do about *incomplete*, when there is something.
     remedy: str = ""
+    #: Per record of these bytes, what :func:`_speed_bases` read from it.
+    speed_bases: dict[str, Optional[list[Any]]] = field(default_factory=dict)
 
     def records(self) -> dict[str, dict[str, Any]]:
         if self.loaded is None:
@@ -346,6 +390,7 @@ class _Prior:
                 continue
             if first["source"]["sha256"] == self.sha256:
                 loaded[import_id] = first["interpretation"]
+                self.speed_bases[import_id] = _speed_bases(import_id, data)
         self.refused = tuple(refused)
         return loaded
 
@@ -360,6 +405,45 @@ class _Prior:
         record then cannot be compared, which is not a mismatch."""
         self.records()
         return self.incomplete is not None or import_id in self.refused
+
+    def speed_origins(self, import_id: Optional[str]) -> Optional[frozenset[str]]:
+        """Where the shaft speed of a recorded import of these bytes comes
+        from: the origins (values of ``BASIS_ORIGIN``) that its confirmations
+        end in, following every earlier import they cite in turn.
+
+        A record may hold several confirmations, and a citation names the
+        record, not one of them, so all of them count. Returns None when the
+        origin cannot be established: the records were not read in full; the
+        record, or one it cites, is not a record of these bytes, has a later
+        line that cannot be read, holds no confirmation, or holds one that
+        names no basis for the speed or one that cannot confirm a speed; or
+        the citations only lead back to each other.
+        """
+        self.records()
+        if self.incomplete is not None:
+            return None
+        origins: set[str] = set()
+        seen: set[Any] = set()
+        pending: list[Any] = [import_id]
+        while pending:
+            current = pending.pop()
+            if not isinstance(current, str):
+                return None
+            if current in seen:
+                continue
+            seen.add(current)
+            entries = self.speed_bases.get(current)
+            if not entries:
+                return None
+            for entry in entries:
+                basis = entry.get("basis") if isinstance(entry, Mapping) else None
+                if basis == "user_accepted_prior_value":
+                    pending.append(entry.get("import_id"))
+                elif basis in _SPEED_END_BASES:
+                    origins.add(BASIS_ORIGIN[basis])
+                else:
+                    return None
+        return frozenset(origins) or None
 
     def time_base_rate(self, import_id: Optional[str]) -> Optional[str]:
         found = self.interpretation(import_id)
@@ -950,6 +1034,17 @@ def _same_bytes(
     return found
 
 
+def _misread_commas(run: _Run, declaration: Mapping[str, Any]) -> bool:
+    """Whether this import reads decimal commas a direct load recorded as
+    column separators: importing a bound channel then marks that entry as not
+    confirmed."""
+    return (
+        run.interpretation["dialect"]["decimal"] == ","
+        and recorded_by_direct_load(declaration)
+        and not reading_not_confirmed(declaration)
+    )
+
+
 def _column_swap(
     run: _Run,
     identity: Mapping[str, Any],
@@ -958,7 +1053,9 @@ def _column_swap(
     same_bytes: list[tuple[str, Mapping[str, Any]]],
 ) -> Optional[str]:
     """Another column of the same bytes recorded at this point and slot
-    (*same_bytes*: the asset's current measurements of these bytes)."""
+    (*same_bytes*: the asset's current measurements of these bytes). An entry
+    whose commas a direct load misread holds no slot: it is marked as not
+    confirmed, or this import marks it."""
     point_id = identity["measurement_point_id"]
     for mid, current in same_bytes:
         if mid == identity["measurement_id"]:
@@ -968,6 +1065,8 @@ def _column_swap(
             declaration.get("measurement_point_id") != point_id
             or declaration.get("channel_index") == column
             or _slot(declaration) != _slot(identity)
+            or reading_not_confirmed(declaration)
+            or _misread_commas(run, declaration)
         ):
             continue
         other = _index_words(declaration.get("channel_index"))
@@ -1022,6 +1121,17 @@ def _prior_differs(
             ):
                 continue
             declaration = _mapping(current.get("declaration"))
+            if bound and mid not in reported and _misread_commas(run, declaration):
+                reported.add(mid)
+                run.issue(
+                    "prior_import_differs",
+                    "notice",
+                    f"Measurement {mid} was recorded from this file by a direct "
+                    f"load that did not read its decimal commas. This import marks "
+                    f"it as not confirmed; it stays in the history and no longer "
+                    f"counts.",
+                    field_path="dialect",
+                )
             recorded_format = declaration.get("import_format")
             differs = False
             recorded_rate = declaration.get("sampling_rate")

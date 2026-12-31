@@ -4,17 +4,19 @@ Two functions interpret one acquisition today: the synthesis behind
 ``diagnose_vibration`` (:mod:`.diagnosis_pipeline`) and the advisory behind
 ``generate_diagnostic_report`` (:mod:`.advisory`). Every sentence and action
 they write that the bearing claim does not own comes from ``STATEMENTS``, by
-key; the bearing sentences come from ``CLAIM_SENTENCES`` in
+key, except the entry of an ISO zone, which is in ``ZONE_ENTRIES`` of
+:mod:`.recommendations`; the bearing sentences come from ``CLAIM_SENTENCES`` in
 :mod:`..diagnostics.bearing_claims`, and the reasons and remedies of a stage
 that could not run are written by the stage that refused.
 
-Keys start with the function that writes the statement: ``diagnosis_`` for the
-synthesis behind ``diagnose_vibration`` and ``report_`` for the advisory. Where
-the two say the same thing in different words, both wordings are kept, each
-under its own key, until a reviewed wording change brings them together.
+Keys start with the tool the wording was written for: ``diagnosis_`` for
+``diagnose_vibration`` and ``report_`` for ``generate_diagnostic_report``. The
+advisory writes the shaft-order line and every recommendation for both. Where
+the two tools say the same thing in different words, both wordings are kept,
+each under its own key, until a reviewed wording change brings them together.
 
-``INTERPRETATION_POLICY_VERSION`` identifies this list together with the
-evidence-strength rule of :mod:`.advisory`. It changes whenever a statement, a
+``INTERPRETATION_POLICY_VERSION`` identifies this list together with the zone
+entries and the evidence-strength rule of :mod:`.advisory`. It changes whenever a statement, a
 table entry or a composition rule changes. It is internal: no tool output,
 report or rendering carries it.
 
@@ -25,7 +27,7 @@ tools alike.
 
 from decimal import Decimal
 
-INTERPRETATION_POLICY_VERSION = 3
+INTERPRETATION_POLICY_VERSION = 8
 
 STATEMENTS: dict[str, str] = {
     # diagnose_vibration: overall_diagnosis lines
@@ -86,7 +88,8 @@ STATEMENTS: dict[str, str] = {
         "this diagnosis says nothing about the condition of the bearing."
     ),
     "diagnosis_anomaly": (
-        "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments)."
+        "Anomaly detection: {health} ({ratio_pct:.1f}% anomalous segments). This label "
+        "is reported, not counted in the evidence strength."
     ),
     "diagnosis_anomaly_not_computed": (
         "Anomaly detection was not computed: {reason}. Without a verdict, this check "
@@ -164,9 +167,7 @@ STATEMENTS: dict[str, str] = {
         "Retrain the model with train_anomaly_model on healthy signals from this "
         "machine, passing overwrite=True to replace it under the same name."
     ),
-    # diagnose_vibration: recommendations
-    "diagnosis_action_zone_c": "Schedule maintenance within next planned shutdown.",
-    "diagnosis_action_zone_d": "IMMEDIATE ACTION: Stop machine and inspect.",
+    # Both tools: the recommendation after an anomaly-model label
     "diagnosis_action_anomaly_faulty": (
         "The anomaly model labels this signal 'Faulty' because many of its segments "
         "fall outside the pattern it learned. The label does not identify a fault, and "
@@ -179,7 +180,14 @@ STATEMENTS: dict[str, str] = {
         "fault, and a sound machine can get it too. Check whether speed, load or "
         "sensor mounting changed since training; if not, measure more often."
     ),
-    "diagnosis_action_default": "Continue routine monitoring per maintenance schedule.",
+    # diagnose_vibration: the last line of overall_diagnosis
+    "diagnosis_evidence_strength": (
+        "Combined evidence across the analyses that ran: {strength}. It counts "
+        "findings, and only the ISO severity zone counts as one: bearing lines and "
+        "anomaly labels are reported, not counted. It is not a probability and does "
+        "not identify or confirm a fault type, and 'none' does not mean good "
+        "condition."
+    ),
     # generate_diagnostic_report: ISO severity block
     "report_iso_refused": "ISO severity was not assessed. {reason}",
     "report_iso_assessed": (
@@ -211,7 +219,7 @@ STATEMENTS: dict[str, str] = {
         "condition."
     ),
     "report_anomaly_absent_remedy": (
-        "To add this check, re-run generate_diagnostic_report with anomaly_model_name "
+        "To add an anomaly-model check, run the same tool again with anomaly_model_name "
         "set to a model trained on healthy signals from this machine; "
         "train_anomaly_model trains one."
     ),
@@ -220,8 +228,9 @@ STATEMENTS: dict[str, str] = {
         "verdict, this section says nothing about the machine's condition."
     ),
     "report_anomaly": (
-        "Anomaly model verdict: {health} — {counted} ({ratio_pct:.1f}%) fall "
-        "outside the learned healthy pattern."
+        "Anomaly model verdict: {health}. {counted} ({ratio_pct:.1f}%) fall outside "
+        "the learned healthy pattern. This verdict is reported, not counted in the "
+        "evidence strength."
     ),
     "report_anomaly_segments_counted": "{count} of {segments} segments",
     "report_anomaly_segments_share": "{ratio_pct:.1f}% of segments",
@@ -262,15 +271,16 @@ STATEMENTS: dict[str, str] = {
     "report_verdict_tail_unchecked": (
         ", and the bearing was not checked, so it cannot be excluded as the source."
     ),
-    "report_verdict_tail_non_bearing": (
-        ", so a non-bearing source should be considered."
-    ),
-    "report_verdict_tail_outside_bearing": (
-        ", so a source outside the bearing's characteristic frequencies should "
-        "be considered."
-    ),
     # generate_diagnostic_report: evidence
     "report_dominant_frequency": "Dominant frequency in the raw spectrum: {peak_hz:.1f} Hz.",
+    # generate_diagnostic_report: the sentence shown beside the grade
+    "report_evidence_strength_explanation": (
+        "Evidence strength counts the findings of the analyses that ran, and only "
+        "the ISO severity zone counts as one: bearing lines and anomaly labels are "
+        "reported, not counted. It is not a confidence score, it is not a "
+        "probability, and it does not identify or confirm a fault type. 'none' does "
+        "not mean good condition."
+    ),
     # generate_diagnostic_report: indicator disagreements
     "report_indicator_single_spectrum": "single-spectrum envelope evidence",
     "report_indicator_anomaly_model": "anomaly model",
@@ -290,6 +300,9 @@ STATEMENTS: dict[str, str] = {
         "The anomaly model gave no verdict for this signal, so it adds nothing to this "
         "assessment."
     ),
+    "report_description_anomaly_label": (
+        "This label is reported, not counted in the evidence strength."
+    ),
     "report_motivation_zone_severity": "ISO Zone {zone} is classified as {severity}.",
     "report_motivation_zone": "ISO Zone {zone}.",
     # generate_diagnostic_report: baseline comparison
@@ -300,8 +313,12 @@ STATEMENTS: dict[str, str] = {
         "acquisition."
     ),
     "report_baseline_absent_remedy": (
-        "Re-run the diagnosis with a baseline signal id from the same machine "
-        "in a known-good state."
+        "To compare RMS velocity, re-run the diagnosis with a baseline signal id from "
+        "the same measurement point under the same declared conditions, in a "
+        "known-good state. Both recordings need the same declared unit and a severity "
+        "result. To judge a change over time, use assess_asset_change, which compares "
+        "a measurement point with several reference measurements and needs a declared "
+        "unit on every recording."
     ),
     "report_baseline_refused": (
         "Baseline comparison was refused: {reason} A delta between "
@@ -322,21 +339,27 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_baseline_nothing_compared": (
         "A baseline was supplied ({baseline_id}), but no indicator could be "
-        "compared: the two diagnoses share no assessed block. Whether this "
-        "condition is new, stable, or worsening cannot be determined."
+        "compared: the two diagnoses share no severity or anomaly-model result. "
+        "Bearing lines are not compared here. Whether this condition is new, stable, "
+        "or worsening cannot be determined."
     ),
     "report_baseline_nothing_compared_remedy": (
         "Ensure both signals declare their unit so the severity block is assessed "
         "rather than refused."
     ),
     "report_baseline_unchanged": (
-        "Compared with baseline {baseline_id}: no measurable change in any "
-        "compared indicator. The condition described above is stable, not "
-        "developing."
+        "Compared with baseline {baseline_id}: no measurable difference in any "
+        "compared indicator. Bearing lines are not compared here. One pair of "
+        "recordings does not show whether the condition is stable or changing; "
+        "assess_asset_change compares a measurement point with several reference "
+        "measurements."
     ),
     "report_baseline_moved": (
-        "Compared with baseline {baseline_id}: {moved} of {total} indicators "
-        "moved. {headline}"
+        "Compared with baseline {baseline_id}: {moved} of {total} indicators differ. "
+        "{headline} Bearing lines are not compared here. One pair of recordings does "
+        "not show a change in condition, because two recordings of the same bearing in "
+        "good condition differ too; assess_asset_change compares a measurement point "
+        "with several reference measurements."
     ),
     "report_baseline_anomaly_not_compared": (
         "The anomaly model gave no verdict for the baseline, so the share of anomalous "
@@ -345,8 +368,8 @@ STATEMENTS: dict[str, str] = {
     ),
     "report_baseline_unchanged_partial": (
         "Compared with baseline {baseline_id}: no measurable change in the indicators "
-        "that were compared. Whether this condition is new, stable, or worsening "
-        "cannot be determined."
+        "that were compared. Bearing lines are not compared here. Whether this "
+        "condition is new, stable, or worsening cannot be determined."
     ),
     "report_delta_rms_unchanged": (
         "RMS velocity is unchanged against baseline ({now:.2f} mm/s, was "

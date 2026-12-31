@@ -4,7 +4,7 @@
   "description": "White noise with no declared unit, no bearing",
   "observed": {
     "diagnose_vibration": {
-      "overall_diagnosis": "ISO Severity: not assessed — Signal unit not declared — ISO 20816-3 severity requires knowing whether the signal is acceleration ('g'/'m/s2') or velocity ('mm/s'/'m/s'); units are never guessed from amplitude. Dominant frequency: 3715.0 Hz (shaft: 25.0 Hz). Combined evidence across the analyses that ran: none. It counts findings, is not a probability, and does not identify or confirm a fault type.",
+      "overall_diagnosis": "ISO Severity: not assessed — Signal unit not declared — ISO 20816-3 severity requires knowing whether the signal is acceleration ('g'/'m/s2') or velocity ('mm/s'/'m/s'); units are never guessed from amplitude. Dominant frequency: 3715.0 Hz (shaft: 25.0 Hz). Combined evidence across the analyses that ran: none. It counts findings, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a probability and does not identify or confirm a fault type, and 'none' does not mean good condition.",
       "recommendations": [
         "Re-load the signal with load_signal(filepath=..., signal_unit='g'|'m/s2'|'mm/s'|'m/s') or add a 'signal_unit' field to the companion _metadata.json, then re-run the diagnosis."
       ],
@@ -29,7 +29,7 @@
       "verdict": "No bearing fault verdict was reached, because characteristic-frequency matching was not attempted.",
       "fault_canonical": null,
       "evidence_strength": "none",
-      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+      "evidence_strength_note": "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
       "bearing_check": {
         "status": "not_requested",
         "reason_code": null,
@@ -45,7 +45,7 @@
         "The largest share of STFT energy is in the 2000-5000 Hz band (59% of the total). This percentage describes the measured signal and does not identify a fault. The relative distribution across frequency bands can change with the measured physical quantity (for example, acceleration versus velocity).",
         "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
         "Dominant frequency in the raw spectrum: 3715.0 Hz.",
-        "Evidence strength counts the findings of the analyses that ran, a bearing finding once. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type.",
+        "Evidence strength counts the findings of the analyses that ran, and only the ISO severity zone counts as one: bearing lines and anomaly labels are reported, not counted. It is not a confidence score, it is not a probability, and it does not identify or confirm a fault type. 'none' does not mean good condition.",
         "The severity verdict is unavailable until this is resolved.",
         "Signal unit not declared — ISO 20816-3 severity requires knowing whether the signal is acceleration ('g'/'m/s2') or velocity ('mm/s'/'m/s'); units are never guessed from amplitude.",
         "Envelope spectrum. No bearing designation was supplied, so no characteristic-frequency bands are drawn and a peak cannot be attributed to a specific bearing element from this figure."
@@ -81,7 +81,7 @@
       "baseline_comparison": {
         "status": "absent",
         "statement": "No healthy baseline was supplied for this machine, so the readings below are absolute rather than relative. Whether this condition is new, stable, or worsening cannot be determined from a single acquisition.",
-        "remedy": "Re-run the diagnosis with a baseline signal id from the same machine in a known-good state."
+        "remedy": "To compare RMS velocity, re-run the diagnosis with a baseline signal id from the same measurement point under the same declared conditions, in a known-good state. Both recordings need the same declared unit and a severity result. To judge a change over time, use assess_asset_change, which compares a measurement point with several reference measurements and needs a declared unit on every recording."
       },
       "iso_standard_note": null,
       "disagreements": [],

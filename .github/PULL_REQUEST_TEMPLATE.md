@@ -12,8 +12,8 @@
 ## Testing
 - [ ] Tests added/updated
 - [ ] All tests pass (`pytest -v`)
-- [ ] Code formatted (`black --check src/`)
-- [ ] Linting clean (`flake8 src/`)
+- [ ] Code formatted (`black --check src tests benchmarks tools`)
+- [ ] Linting clean (`flake8 src tests benchmarks --select=E9,F63,F7,F82`)
 - [ ] Coverage maintained or improved
 
 ## Checklist

@@ -58,8 +58,33 @@ Vocabulary of the assessment
       implements note 3 of ISO 20816-3, 6.3 and protects a sigma near
       zero). For the ISO velocity, with machine group and support type
       known, a change beyond 25% of the B/C boundary is reported too.
-    * **Capture comparison**: the envelope amplitude grows with the record
-      length, so a slot whose sampling rate or capture duration
+    * **Envelope quantity**: a snapshot stores two readings of the envelope
+      at each tested line: ``envelope_amplitude``, the largest bin of the
+      tested window on the scale of the envelope spectrum
+      (``spectrum_bin``), and, when it was recorded with it,
+      ``envelope_line_amplitude``, that bin read as the amplitude of the
+      envelope oscillation in the unit of the signal (``line_amplitude``).
+      One assessment reads ONE of them for the ``envelope_<label>`` values
+      of every evaluated slot: the line amplitude when every evaluated slot
+      that carries bearing labels holds a usable one for each of them, the
+      spectrum bin for all slots otherwise, so that no series, band or
+      evidence comparison ever holds both. ``observed.envelope_quantity``
+      names the one read and counts the slots; for the line amplitude it
+      also counts, per label, the slots whose ``envelope_line_reading`` is
+      not the interpolated one: the amplitude of the largest bin, which for
+      a single line can read up to 15 % low beside interpolated values, or
+      a tested window that holds no bin, stored as amplitude 0 with no
+      reading (such a slot holds a line amplitude and counts among the
+      slots that do). That count changes no rule. The slot is read from
+      its interpretation snapshot (above), so a history recorded before
+      the line amplitude was stored stays on the spectrum bin until every
+      evaluated slot is read from a snapshot that holds it: re-processing
+      writes such a snapshot for a slot that has none for the current
+      lineage and context, the earlier one staying recorded.
+    * **Capture comparison**: the spectrum bin of the envelope grows with
+      the record length, and the line amplitude of a line whose frequency
+      wanders over the record reads lower on a longer one, so a slot whose
+      sampling rate or capture duration
       (``num_samples / sampling_rate`` in the snapshot's ``effective``
       block) lies outside the sampling-rate tolerance of the reference
       medians, or is not recorded, is listed under ``capture_comparison``
@@ -83,7 +108,14 @@ Vocabulary of the assessment
       recorded (``legacy``, with the algorithm version), never classified
       and never a driver; on the current lineage without a reference band
       for ``envelope_<label>`` it is ``unavailable``. Neither is a negative
-      result.
+      result. Beside the presence, ``evidence_presence`` counts the slots
+      whose snapshot tested the label's line: ``tested_in_last_k`` over the
+      last K slots and ``reference_tested`` over the reference slots (None
+      on a ``legacy`` basis, like ``reference_present``). A snapshot tested
+      the line when it holds the label's bearing block and, from algorithm
+      version 2, its state is not ``not_testable``. The two counts tell a
+      line that was tested and not supported from one that was not tested;
+      no classification or criterion reads them.
     * **Classification** per indicator over the post-reference slots:
       ``persistent_change`` when the last >= 3 slots are outside the band on
       the same side, or at least 4 of the last max(K, 5) slots are outside
@@ -113,7 +145,16 @@ clock. Two identical views give byte-identical canonical payloads.
 import logging
 import math
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterable, NamedTuple, Optional, Sequence, Mapping
+from typing import (
+    Any,
+    Callable,
+    Collection,
+    Iterable,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Mapping,
+)
 
 import numpy as np
 
@@ -127,10 +168,12 @@ from .comparability import (
     _median,
     assess_measurement_comparability,
     build_reference_context,
+    reading_not_confirmed,
     summarize_comparability,
 )
 from .snapshot import (
     CORROBORATION_RULE_ANY_LINE,
+    ENVELOPE_LINE_INTERPOLATED,
     SnapshotPolicy,
     BEARING_LABELS,
     context_digest,
@@ -138,6 +181,7 @@ from .snapshot import (
     resolve_context,
     snapshot_blocker,
     snapshot_id,
+    unread_one_x_reason,
 )
 
 __all__ = [
@@ -150,8 +194,10 @@ __all__ = [
     "ENVELOPE_INDICATOR_PREFIX",
     "EVIDENCE_INDICATOR_PREFIX",
     "EVIDENCE_BASES",
+    "ENVELOPE_QUANTITIES",
     "CAPTURE_EXCLUSION_CODES",
     "BASELINE_QUALIFICATION_CODES",
+    "CHANGE_VALIDATION_NOTE",
     "MIN_REFERENCE_MEASUREMENTS",
     "MIN_USABLE_SLOTS",
     "MAX_LISTED_ITEMS",
@@ -202,6 +248,18 @@ EVIDENCE_INDICATOR_PREFIX = "evidence_"
 #: against the reference band on the current lineage, reported as recorded
 #: on an earlier lineage, or not classifiable on the current lineage.
 EVIDENCE_BASES: tuple[str, ...] = ("reference_relative", "legacy", "unavailable")
+
+#: Quantity -> the key of a bearing label block that stores it.
+_ENVELOPE_KEYS: dict[str, str] = {
+    "line_amplitude": "envelope_line_amplitude",
+    "spectrum_bin": "envelope_amplitude",
+}
+
+#: The two envelope readings a snapshot can hold per bearing label, as
+#: ``observed.envelope_quantity`` names the one an assessment read: the
+#: amplitude of the envelope oscillation in the unit of the signal, or the
+#: largest bin of the tested window on the scale of the envelope spectrum.
+ENVELOPE_QUANTITIES: tuple[str, ...] = tuple(_ENVELOPE_KEYS)
 
 #: Why a slot's capture is not compared with the reference's capture for
 #: the envelope indicators and the bearing evidence.
@@ -468,7 +526,10 @@ def _collapse_slots(
 
     The latest recorded (view order) wins, except that a member of the
     active baseline (*preferred_ids*) wins over a non-member so a declared
-    baseline is never silently replaced by a later duplicate export.
+    baseline is never silently replaced by a later duplicate export. An entry
+    marked as not confirmed (``reading_not_confirmed``) never represents a
+    slot another record holds, whatever the baseline and the order, and gives
+    the slot neither its place nor a timestamp collision.
     """
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for record in records:
@@ -485,18 +546,29 @@ def _collapse_slots(
     for key, members in groups.items():
         chosen = max(
             members,
-            key=lambda item: (item["measurement_id"] in preferred_ids, item["order"]),
+            key=lambda item: (
+                not reading_not_confirmed(item["declaration"]),
+                item["measurement_id"] in preferred_ids,
+                item["order"],
+            ),
         )
+        confirmed = [m for m in members if not reading_not_confirmed(m["declaration"])]
         duplicates = [m["measurement_id"] for m in members if m is not chosen]
-        for duplicate in duplicates:
+        for member in members:
+            if member is chosen:
+                continue
             collapsed.append(
                 {
-                    "measurement_id": duplicate,
+                    "measurement_id": member["measurement_id"],
                     "kept_measurement_id": chosen["measurement_id"],
                     "acquired_at": chosen["declaration"].get("acquired_at"),
-                    "detail": (
-                        "same acquisition slot (acquired_at, direction, sensor_id): "
-                        "the latest recorded measurement represents the slot"
+                    "detail": "same acquisition slot (acquired_at, direction, "
+                    "sensor_id): "
+                    + (
+                        "the reading of this entry is not confirmed, so another "
+                        "measurement represents the slot"
+                        if reading_not_confirmed(member["declaration"])
+                        else "the latest recorded measurement represents the slot"
                     ),
                 }
             )
@@ -512,7 +584,7 @@ def _collapse_slots(
                 "time_key": key[0],
                 "direction": declaration.get("direction"),
                 "sensor_id": declaration.get("sensor_id"),
-                "order": min(m["order"] for m in members),
+                "order": min(m["order"] for m in confirmed or members),
                 "duplicates": duplicates,
                 "collision": False,
                 "assessment": None,
@@ -521,9 +593,10 @@ def _collapse_slots(
     slots.sort(key=lambda slot: (slot["time_key"], slot["order"]))
     by_time: dict[tuple[Any, ...], int] = {}
     for slot in slots:
-        by_time[slot["time_key"]] = by_time.get(slot["time_key"], 0) + 1
+        if not reading_not_confirmed(slot["declaration"]):
+            by_time[slot["time_key"]] = by_time.get(slot["time_key"], 0) + 1
     for slot in slots:
-        slot["collision"] = by_time[slot["time_key"]] > 1
+        slot["collision"] = by_time.get(slot["time_key"], 0) > 1
     return slots, collapsed
 
 
@@ -846,6 +919,13 @@ def collect_point_slots(
 # ---------------------------------------------------------------------------
 
 
+#: What the change assessment was tested on. It closes the message of every
+#: assessment, and the ``asset_history`` block of a diagnosis carries it.
+CHANGE_VALIDATION_NOTE = (
+    "The change assessment was tested only on synthetic, steady-speed sequences "
+    "and has not been validated on real machines."
+)
+
 #: Closes the message of an assessment of an experimental lineage.
 _EXPERIMENTAL_ASSESSMENT_NOTE = (
     "This assessment reads the lineage of the experimental {rule} corroboration "
@@ -969,9 +1049,111 @@ def _scale(value: object, factor: float) -> Optional[float]:
     return None if number is None else number * factor
 
 
-def _slot_values(slot: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
+def _label_blocks(snapshot: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The bearing label blocks of a snapshot, by label; empty without a
+    bearing block."""
+    bearing = snapshot.get("bearing")
+    labels = bearing.get("labels") if isinstance(bearing, dict) else None
+    if not isinstance(labels, dict):
+        return {}
+    return {
+        str(label): block for label, block in labels.items() if isinstance(block, dict)
+    }
+
+
+def _ordered_labels(labels: Collection[str]) -> list[str]:
+    """The catalog labels first, in catalog order, then the others sorted."""
+    return [label for label in BEARING_LABELS if label in labels] + sorted(
+        label for label in labels if label not in BEARING_LABELS
+    )
+
+
+def _envelope_quantity(
+    evaluated: Sequence[dict[str, Any]], snapshots: Mapping[str, dict[str, Any]]
+) -> tuple[str, dict[str, Any]]:
+    """Which envelope reading this assessment uses, for every label and slot.
+
+    Decided once: the line amplitude when every evaluated slot that carries
+    bearing labels holds a usable ``envelope_line_amplitude`` for each of
+    them, the spectrum bin (``envelope_amplitude``) for all slots otherwise.
+    A slot whose snapshot was recorded before the line amplitude was stored
+    therefore keeps the whole history on the spectrum bin, and no series,
+    band or evidence comparison ever holds both readings. A slot without a
+    bearing block holds neither and decides nothing.
+
+    Args:
+        evaluated: The evaluated slots (reference plus later ones).
+        snapshots: Per measurement id, the snapshot that scores its slot
+            (:func:`_interpretation_snapshot`). After a re-processing wrote
+            a further snapshot for a slot under a new context, that one is
+            read and it holds the line amplitude; a slot not yet
+            re-processed is still read from its earlier snapshot, which
+            keeps every slot on the spectrum bin. While the assessment
+            uses an earlier lineage, every slot is read from that
+            lineage's snapshot, re-processed or not.
+
+    Returns:
+        The key of a label block to read, and the
+        ``observed.envelope_quantity`` block: ``used`` (one of
+        :data:`ENVELOPE_QUANTITIES`, None when no evaluated slot carries a
+        bearing label), ``slots_with_line_amplitude``,
+        ``slots_with_bearing_labels``, ``slots_evaluated`` and
+        ``slots_not_interpolated`` (for the line amplitude, per label the
+        evaluated slots whose ``envelope_line_reading`` is not the
+        interpolated one: the amplitude of the largest bin, for a single
+        line up to 15 % below the line, or a tested window that holds no
+        bin, stored as amplitude 0.0 with no reading, which is a usable
+        line amplitude and so also counts in ``slots_with_line_amplitude``;
+        None for the spectrum bin). The last count is reported only: it
+        changes no value and no classification.
+    """
+    with_labels = 0
+    with_line = 0
+    not_interpolated: dict[str, int] = {}
+    line_key = _ENVELOPE_KEYS["line_amplitude"]
+    for slot in evaluated:
+        blocks = _label_blocks(snapshots[slot["measurement_id"]])
+        if not blocks:
+            continue
+        with_labels += 1
+        if all(_number(block.get(line_key)) is not None for block in blocks.values()):
+            with_line += 1
+        for label, block in blocks.items():
+            lower = block.get("envelope_line_reading") != ENVELOPE_LINE_INTERPOLATED
+            not_interpolated[label] = not_interpolated.get(label, 0) + int(lower)
+    used: Optional[str] = None
+    if with_labels:
+        used = "line_amplitude" if with_line == with_labels else "spectrum_bin"
+    quantity = {
+        "used": used,
+        "slots_with_line_amplitude": with_line,
+        "slots_with_bearing_labels": with_labels,
+        "slots_evaluated": len(evaluated),
+        "slots_not_interpolated": (
+            {
+                label: not_interpolated[label]
+                for label in _ordered_labels(not_interpolated)
+            }
+            if used == "line_amplitude"
+            else None
+        ),
+    }
+    return _ENVELOPE_KEYS[used or "spectrum_bin"], quantity
+
+
+def _slot_values(
+    slot: dict[str, Any],
+    snapshot: dict[str, Any],
+    envelope_key: str,
+) -> dict[str, Any]:
     """Indicator values of one snapshot, amplitudes converted to the
-    expected unit with the slot's comparability conversion factor."""
+    expected unit with the slot's comparability conversion factor.
+
+    The ``envelope_<label>`` values are read from *envelope_key* of each
+    label block, the one key :func:`_envelope_quantity` chose for the whole
+    assessment. Both readings are linear in the signal, so the same factor
+    converts either. A 1x that was not read has no value
+    (:func:`~.snapshot.unread_one_x_reason`)."""
     conversion = slot["assessment"].get("conversion")
     factor = float(conversion["factor"]) if isinstance(conversion, dict) else 1.0
     indicators = snapshot.get("indicators") or {}
@@ -981,20 +1163,18 @@ def _slot_values(slot: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, An
     }
     one_x = snapshot.get("one_x")
     values["one_x"] = (
-        _scale(one_x.get("amplitude"), factor) if isinstance(one_x, dict) else None
+        _scale(one_x.get("amplitude"), factor)
+        if isinstance(one_x, dict) and unread_one_x_reason(one_x) is None
+        else None
     )
     iso = snapshot.get("iso")
     values["iso_velocity"] = (
         _number(iso.get("velocity_rms_mm_s")) if isinstance(iso, dict) else None
     )
-    bearing = snapshot.get("bearing")
-    labels = bearing.get("labels") if isinstance(bearing, dict) else None
-    if isinstance(labels, dict):
-        for label, block in labels.items():
-            if isinstance(block, dict):
-                values[f"{ENVELOPE_INDICATOR_PREFIX}{label}"] = _scale(
-                    block.get("envelope_amplitude"), factor
-                )
+    for label, block in _label_blocks(snapshot).items():
+        values[f"{ENVELOPE_INDICATOR_PREFIX}{label}"] = _scale(
+            block.get(envelope_key), factor
+        )
     values["crest_factor"] = _number(indicators.get("crest_factor"))
     values["kurtosis"] = _number(indicators.get("kurtosis"))
     return values
@@ -1029,10 +1209,8 @@ def _evidence_present(snapshot: dict[str, Any], label: str) -> bool:
     newer one: ``detected`` True AND a numeric ``magnitude`` (that analyzer
     could report a detection with no magnitude on an empty envelope).
     """
-    bearing = snapshot.get("bearing")
-    labels = bearing.get("labels") if isinstance(bearing, dict) else None
-    block = labels.get(label) if isinstance(labels, dict) else None
-    if not isinstance(block, dict):
+    block = _label_blocks(snapshot).get(label)
+    if block is None:
         return False
     version = (snapshot.get("processing") or {}).get("algorithm_version")
     if isinstance(version, int) and version >= _STATE_EVIDENCE_VERSION:
@@ -1040,11 +1218,30 @@ def _evidence_present(snapshot: dict[str, Any], label: str) -> bool:
     return bool(block.get("detected")) and _number(block.get("magnitude")) is not None
 
 
-def _evidence_strength(snapshot: dict[str, Any], label: str) -> Optional[str]:
+def _evidence_tested(snapshot: dict[str, Any], label: str) -> bool:
+    """Whether the snapshot tested the line of *label*.
+
+    It did not when it holds no bearing block for the label. A snapshot of
+    algorithm version 2 or later records the evidence state: the line was
+    tested unless that state is ``not_testable`` (the record could not test
+    it). An earlier snapshot that holds the label's block counts as tested:
+    its analyzer recorded no such state. A line that was not tested is
+    unknown, never absent.
+    """
     bearing = snapshot.get("bearing")
     labels = bearing.get("labels") if isinstance(bearing, dict) else None
     block = labels.get(label) if isinstance(labels, dict) else None
     if not isinstance(block, dict):
+        return False
+    version = (snapshot.get("processing") or {}).get("algorithm_version")
+    if isinstance(version, int) and version >= _STATE_EVIDENCE_VERSION:
+        return bool(block.get("state") != "not_testable")
+    return True
+
+
+def _evidence_strength(snapshot: dict[str, Any], label: str) -> Optional[str]:
+    block = _label_blocks(snapshot).get(label)
+    if block is None:
         return None
     strength = block.get("evidence_strength")
     return str(strength) if strength is not None else None
@@ -1080,7 +1277,8 @@ def _capture_comparison(
     capture duration of the reference slots; a slot whose sampling rate or
     duration differs from it by more than the sampling-rate tolerance of
     the comparability thresholds, or that does not record both, is listed
-    with its reasons (the envelope amplitude grows with the record length).
+    with its reasons (the spectrum bin of the envelope grows with the record
+    length, and the line amplitude of a wandering line falls with it).
     Returns the payload block and the ids of those slots: the bearing
     evidence does not compare them, and each one makes the envelope
     indicators unavailable while it is in the evaluated history.
@@ -1393,7 +1591,13 @@ def _label_evidence(
     classified evidence started (None when it is not classified).
 
     Every basis keeps the raw presence the snapshots record
-    (:func:`_evidence_present`). Not on the *current* lineage the basis is
+    (:func:`_evidence_present`) and ``tested_in_last_k``, how many of the
+    last K slots hold a snapshot that tested the label's line
+    (:func:`_evidence_tested`); ``reference_tested`` is the same count over
+    the reference slots, set where ``reference_present`` is (None on the
+    ``legacy`` basis). Both are facts reported beside the presence: no
+    classification, criterion or count of the assessment reads them. Not on
+    the *current* lineage the basis is
     ``legacy``: the recorded evidence of an earlier lineage, not
     classified. On it without a reference band for ``envelope_<label>``
     (*stats* None) the basis is ``unavailable``, with the *reason* the
@@ -1413,6 +1617,9 @@ def _label_evidence(
         basis = "reference_relative"
     raw = [_evidence_present(snapshots[s["measurement_id"]], label) for s in window]
     raw_count = sum(1 for present in raw if present)
+    tested_count = sum(
+        1 for s in window if _evidence_tested(snapshots[s["measurement_id"]], label)
+    )
     presence: dict[str, Any] = {
         "present_in_last_k": raw_count,
         "k": len(raw),
@@ -1424,6 +1631,8 @@ def _label_evidence(
         "relative_present_in_last_k": None,
         "relative_k": None,
         "reference_present": None,
+        "tested_in_last_k": tested_count,
+        "reference_tested": None,
     }
     assessed: dict[str, Any] = {
         "classification": None,
@@ -1448,6 +1657,11 @@ def _label_evidence(
         1
         for s in reference_slots
         if _evidence_present(snapshots[s["measurement_id"]], label)
+    )
+    presence["reference_tested"] = sum(
+        1
+        for s in reference_slots
+        if _evidence_tested(snapshots[s["measurement_id"]], label)
     )
     name = f"{ENVELOPE_INDICATOR_PREFIX}{label}"
     if stats is None:
@@ -1995,7 +2209,8 @@ def reprocess_action(
         )
     if code == "undecodable":
         return (
-            "re-export or re-acquire the capture at the source (filling, "
+            "use the signal import when the reason names the commas of the file; "
+            "otherwise re-export or re-acquire the capture at the source (filling, "
             "interpolating or deleting samples is not a fix), then load it with "
             "load_signal; the new file loads as a new recording"
             + (
@@ -2454,8 +2669,9 @@ def _verification(
         return "Repeat the measurement in the same operating conditions."
     if evidence_driven:
         return (
-            "Confirm the bearing evidence with diagnose_vibration on the latest "
-            "measurement and on a reference measurement."
+            "Compare the bearing lines of the latest measurement with those of a "
+            "reference measurement of the same length and sampling rate "
+            "(diagnose_vibration on each, at its own speed)."
         )
     return (
         "Compare the spectrum of the latest measurement with a reference "
@@ -2750,8 +2966,11 @@ def assess_change(
         if stale:
             stale_context += 1
 
+    envelope_key, envelope_quantity = _envelope_quantity(evaluated, snapshots)
     values = {
-        s["measurement_id"]: _slot_values(s, snapshots[s["measurement_id"]])
+        s["measurement_id"]: _slot_values(
+            s, snapshots[s["measurement_id"]], envelope_key
+        )
         for s in evaluated
     }
     names: set[str] = set()
@@ -2793,11 +3012,15 @@ def assess_change(
 
     def recorded_reason(missing: Sequence[str], block: Optional[str]) -> Optional[str]:
         """The reason the snapshot of the first slot in *missing* records for
-        its missing *block*, if any."""
+        its missing *block*, if any; for a 1x recorded as an amplitude although
+        it was not read, the reason a snapshot records for it now."""
         if block is None or not missing:
             return None
-        entry = (snapshots[missing[0]].get("missing") or {}).get(block)
+        snapshot = snapshots[missing[0]]
+        entry = (snapshot.get("missing") or {}).get(block)
         reason: Optional[str] = entry.get("reason") if isinstance(entry, dict) else None
+        if reason is None and block == "one_x":
+            reason = unread_one_x_reason(snapshot.get("one_x"))
         return reason
 
     def missing_count(name: str, missing: Sequence[str]) -> str:
@@ -2946,9 +3169,7 @@ def assess_change(
             for label in blocks:
                 if label not in labels:
                     labels.append(label)
-    labels = [label for label in BEARING_LABELS if label in labels] + sorted(
-        label for label in labels if label not in BEARING_LABELS
-    )
+    labels = _ordered_labels(labels)
     # Bearing evidence: classified against the reference band on the current
     # lineage only; an earlier lineage's evidence is reported as recorded
     # (KTD21) and never drives the overall classification.
@@ -3173,6 +3394,7 @@ def assess_change(
             )
             opening = opening[0].upper() + opening[1:]
         message = opening + ". " + message
+    message += " " + CHANGE_VALIDATION_NOTE
     if experimental:
         message += " " + _EXPERIMENTAL_ASSESSMENT_NOTE.format(rule=rule)
 
@@ -3198,6 +3420,7 @@ def assess_change(
             "latest_acquired_at": latest_slot["acquired_at"],
             "evidence_presence": evidence_presence,
             "capture_comparison": capture,
+            "envelope_quantity": envelope_quantity,
             "indicators_unavailable": unavailable,
             "acquisitions_assessed": len(sequence),
             "slots_assessed": len(evaluated),

@@ -243,7 +243,7 @@ class TestDirectionIsInformational:
         stores = [{"identity": False}, {}] + [
             {"direction": declared} for declared, _ in DECLARED_DIRECTIONS
         ]
-        severities, diagnoses, seen = [], [], set()
+        severities, diagnoses, histories, seen = [], [], [], set()
         for store in stores:
             sid = _store(data_dir, repo, **store)
             severity = (
@@ -255,6 +255,7 @@ class TestDirectionIsInformational:
             seen.add((severity.pop("axis"), severity.pop("axis_source")))
             iso = diagnosis["iso_severity"]
             seen.add((iso.pop("axis"), iso.pop("axis_source")))
+            histories.append(diagnosis.pop("asset_history"))
             severities.append(severity)
             diagnoses.append(diagnosis)
         assert seen == {NOT_DECLARED} | {
@@ -262,6 +263,11 @@ class TestDirectionIsInformational:
         }
         assert all(s == severities[0] for s in severities)
         assert all(d == diagnoses[0] for d in diagnoses)
+        # The asset history block follows the measurement identity, never the
+        # direction: one block without identity, one and the same block with it.
+        assert histories[0]["status"] == "no_measurement_point"
+        assert histories[1]["status"] == "not_found"
+        assert all(h == histories[1] for h in histories[1:])
 
 
 class TestStwinboxAdapterCompanion:

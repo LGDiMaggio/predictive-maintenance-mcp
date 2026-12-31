@@ -24,12 +24,12 @@ from pathlib import Path
 from typing import get_args
 
 import numpy as np
-import pytest
 from mcp.server.mcpserver import MCPServer
 
 from _semantic_guards import (
     AVAILABILITY_RE,
     REPO_ROOT,
+    docx_example_keys,
     literal_arguments,
     missing_example_files,
     missing_pinned_text,
@@ -42,12 +42,12 @@ from _semantic_guards import (
     unmarked_mentions,
     unread_docx_keys,
 )
+from _word_report import write_stand_in
 from predictive_maintenance_mcp.mcp_tools import register_all
 from predictive_maintenance_mcp.models import RULEstimationResult
 from predictive_maintenance_mcp.signal_processing.features import (
     extract_time_domain_features,
 )
-from test_diagnostic_invariants import known_defect
 from test_model_facing_guidance import FALLBACK
 
 RELEASED_FILE = (
@@ -200,26 +200,33 @@ class TestPluginValueDomains:
         missing = unhandled_values(plugin()["skills/prognostics/SKILL.md"], statuses)
         assert not missing, f"statuses the skill never names: {missing}"
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason=known_defect(
-            "A-F9",
-            "plugin generate_diagnostic_report_docx examples send section keys "
-            "the DOCX renderer never reads, so those sections are dropped",
-        ),
-    )
-    def test_docx_section_keys_are_read_by_the_renderer(self):
+    def test_docx_sections_of_the_examples_reach_the_document(
+        self, monkeypatch, tmp_path
+    ):
+        """A section the renderer does not know by name is printed as well."""
         renderer = (REPO_ROOT / "src" / "report_generator.py").read_text(
             encoding="utf-8"
         )
-        keys = renderer_section_keys(renderer)
-        require(keys, "no sections.get(...) reads found in the renderer")
+        known = renderer_section_keys(renderer)
+        require(known, "no sections.get(...) reads found in the renderer")
+        others = {
+            key
+            for source, text in plugin().items()
+            for _, key in docx_example_keys(text, source)
+        } - known
+        texts, reply = write_stand_in(
+            {key: f"text of {key}" for key in others}, monkeypatch, tmp_path
+        )
+        printed = {
+            key
+            for key in others
+            if f"text of {key}" in texts and key in reply["sections_included"]
+        }
         _fail_on(
             [
                 v
                 for source, text in plugin().items()
-                for v in unread_docx_keys(text, source, keys)
+                for v in unread_docx_keys(text, source, known | printed)
             ]
         )
 

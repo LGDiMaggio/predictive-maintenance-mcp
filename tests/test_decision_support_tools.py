@@ -10,7 +10,7 @@ import pytest
 from unittest.mock import AsyncMock
 
 from mcp.server.mcpserver import MCPServer
-from test_recommendations import BEARING_ENTRIES
+from test_recommendations import APPROVED_ZONES, BEARING_ENTRIES
 
 from predictive_maintenance_mcp.mcp_tools.decision_support_tools import register
 
@@ -66,16 +66,19 @@ class TestGenerateMaintenanceRecommendations:
             severity_zone="A",
         )
         assert isinstance(result, str)
-        assert "monitoring" in result.lower() or "normal" in result.lower()
+        assert "monitoring" in result.lower()
 
     @pytest.mark.asyncio
-    async def test_zone_d_recommendations(self, tools, mock_ctx):
+    @pytest.mark.parametrize("zone", sorted(APPROVED_ZONES))
+    async def test_the_tool_renders_the_approved_zone_entry(
+        self, tools, mock_ctx, zone
+    ):
+        action, urgency, description, _, _ = APPROVED_ZONES[zone]
         result = await tools["generate_maintenance_recommendations"](
             ctx=mock_ctx,
-            severity_zone="D",
+            severity_zone=zone,
         )
-        assert isinstance(result, str)
-        assert "immediate" in result.lower() or "shutdown" in result.lower()
+        assert result == f"1. [{urgency.upper()}] {action}\n   {description}"
 
     @pytest.mark.asyncio
     async def test_with_fault_types(self, tools, mock_ctx):
@@ -195,9 +198,8 @@ class TestCallerSuppliedFaultTypesStayCompatible:
         tool = tools["generate_maintenance_recommendations"]
         zone_only = await tool(ctx=mock_ctx, severity_zone=zone)
         result = await tool(ctx=mock_ctx, severity_zone=zone, fault_types=[fault_type])
-        urgency = zone_only[zone_only.index("[") : zone_only.index("]") + 1]
         assert result == (
-            f"{zone_only}\n\n2. {urgency} {BEARING_ENTRIES[fault_type]}\n"
+            f"{zone_only}\n\n2. [LOW] {BEARING_ENTRIES[fault_type]}\n"
             f"   Fault type supplied by the caller ({fault_type}); this tool does "
             f"not verify it."
         )

@@ -35,6 +35,38 @@ THRESHOLD_PROVENANCE = (
     "the A/B boundary is kept here for practitioner familiarity."
 )
 
+#: The limit of every severity computed from a signal. The band filter runs
+#: forward and backward, so it halves a component at a band edge (its -3 dB
+#: corner, applied twice), and the zone follows the reduced velocity. A direct
+#: RMS velocity reading passes no filter and does not carry this sentence.
+BAND_EDGE_NOTE = (
+    "Components near either edge of the evaluation band read too low (about half "
+    "at the edge itself), so the zone can be better than it should be."
+)
+
+#: Added to a severity computed from a signal without a speed: the band keeps
+#: its default lower edge, which hides the vibration of a slow machine.
+NO_SPEED_NOTE = (
+    "No shaft speed was used, so the default band from 10 Hz applies. On a machine "
+    "below 600 rpm the value can then be far too low and the zone far too good: give "
+    "the speed (rpm) and assess again."
+)
+
+
+def severity_limits(operating_speed_rpm: Optional[float]) -> str:
+    """The limits to state with a severity computed from a signal.
+
+    Args:
+        operating_speed_rpm: The speed that selected the band, ``None`` without one.
+
+    Returns:
+        :data:`BAND_EDGE_NOTE`, followed by :data:`NO_SPEED_NOTE` without a speed.
+    """
+    if operating_speed_rpm is None:
+        return f"{BAND_EDGE_NOTE} {NO_SPEED_NOTE}"
+    return BAND_EDGE_NOTE
+
+
 #: Standard gravity, m/s^2 per g (ISO 80000-3). The single source for the
 #: g -> m/s^2 conversion; the asset ledger's unit comparisons import it.
 G_TO_M_S2 = 9.80665
@@ -62,12 +94,12 @@ _ZONE_INFO = {
         "yellow",
     ),
     "C": (
-        "Unsatisfactory for long-term operation. Plan maintenance soon.",
+        "Unsatisfactory for long-term operation.",
         "Unsatisfactory",
         "orange",
     ),
     "D": (
-        "Vibration severity may cause damage. Immediate action required!",
+        "Vibration severity may cause damage.",
         "Unacceptable",
         "red",
     ),
@@ -307,7 +339,7 @@ def assess_severity_raw(
     Returns:
         Dict with zone, severity, RMS velocity, boundaries, the REAL
         integration band used (``frequency_range``), and the threshold
-        provenance note.
+        provenance note followed by :func:`severity_limits`.
 
     Raises:
         ValueError: If the machine group/support combination is invalid,
@@ -366,7 +398,11 @@ def assess_severity_raw(
         speed_note = "speed < 600 RPM"
     else:
         low_hz = 10.0
-        speed_note = "speed >= 600 RPM"
+        speed_note = (
+            "default band, no shaft speed used"
+            if operating_speed_rpm is None
+            else "speed >= 600 RPM"
+        )
     high_hz = min(_ISO_BAND_UPPER_HZ, nyquist * _ISO_BAND_CLAMP_FRACTION)
 
     freq_range_desc = f"{low_hz:g}-{high_hz:g} Hz ({speed_note})"
@@ -395,7 +431,9 @@ def assess_severity_raw(
         "original_unit": original_unit,
         "operating_speed_rpm": operating_speed_rpm,
         "machine_power_kw": machine_power_kw,
-        "threshold_provenance": THRESHOLD_PROVENANCE,
+        "threshold_provenance": (
+            f"{THRESHOLD_PROVENANCE} {severity_limits(operating_speed_rpm)}"
+        ),
     }
 
 

@@ -55,7 +55,7 @@ from ..models import (
 )
 from ..signal_acquisition.measurement import validate_ledger_id
 from ._call_origin import NETWORK_FILES_CLOSED, signal_file_access
-from ._utils import refusal_boundary
+from ._utils import OptionalText, refusal_boundary
 
 logger = logging.getLogger(__name__)
 
@@ -97,19 +97,19 @@ async def declare_measurement_point(
     ctx: Context,
     asset_id: str,
     measurement_point_id: str,
-    bearing_id: Optional[str] = None,
+    bearing_id: OptionalText = None,
     fault_orders: Optional[dict[str, float]] = None,
     machine_group: Optional[Literal[1, 2]] = None,
     support_type: Optional[Literal["rigid", "flexible"]] = None,
     machine_power_kw: Optional[float] = None,
     expected_signal_unit: Optional[Literal["g", "m/s2", "mm/s", "m/s"]] = None,
-    expected_sensor_id: Optional[str] = None,
+    expected_sensor_id: OptionalText = None,
     expected_direction: Optional[
         Literal["horizontal", "vertical", "axial", "x", "y", "z"]
     ] = None,
     nominal_rpm: Optional[float] = None,
-    declared_by: Optional[str] = None,
-    note: Optional[str] = None,
+    declared_by: OptionalText = None,
+    note: OptionalText = None,
 ) -> MeasurementPointDeclarationResult:
     """Declare the context of a measurement point in the local asset ledger.
 
@@ -207,7 +207,7 @@ async def declare_healthy_baseline(
     measurement_point_id: str,
     measurement_ids: list[str],
     declared_by: str,
-    note: Optional[str] = None,
+    note: OptionalText = None,
 ) -> BaselineDeclarationResult:
     """Declare which recorded measurements are the healthy reference of a point.
 
@@ -438,144 +438,65 @@ async def assess_asset_change(
 ) -> AssetChangeAssessment:
     """Assess the change of one measurement point against its reference.
 
-    Needs nothing but the asset and the point: the measurements, their
-    snapshots and the declarations are read from the ledger. The reference
-    is the active declared baseline when one exists (health_declared True,
-    declarer cited), else the first reference_measurements comparable
-    acquisitions of the point, reported as a relative comparison whose
-    health is not declared. For every amplitude indicator (rms, peak, 1x,
-    ISO velocity, envelope amplitude at each tested bearing line, twice the
-    ball spin frequency for the rolling element) the
-    reference band is mean plus or minus max(3 sigma, 25 percent) and the
-    post-reference acquisitions are classified as no_change,
-    isolated_episode, unconfirmed_single_acquisition or persistent_change
-    with the criterion spelled out. Bearing evidence over the last_k
-    acquisitions is reported as recorded and, on the current processing
-    lineage, classified against the reference: a label counts in an
-    acquisition when its evidence state is supported and the envelope
-    amplitude at its tested line is above the reference band. Acquisitions
-    whose sampling rate or capture duration differs from the reference
-    median by more than 1 percent, or is not recorded, are listed with their
-    reasons in observed.capture_comparison. An envelope indicator needs a usable value
-    in every evaluated acquisition, so one such acquisition, like a missing
-    value, makes it unavailable while it stays in the evaluated history. The
-    bearing evidence does not compare such an acquisition: it is unknown,
-    never counted as absent, and interrupts consecutive presence of bearing
-    evidence. Evidence of an earlier lineage is reported
-    as legacy and not classified; evidence that cannot be classified is
-    reported as unavailable, never as absent. The overall verdict is the
-    most severe across the available rms, peak, 1x and ISO velocity
-    indicators and the classified bearing evidence; unavailable indicators
-    and legacy or unavailable evidence are not part of it and are named in
-    the criterion, and each label's basis is in assessed.evidence. The
-    envelope indicators are classified in derived.per_indicator as context
-    and never drive the verdict: an envelope amplitude at a fault frequency
-    is not bearing evidence on its own, and one whose change the verdict
-    does not count is named in the criterion. A significant drift is
-    reported but makes no change persistent on its own. On every basis,
-    present_in_last_k and latest_evidence_strength are the raw presence and
-    the per-check grade the snapshots recorded, under the lineage's own
-    algorithm version; neither is the classification. For
-    reference_relative evidence quote relative_present_in_last_k of
-    relative_k and its classification against the reference band; a
-    no_change classification is not evidence that the bearing is free of
-    defects. For legacy and unavailable evidence quote the criterion: it is
-    not classified, never absent, and never evidence of no fault or of no
-    change; a legacy presence or grade, recorded by an earlier algorithm,
-    is never current evidence for a fault type. A persistent_change driven
-    by an evidence_<label> indicator is supported bearing evidence above
-    the reference band in the acquisitions its criterion counts, not a
-    confirmed fault.
-    Every
-    comparability qualification is reported and non-comparable
-    acquisitions are listed, never silently dropped. The result carries at
-    most one suggested_verification, no list of recommendations.
+    The reference is the active declared baseline (health_declared True), else the first
+    reference_measurements comparable acquisitions: a relative comparison whose health
+    is not declared.
 
-    Snapshots are comparable only on one processing lineage. When no
-    lineage covers every evaluated acquisition the status is
-    processing_not_homogeneous; the remedy names this call with
-    reprocess=True while a call can act on an evaluated acquisition that
-    lacks the current lineage, else the actions that close the gap, with
-    counts and measurement ids. reprocess=True first runs one call of a
-    re-processing sequence over the point's stale measurements, reference
-    members first, then the most recent: the ones it cannot re-process are
-    found from the ledger and from file metadata without an attempt, and
-    the others are attempted (hash verified against the ledger, decoded,
-    computed, appended), at most 10 attempts, 500 file checks and 50
-    failures per call. Each failure is listed by the call that finds it
-    with its reason_code, location and action_id, and needs_action gives
-    the text of each action once, under its reason code; nothing is
-    written for a failure and old snapshots are never deleted.
+    Each amplitude indicator (rms, peak, 1x, ISO velocity, envelope amplitude at each
+    tested bearing line) gets a band of mean plus or minus max(3 sigma, 25 percent);
+    later acquisitions are classified no_change, isolated_episode,
+    unconfirmed_single_acquisition or persistent_change, with the criterion. A drift
+    alone never makes a change persistent. The verdict is the most severe of rms, peak,
+    1x, ISO velocity and the classified bearing evidence; envelope indicators are
+    context only.
 
-    Re-processing stop rule. A call without reprocess_cursor starts a new
-    re-processing sequence, including the call a message, a remedy or a
-    declaration names: start one only when no sequence of the point has
-    ended in this conversation, after the user took an action a sequence
-    listed, after a load or a declaration changed the point, once after an
-    environment fix, or when the user asks to list the blocked measurements
-    again; a named call is an attempt, not a promise that it succeeds.
-    While the reprocess block gives a next_call, make exactly that call,
-    with every argument it shows (reprocess_cursor included). When it gives
-    none, read sequence_state: complete means every stale measurement that
-    represents an acquisition slot now has a current snapshot (recordings
-    superseded in their acquisition slot are listed apart and need
-    nothing); exhausted means the measurements under needs_action stay
-    stale until their action is taken: report them grouped by action and
-    ask the user before any action that is theirs. When the response says
-    some earlier failures are not detailed there, their reasons are in the
-    responses of the calls that found them, or one new sequence lists them
-    again. A new sequence attempts again the failures only an attempt finds
-    (a file rewritten with the same size, a file that no longer decodes).
+    Bearing evidence counts only when its state is supported and its envelope amplitude
+    is above the band. An acquisition whose sampling rate or duration differs from the
+    reference by more than 1 percent, or is not recorded, is listed in
+    observed.capture_comparison; its bearing evidence is unknown. present_in_last_k and
+    latest_evidence_strength are the raw presence and per-check grade; neither is the
+    classification. For reference_relative evidence quote relative_present_in_last_k of
+    relative_k; a no_change classification is not evidence that the bearing is free of
+    defects. For legacy and unavailable evidence quote the criterion: it is not
+    classified, never absent, and never evidence of no fault or of no change; a legacy
+    presence or grade, recorded by an earlier algorithm, is never current evidence for a
+    fault type. A persistent_change driven by an evidence_<label> indicator is supported
+    bearing evidence above the reference band in the acquisitions its criterion counts,
+    not a confirmed fault.
 
-    The lineage assessed holds a snapshot of every evaluated acquisition
-    (when no lineage does, the status is processing_not_homogeneous, as
-    above, and nothing is classified). On it, each evaluated acquisition is
-    scored from the snapshot its current declaration and the point's
-    current declaration produce, so restoring an earlier declaration
-    reuses the snapshots already computed under it. An acquisition whose
-    current declarations never produced a snapshot on that lineage (for
-    example one loaded while another declaration was active) is scored
-    from its latest snapshot there and counts in lineage stale_context.
-    When stale_context is above 0, that many evaluated acquisitions were
-    scored from snapshots computed under a previous declaration: the
-    message opens by saying so, the classification is provisional, and
-    suggested_verification asks to check the lineage assessed and whether
-    the snapshots match the current declarations. The re-processing call
-    is named when an evaluated acquisition lacks the snapshot of its
-    current declarations on the current lineage, the test re-processing
-    uses to select measurements, and nothing re-processing reads from the
-    ledger (or, with reprocess=True, its reprocess block found) stops it;
-    the others are counted by what they need. The call is an attempt, and
-    a measurement it cannot re-process keeps its previous snapshot. A
-    declared baseline compares each member's declaration version, so a
-    member re-loaded with another declaration is superseded even when the
-    original one is restored.
+    Comparability qualifications are all reported and non-comparable acquisitions
+    listed. At most one suggested_verification, never a list of actions. When
+    stale_context is above 0 the classification is provisional: say so.
+
+    Snapshots compare only on one lineage; otherwise the status is
+    processing_not_homogeneous, nothing is classified, and the remedy names this call or
+    the actions that close the gap. reprocess=True runs one call of a sequence: at most
+    10 attempts, 500 file checks and 50 failures; a failure writes nothing. A call
+    without reprocess_cursor starts a new re-processing sequence, including the call a
+    message, a remedy or a declaration names: start one only when no sequence of the
+    point has ended in this conversation, after the user took an action a sequence
+    listed, after a load or a declaration changed the point, once after an environment
+    fix, or when the user asks to list the blocked measurements again; a named call is
+    an attempt, not a promise. While the reprocess block gives a next_call, make exactly
+    that call. Without one, sequence_state 'complete' means every stale acquisition slot
+    has a current snapshot; 'exhausted' means the measurements under needs_action stay
+    stale: report them grouped by action and ask the user before any action that is
+    theirs. A new sequence attempts again the failures only an attempt finds.
 
     Args:
-        ctx: MCP context. Unused, see this module's docstring on logging.
         asset_id: The asset (ledger id).
         measurement_point_id: The point (ledger id).
-        acquired_since: ISO 8601 lower bound of the assessed post-reference
-            acquisitions (the reference is always used), or None.
+        acquired_since: ISO 8601 lower bound of the assessed acquisitions, or None.
         acquired_until: ISO 8601 upper bound, or None.
-        last_k: Acquisitions listed for drill-down and scanned for bearing
-            evidence (1 to 50).
-        reference_measurements: Size of the automatic reference window
-            when no baseline is declared (3 to 100).
-        reprocess: Run one call of a re-processing sequence (at most 10
-            attempts) before assessing.
-        reprocess_cursor: The continuation token a reprocess block's
-            next_call carries; pass it exactly as given, with
-            reprocess=True, or leave it out to start a new sequence.
+        last_k: Acquisitions listed and scanned for bearing evidence (1 to 50).
+        reference_measurements: Automatic reference size, without a baseline (3 to 100).
+        reprocess: Run one re-processing call first.
+        reprocess_cursor: The token of a next_call: pass it exactly, with
+            reprocess=True.
 
     Returns:
         AssetChangeAssessment with status 'assessed', 'not_found',
-        'insufficient_history' or 'processing_not_homogeneous'.
-
-    Raises:
-        ValueError: Invalid ids, last_k or reference_measurements outside
-            their range, a bound that is not ISO 8601, or a ledger that
-            cannot be read.
+            'insufficient_history' or 'processing_not_homogeneous'.
     """
     validate_ledger_id(asset_id, kind="asset_id")
     validate_ledger_id(measurement_point_id, kind="measurement_point_id")

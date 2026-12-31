@@ -264,7 +264,7 @@ class TestEndpointAvailability:
         ]
 
     def test_mutation_on_the_pipeline_agent(self, tmp_path):
-        """The agent names the unreleased shaft-order tool; without its
+        """The agent names the shaft-order tool, new in 0.14.0; without its
         availability bullet it is reported, although the file still has an
         availability phrase about rpm (audit A-P-5)."""
         text = _copy("agents/diagnostic-pipeline.md", tmp_path).read_text(
@@ -273,7 +273,7 @@ class TestEndpointAvailability:
         names = {"assess_shaft_fault_evidence"}
         assert unbound_endpoint_mentions(text, "agent", names) == []
         mutated, n = re.subn(
-            r"\n- `assess_shaft_fault_evidence` is not yet in a published release",
+            r"\n- `assess_shaft_fault_evidence` is available from server version 0\.14\.0",
             "",
             text,
         )

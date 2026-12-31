@@ -13,7 +13,13 @@ import re
 
 import pytest
 
-from _semantic_guards import PLUGIN_DIR, extract_calls, flat, plugin_markdown
+from _semantic_guards import (
+    PLUGIN_DIR,
+    extract_calls,
+    flat,
+    kwarg_values,
+    plugin_markdown,
+)
 from test_model_facing_guidance import FALLBACK
 
 #: W4, audit A-F10: a null bearing block is not a clean check.
@@ -50,6 +56,20 @@ NO_SPEED_REFUSAL = (
     "and returns remedies. Ask the user for the operating speed or follow the "
     "declared-data remedies."
 )
+#: The severity tools choose their band by the shaft speed. Without one, a slow
+#: machine is graded on a band that leaves its main vibration out.
+SEVERITY_SPEED = (
+    "Pass `rpm`, the shaft speed in revolutions per minute, as the user states it "
+    "or as `get_signal_info` reports it. When neither gives one, leave it out: from "
+    "server version 0.14.0, the server then uses a speed declared for the "
+    "measurement point, if there is one. If you left it out and the result gives no "
+    "`operating_speed_rpm`, no shaft speed was used: below 600 rpm the value can be "
+    "far too low and the zone far too good. Ask the user for the speed and call "
+    "again. If it is not known, say this limit together with the zone."
+)
+#: True until 0.13.1. Since 0.14.0 both tools read the point's nominal speed, so
+#: a file may say only that they take the group and support type from no point.
+NO_POINT_READ = "does not read a declared measurement point"
 ISO_JUSTIFIED = (
     "A threshold must be justified for the indicator actually trended: its "
     "feature, how it was computed"
@@ -64,6 +84,10 @@ ISO_TOOLS = {
     "diagnose_vibration",
     "generate_diagnostic_report",
 }
+
+#: The tools that take an optional speed and grade without one. The other two
+#: refuse a call without a speed.
+SPEED_OPTIONAL_TOOLS = {"assess_severity", "generate_iso_report"}
 
 #: The files that make each pinned kind of call. The commands hand over to one
 #: skill each and carry none; a file that starts or stops making the call must
@@ -80,6 +104,7 @@ PLACEHOLDER_SITES = [
     "skills/bearing-diagnosis/SKILL.md",
     "skills/documentation-search/SKILL.md",
     "skills/gear-diagnosis/SKILL.md",
+    "skills/quick-screening/SKILL.md",
     "skills/report-generation/SKILL.md",
 ]
 ENVELOPE_SPEED_SITES = [
@@ -123,6 +148,36 @@ def test_every_iso_call_site_discloses_the_default_group():
     sources = _calling(ISO_TOOLS)
     assert sources == ISO_CALL_SITES
     assert _missing(sources, DEFAULT_GROUP) == []
+
+
+def test_every_severity_of_a_signal_passes_the_speed():
+    calls = [
+        (source, name, kwarg_values(args))
+        for source, text in _plugin().items()
+        for name, args, _ in extract_calls(text)
+        if name in SPEED_OPTIONAL_TOOLS
+    ]
+    of_a_signal = [call for call in calls if "signal_id" in call[2]]
+    assert sorted({source for source, _, _ in of_a_signal}) == ISO_CALL_SITES
+    assert {name for _, name, _ in of_a_signal} == SPEED_OPTIONAL_TOOLS
+    without = [(s, name) for s, name, given in of_a_signal if "rpm" not in given]
+    assert without == []
+
+
+def test_every_severity_call_site_says_what_a_missing_speed_means():
+    sources = _calling(SPEED_OPTIONAL_TOOLS)
+    assert sources == ISO_CALL_SITES
+    assert _missing(sources, SEVERITY_SPEED) == []
+
+
+def test_no_file_says_the_severity_tools_read_no_declared_point():
+    assert [s for s, t in _plugin().items() if flat(NO_POINT_READ) in flat(t)] == []
+
+
+def test_the_screening_card_shows_the_speed_the_zone_used():
+    text = _plugin()["skills/quick-screening/SKILL.md"]
+    card = text.split("VIBRATION HEALTH SCREENING", 1)[1].split("```", 1)[0]
+    assert "{operating_speed_rpm}" in card
 
 
 def test_every_one_call_diagnosis_relays_parameter_sources():

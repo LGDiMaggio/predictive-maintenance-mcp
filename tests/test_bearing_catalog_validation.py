@@ -226,6 +226,40 @@ class TestSingleSourceOfTruth:
         for key, value in expected.items():
             assert result[key] == value, f"fallback drift on field {key!r}"
 
+    @pytest.mark.parametrize(
+        "present, served",
+        [
+            (("project", "package"), "project"),
+            (("package",), "package"),
+        ],
+    )
+    def test_the_project_catalog_is_read_before_the_packaged_one(
+        self, monkeypatch, tmp_path, present, served
+    ):
+        """An installed package carries its own catalog; a catalog in the
+        project's resources folder still takes precedence. The stand-in
+        package plays the installed one, so neither answer can come from this
+        checkout's file."""
+        import predictive_maintenance_mcp.document_reader as dr
+
+        roots = {
+            "project": tmp_path / "resources",
+            "package": tmp_path / "pmm_stand_in",
+        }
+        roots["package"].mkdir()
+        (roots["package"] / "__init__.py").write_text("", encoding="utf-8")
+        for name in present:
+            folder = roots[name] / "bearing_catalogs"
+            folder.mkdir(parents=True)
+            (folder / CATALOG_PATH.name).write_text(
+                json.dumps({"bearings": {"6205": {"source": name}}}), encoding="utf-8"
+            )
+        monkeypatch.syspath_prepend(str(tmp_path))
+        monkeypatch.setattr(dr, "RESOURCES_DIR", roots["project"])
+        monkeypatch.setattr(dr, "__package__", "pmm_stand_in")
+
+        assert dr.lookup_bearing_in_catalog("6205") == {"source": served}
+
     def test_load_bearing_catalog_structure(self):
         catalog = load_bearing_catalog()
         assert "bearings" in catalog

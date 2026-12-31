@@ -235,6 +235,20 @@ class TestCheckoutOverStdio:
         assert Path(facts["import_location"]).resolve() == source
         assert facts["package_version"] == facts["expected_version"]
 
+    def test_the_import_probe_says_which_start_the_server_takes(self, checkout_run):
+        """With the locked versions the catalog applies; on a runner with
+        other versions the server loads fully first, and says why."""
+        doc = checkout_run["doc"]
+        catalog = doc["facts"]["prepared_catalog"]
+        refusal = catalog["refusal"]
+        rules = {f["rule"] for f in doc["findings"]}
+        if refusal is None:
+            assert "prepared-catalog-applies" in rules
+        else:
+            assert refusal.startswith("the prepared catalog was generated for")
+            assert "prepared-catalog-not-applied" in rules
+        assert set(catalog["key"]) >= {"mcp", "pydantic"}
+
     def test_the_written_result_validates(self, checkout_run):
         results.validate_result(checkout_run["doc"])
         assert checkout_run["doc"]["check"] == "smoke"
@@ -246,9 +260,10 @@ class TestCheckoutOverStdio:
 
 #: A minimal real MCP server. ``clean`` serves; ``noisy`` first writes a
 #: non-JSON line on stdout; ``silent`` never answers, and exits once the
-#: client closes its stdin. Its one tool refuses every id with the project's
-#: remedy, so an ``auto``-era run against it has nothing to report except
-#: what the mode injects.
+#: client closes its stdin; ``slow-first-call`` answers its first tool call
+#: after 3 s, as a server still loading its tools behind a prepared list. Its
+#: one tool refuses every id with the project's remedy, so an ``auto``-era run
+#: against it has nothing to report except what the mode injects.
 STUB_SERVER = '''\
 import sys
 
@@ -264,10 +279,15 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 app = MCPServer("audit-stub")
+calls = []
 
 
 def analyze_fft(signal_id: str) -> str:
     """Refuse every id the way the real server does."""
+    if mode == "slow-first-call" and not calls:
+        import time
+        time.sleep(3)
+    calls.append(signal_id)
     raise ToolError(f"Signal {signal_id!r} is not loaded. Load it with load_signal.")
 
 
@@ -367,6 +387,21 @@ class TestFailurePaths:
             "legacy era startup"
         ]
 
+    def test_the_first_tool_call_gets_the_startup_budget(self, stub):
+        """A server that lists its tools before loading them answers the first
+        call late: that call has the startup limit, not the request limit."""
+        result = mcp_smoke.run_smoke(
+            mcp_smoke.SmokeConfig(
+                server_cmd=stub("slow-first-call"),
+                inventory=stub.inventory,
+                eras=("auto",),
+                timeout_request=1.0,
+                timeout_startup=60.0,
+            )
+        )
+        assert [f.rule for f in result.findings if f.rule == "timeout"] == []
+        assert result.status == "pass", result.findings
+
     def test_an_unreadable_inventory_is_an_error_naming_the_file(self, stub, tmp_path):
         missing = tmp_path / "no-such-inventory.json"
         result = mcp_smoke.run_smoke(
@@ -465,6 +500,14 @@ def generate_envelope_report(signal_id: str) -> dict[str, Any]:
     return {"file_path": _write(target, "<html></html>")}
 
 
+def search_bearing_catalog(bearing_id: str) -> dict[str, Any]:
+    if MODE == "catalog-missing" or (MODE == "catalog-incomplete" and bearing_id == "UER204"):
+        return {"status": "not_found", "bearing_id": bearing_id}
+    if MODE == "catalog-without-source":
+        return {"designation": bearing_id, "source": " "}
+    return {"designation": bearing_id, "source": "a stub reference"}
+
+
 def rogue_tool() -> dict[str, Any]:
     return {}
 
@@ -480,6 +523,8 @@ for function in (
     app.tool()(function)
 if MODE == "extra-tool":
     app.tool()(rogue_tool)
+if MODE.startswith("catalog"):
+    app.tool()(search_bearing_catalog)
 if MODE == "schema-required-not-a-list":
     app._tool_manager.get_tool("analyze_envelope").parameters = {
         "type": "object",
@@ -674,6 +719,48 @@ class TestProtocolVersion:
         assert finding.evidence["versions"]["negotiated"]
         # An observation, not a verdict: the run still passes.
         assert result.status == "pass"
+
+
+class TestInstalledCatalog:
+    """An installed package must find every bearing of its catalog."""
+
+    def _installed(self, chain_stub, mode, tmp_path):
+        inventory = tmp_path / "catalog-inventory.json"
+        names = (*mcp_smoke.CHAIN_TOOLS, "search_bearing_catalog")
+        inventory.write_text(
+            json.dumps({"tools": {name: {} for name in names}}), encoding="utf-8"
+        )
+        return _run(chain_stub(mode), inventory, installed=True)
+
+    def test_a_complete_catalog_passes(self, chain_stub, tmp_path):
+        result = self._installed(chain_stub, "catalog", tmp_path)
+        assert (result.status, _rule(result, "bearing-catalog-not-shipped")) == (
+            "pass",
+            [],
+        )
+        assert result.facts["bearing_catalog"] == {
+            "6203": "found",
+            "6205": "found",
+            "UER204": "found",
+        }
+
+    @pytest.mark.parametrize(
+        "mode, missing",
+        [
+            ("catalog-missing", ["6203", "6205", "UER204"]),
+            ("catalog-incomplete", ["UER204"]),
+            ("catalog-without-source", ["6203", "6205", "UER204"]),
+        ],
+    )
+    def test_a_bearing_that_is_not_served_with_its_source_fails(
+        self, chain_stub, tmp_path, mode, missing
+    ):
+        result = self._installed(chain_stub, mode, tmp_path)
+        assert (result.status, result.exit_code) == ("fail", 1)
+        findings = _rule(result, "bearing-catalog-not-shipped")
+        assert sorted(f.subject for f in findings) == [
+            f"search_bearing_catalog {name}" for name in missing
+        ]
 
 
 class TestInstallationProbe:

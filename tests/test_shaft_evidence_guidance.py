@@ -120,7 +120,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
         "it does not stop the discussion",
         "recommend the measurements in missing",
         "**optional**",
-        "not yet in a published release",
+        "available from server version 0.14.0",
         "do not substitute your own reading of fft peaks",
         "an installed plugin does not mean the connected server has the tool",
         "no shaft-order assessment was run",
