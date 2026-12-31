@@ -139,11 +139,19 @@ spectral view that highlights persistent gear-mesh patterns.
 
 ### Step 6 — ISO Severity Context
 
-Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>")`.
+Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`.
 
 Pass the group and support type as the user states them; `assess_severity`
-does not read a declared measurement point. When they were not stated, leave
-them out and say that the zone uses the default group 2 / rigid.
+takes neither from a declared measurement point. When they were not stated,
+leave them out and say that the zone uses the default group 2 / rigid.
+
+Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+or as `get_signal_info` reports it. When neither gives one, leave it out: from
+server version 0.14.0, the server then uses a speed declared for the
+measurement point, if there is one. If you left it out and the result gives no
+`operating_speed_rpm`, no shaft speed was used: below 600 rpm the value can be
+far too low and the zone far too good. Ask the user for the speed and call
+again. If it is not known, say this limit together with the zone.
 
 Report the zone (A/B/C/D) with its `zone_description`, as returned. The
 verdict requires a DECLARED signal

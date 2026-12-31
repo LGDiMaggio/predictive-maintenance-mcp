@@ -236,15 +236,22 @@ Report the result in the server's words:
 
 ### Step 6: ISO Severity (Block 4)
 
-Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>")`
+Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`
 
 - `machine_group`: 1 (large, >300 kW) or 2 (medium, 15-300 kW);
   `support_type`: `rigid` or `flexible`. Confirm with the user; pass
   `machine_power_kw` if known (< 15 kW is out of ISO scope and is refused).
-- `assess_severity` does not read a declared measurement point
-  (`diagnose_vibration` does). When the user has not stated the group or the
-  support type, leave it out and say that the zone uses the default group 2 /
-  rigid.
+- `assess_severity` takes neither the group nor the support type from a
+  declared measurement point (`diagnose_vibration` takes both). When the user
+  has not stated one of them, leave it out and say that the zone uses the
+  default group 2 / rigid.
+- Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+  or as `get_signal_info` reports it. When neither gives one, leave it out:
+  from server version 0.14.0, the server then uses a speed declared for the
+  measurement point, if there is one. If you left it out and the result gives
+  no `operating_speed_rpm`, no shaft speed was used: below 600 rpm the value
+  can be far too low and the zone far too good. Ask the user for the speed and
+  call again. If it is not known, say this limit together with the zone.
 - Report the zone (A/B/C/D) and RMS velocity in mm/s.
 - If the assessment is refused, relay its reason and remedy as returned, and
   give no zone in its place. When the refusal is for an undeclared unit,

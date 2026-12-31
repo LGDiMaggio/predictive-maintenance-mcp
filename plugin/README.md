@@ -1,6 +1,6 @@
 # Predictive Maintenance Plugin for Claude Code
 
-Industrial-grade predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. Every workflow is designed to support and accelerate expert decision-making — never to replace it.
+Industrial-grade predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. The analysis workflows say which measurements a result rests on and what those measurements cannot show.
 
 ## Prerequisites
 
@@ -87,7 +87,7 @@ Skills activate automatically when Claude detects relevant context.
 
 | Skill | Trigger Examples | Description |
 |---|---|---|
-| **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Full bearing fault diagnostic workflow |
+| **bearing-diagnosis** | "diagnose bearing", "outer race fault" | Guided bearing check (experimental) |
 | **gear-diagnosis** | "gear fault", "gear mesh frequency" | Gear spectrum inspection (experimental) |
 | **quick-screening** | "quick check", "is this machine healthy" | Fast health screening (<30s) |
 | **report-generation** | "generate report", "create PDF", "compare these signals" | Server-written diagnostic report (HTML, PDF), report files and multi-signal comparison |
@@ -114,7 +114,7 @@ Quick entry points for common workflows. Each command hands over to one skill.
 
 | Command | Usage | Description |
 |---|---|---|
-| `/pm-diagnose` | `/pm-diagnose real_train_baseline_1` | Start bearing fault diagnosis |
+| `/pm-diagnose` | `/pm-diagnose real_train_baseline_1` | Start a bearing check |
 | `/pm-screen` | `/pm-screen real_train_baseline_1` | Quick health screening |
 | `/pm-report` | `/pm-report real_train_baseline_1 full` | Generate diagnostic reports |
 
