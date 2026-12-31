@@ -784,7 +784,43 @@ class TestAuthoredAbsences:
         verdict = advisory["verdict"]["statement"]
         assert "anomaly model" in verdict
         assert "cannot be excluded as the source" in verdict
-        assert "outside the bearing's characteristic frequencies" not in verdict
+        assert "should be considered" not in verdict
+
+    @pytest.mark.parametrize(
+        ("iso_zone", "anomaly", "observation"),
+        [
+            ("C", None, "Broadband vibration is nonetheless elevated (Zone C)"),
+            ("D", None, "Broadband vibration is nonetheless elevated (Zone D)"),
+            (
+                "A",
+                "Suspicious",
+                "The anomaly model nonetheless flags this signal as departing from "
+                "the learned healthy pattern",
+            ),
+            (
+                "B",
+                "Faulty",
+                "The anomaly model nonetheless flags this signal as departing from "
+                "the learned healthy pattern",
+            ),
+        ],
+    )
+    def test_a_check_nobody_requested_does_not_exclude_the_bearing(
+        self, iso_zone, anomaly, observation
+    ):
+        """Without a bearing_id nothing was checked, so the headline must not
+        point away from the bearing: it closes as for a check that could not
+        run."""
+        flag = _anomaly(health=anomaly, ratio=0.2) if anomaly else None
+        advisory = build_advisory(
+            _diagnosis(iso=_iso_assessed(zone=iso_zone), anomaly=flag)
+        )
+        assert advisory["bearing_match"]["status"] == ABSENT
+        assert advisory["verdict"]["statement"] == (
+            "No bearing fault verdict was reached, because characteristic-"
+            f"frequency matching was not attempted. {observation}, and the "
+            "bearing was not checked, so it cannot be excluded as the source."
+        )
 
     def test_not_computed_without_a_designation_names_no_bearing(self):
         """The fault-orders shape (a check requested by the point's fault

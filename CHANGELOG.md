@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the evidence measured on each record is the same.
 
 ### Fixed
+- **The report no longer points away from a bearing that was not checked.** When
+  `generate_diagnostic_report` gets no bearing and the vibration is in zone C or D, or a
+  named anomaly model flags the signal, the verdict now says that the bearing was not
+  checked and cannot be excluded as the source. Before, it suggested a source outside the
+  bearing. The zone, the evidence strength and the recommendations do not change.
 - The Python client in `docs/OLLAMA_GUIDE.md` runs again. It read a tool field
   that mcp 2 renamed, and it needed a package the server does not install.
 
