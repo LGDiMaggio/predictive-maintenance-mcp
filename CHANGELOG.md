@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A pump example.** `examples/demo_case` builds four synthetic measurements of
   one pump motor and runs them through severity, history, spectrum, anomaly
   screening and reports.
+- **A new website with five pages:** home, features, a demo, a page for developers and
+  first steps. The demo is a saved run on synthetic data with its three reports. It also
+  shows a bearing check on three laboratory recordings, which `examples/lab_bearing`
+  repeats once you have downloaded them.
 - **More in the engineer's guide:** what to export from a data collector, how to
   measure again and see what changed, and how to ask when an indicator could
   reach a limit.

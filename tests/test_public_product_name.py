@@ -1,9 +1,9 @@
 """Public pages name the product in full, never by its internal abbreviation.
 
-The public product name is "Predictive Maintenance MCP". The abbreviation is
-an internal coordination term only. Technical identifiers that contain it
-(PMM_* environment variables, window.PMM_DEMO) are not prose and stay as they
-are: the word-boundary pattern below does not match them.
+The public product name is "Predictive Maintenance MCP". Public texts do not use
+the abbreviation. Technical identifiers that contain it (PMM_* environment
+variables, window.PMM_DEMO) are not prose and stay as they are: the word-boundary
+pattern below does not match them.
 """
 
 from __future__ import annotations
@@ -17,10 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 ABBREVIATION = re.compile(r"\bPMM\b|\bPM-MCP\b")
 
-# Internal records and pages with their own owners are outside this guard:
-# research plans and solution notes are internal records; the AI safety
-# demonstration and the forecasting guide's licence paragraph are sealed texts
-# of other units.
+# These files are not checked: solution notes, the AI safety demonstration and
+# the forecasting guide.
 EXCLUDED_PREFIXES = (
     "docs/plans/",
     "docs/solutions/",
