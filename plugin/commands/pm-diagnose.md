@@ -1,5 +1,5 @@
 ---
-description: Start a bearing fault diagnosis workflow on a vibration signal
+description: Start a bearing check on a vibration signal
 argument-hint: "[signal_id or file_path]"
 ---
 

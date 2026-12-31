@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   records the check had named a single fault type: on three fault records, never the
   labelled one, and on one healthy baseline. Now it names none. This comes from the rules:
   the evidence measured on each record is the same.
+- **The plugin describes its bearing workflow as a bearing check.** The plugin's
+  descriptions, its README and `/pm-diagnose` now say "bearing frequency checks" and
+  "bearing check" instead of "bearing fault diagnosis", and the README marks the workflow
+  as experimental. Text only: the workflow does not change (plugin 1.5.21).
 
 ### Fixed
 - **The report no longer points away from a bearing that was not checked.** When
@@ -50,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bearing. The zone, the evidence strength and the recommendations do not change.
 - The Python client in `docs/OLLAMA_GUIDE.md` runs again. It read a tool field
   that mcp 2 renamed, and it needed a package the server does not install.
+- **The plugin passes the shaft speed to the severity assessment.** Its screening, bearing,
+  gear, report and full-diagnostic workflows now give `assess_severity` and
+  `generate_iso_report` the speed you state or the recording gives. Without a speed, a
+  machine below 600 rpm can read far too low and its zone far too good: the workflows now
+  say so and ask for the speed. If the plugin rated a machine below 600 rpm for you, rate
+  it again (plugin 1.5.21).
 
 ## [0.14.0] - 2026-12-29
 

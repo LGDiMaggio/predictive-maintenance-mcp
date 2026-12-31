@@ -134,12 +134,19 @@ neither is relayed; results that do not rest on the bearing check, such as
 the ISO 20816-3 zone and its action, are relayed as usual.
 
 **ISO 20816-3 report**:
-`generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>")`
+`generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`
 - machine_group is 1 (large, >300 kW) or 2 (medium, 15-300 kW) and
   support_type is rigid or flexible: pass them as the user states them;
-  `generate_iso_report` does not read a declared measurement point. When they
-  were not stated, leave them out and say that the zone uses the default
+  `generate_iso_report` takes neither from a declared measurement point. When
+  they were not stated, leave them out and say that the zone uses the default
   group 2 / rigid
+- Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+  or as `get_signal_info` reports it. When neither gives one, leave it out:
+  from server version 0.14.0, the server then uses a speed declared for the
+  measurement point, if there is one. If you left it out and the result gives
+  no `operating_speed_rpm`, no shaft speed was used: below 600 rpm the value
+  can be far too low and the zone far too good. Ask the user for the speed and
+  call again. If it is not known, say this limit together with the zone.
 - The signal must have a DECLARED unit; if the assessment is refused, re-load
   with `load_signal(filepath="<file>", signal_unit="mm/s", overwrite=True)`
   after confirming the unit with the user.

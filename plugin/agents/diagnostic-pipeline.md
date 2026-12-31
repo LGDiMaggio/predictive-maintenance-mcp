@@ -339,11 +339,18 @@ states, and say that an omitted group or support type uses the default group
 2 / rigid.
 
 ### Phase 5: Severity Assessment
-- Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>")`.
+- Call `assess_severity(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`.
   Pass the group and support type as the user states them; `assess_severity`
-  does not read a declared measurement point (`diagnose_vibration` does).
-  When they were not stated, leave them out and say that the zone uses the
-  default group 2 / rigid
+  takes neither from a declared measurement point (`diagnose_vibration` takes
+  both). When they were not stated, leave them out and say that the zone uses
+  the default group 2 / rigid
+- Pass `rpm`, the shaft speed in revolutions per minute, as the user states it
+  or as `get_signal_info` reports it. When neither gives one, leave it out:
+  from server version 0.14.0, the server then uses a speed declared for the
+  measurement point, if there is one. If you left it out and the result gives
+  no `operating_speed_rpm`, no shaft speed was used: below 600 rpm the value
+  can be far too low and the zone far too good. Ask the user for the speed and
+  call again. If it is not known, say this limit together with the zone.
 - Relay the zone as returned, with its `zone_description`
 - If the assessment is refused, relay its reason and remedy as returned, and
   give no zone, zone action or verdict in its place. For an undeclared unit,
@@ -362,9 +369,9 @@ states, and say that an omitted group or support type uses the default group
   `bearing_matches` and `bearing_assessment` are not the bearing evidence:
   report the claim of `check_bearing_faults`, and with a server whose check
   returns no `claim`, relay neither
-- Call `generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>")`
-  for the ISO assessment, with the group and support type as in Phase 5
-  (`generate_iso_report` does not read a declared measurement point either)
+- Call `generate_iso_report(signal_id="<id>", machine_group=<group>, support_type="<support type>", rpm=<rpm>)`
+  for the ISO assessment, with the group, support type and speed as in Phase 5
+  and by the same rules
 - Call `generate_diagnostic_report(signal_id="<id>", rpm=<rpm>, bearing_id="<bearing designation>", machine_group=<group>, support_type="<support type>")`
   for the final document, one report whose every sentence the server writes.
   Pass `bearing_id` only when a bearing designation is known, and the group
