@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   labelled fault is supported on 46 of these records, and another fault type is supported
   as well on 49. The reference grades of this group are not available yet (#47), so its
   records are reported as ungraded.
+- **A guide for using the server from your own agent or application.**
+  `docs/USE_IN_YOUR_AGENT.md` covers a first call, reading a result or what is
+  missing, a starter set of six tools, and keeping the answers sound.
+  `examples/own_agent/follow_a_point.py` rates each new recording of a measuring
+  point, compares it with the earlier ones and prints one JSON object.
+- **A pump example.** `examples/demo_case` builds four synthetic measurements of
+  one pump motor and runs them through severity, history, spectrum, anomaly
+  screening and reports.
+- **More in the engineer's guide:** what to export from a data collector, how to
+  measure again and see what changed, and how to ask when an indicator could
+  reach a limit.
 
 ### Changed
 - **The installation texts name version 0.14.0 from PyPI.** `INSTALL.md` and the plugin
@@ -33,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   named anomaly model flags the signal, the verdict now says that the bearing was not
   checked and cannot be excluded as the source. Before, it suggested a source outside the
   bearing. The zone, the evidence strength and the recommendations do not change.
+- The Python client in `docs/OLLAMA_GUIDE.md` runs again. It read a tool field
+  that mcp 2 renamed, and it needed a package the server does not install.
 
 ## [0.14.0] - 2026-12-29
 

@@ -17,6 +17,7 @@ import importlib.util
 import json
 import logging
 import os
+import subprocess
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -327,3 +328,29 @@ def package_caplog(caplog):
         yield caplog
     finally:
         pkg.removeHandler(caplog.handler)
+
+
+@pytest.fixture(scope="session")
+def server_env(tmp_path_factory) -> dict[str, str]:
+    """Environment for a program that starts the server: this checkout's code, and none of the user's own folders."""
+    pin = tmp_path_factory.mktemp("pin")
+    (pin / "sitecustomize.py").write_text(SUBPROCESS_PIN, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PMM_", "PDM_"))}
+    paths = [str(pin), env.get("PYTHONPATH", "")]
+    return {**env, "PYTHONPATH": os.pathsep.join(filter(None, paths))}
+
+
+@pytest.fixture(scope="session")
+def demo_case_run(tmp_path_factory, server_env) -> Path:
+    """One build of the pump example (examples/demo_case). Copy the server project before changing it."""
+    out = tmp_path_factory.mktemp("demo_case") / "run"
+    script = REPO_ROOT / "examples" / "demo_case" / "build_demo.py"
+    # Generous: the server's first start imports the scientific stack.
+    subprocess.run(
+        [sys.executable, str(script), "--out", str(out)],
+        check=True,
+        timeout=900,
+        cwd=REPO_ROOT,
+        env=server_env,
+    )
+    return out
