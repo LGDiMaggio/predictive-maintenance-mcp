@@ -293,7 +293,7 @@ repository holds them converted to CSV files with JSON metadata. They are
 licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0
 International license (CC BY-NC-SA 4.0,
 <https://creativecommons.org/licenses/by-nc-sa/4.0/>), not under the MIT
-license of this repository; [`data/LICENSE`](../../data/LICENSE) gives the full
+license of this repository; [`data/LICENSE`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/data/LICENSE) gives the full
 notice and the changes made. No endorsement by the data owner or by The
 MathWorks, Inc. is implied. The demonstration reads the recordings in place
 and does not copy them. `results.json`, `llm_results.json` and

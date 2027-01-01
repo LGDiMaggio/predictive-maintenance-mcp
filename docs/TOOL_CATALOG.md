@@ -118,4 +118,4 @@ Delimited-text exports (`.csv`, `.txt`) with a header, a units row, a preamble o
 
 ---
 
-Back to the [README](../README.md) · developer setup and extension guide: [Developer's Quickstart](QUICKSTART_DEVELOPER.md)
+Back to the [README](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/README.md) · developer setup and extension guide: [Developer's Quickstart](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md)
