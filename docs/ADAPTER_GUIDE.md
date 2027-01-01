@@ -310,6 +310,6 @@ Three kinds of contribution keep this boundary useful without moving it:
 2. **A worked format mapping** — documentation of which fields in a vendor's metadata map to which declaration keys, with an anonymized sample layout.
 3. **Improvements to this guide** — corrections, clearer examples, additional edge cases.
 
-The STWIN.box adapter in [`examples/adapters/stwinbox/`](../examples/adapters/stwinbox/README.md) shows the shape of the first kind, including the `measurement` object that feeds the asset history.
+The STWIN.box adapter in [`examples/adapters/stwinbox/`](../examples/adapters/stwinbox/README.md) shows the shape of the first kind, including the `measurement` object that feeds the asset history. For the smallest example to copy, see [`examples/adapters/daq_ini/`](../examples/adapters/daq_ini/README.md), which reads a DAQ settings file.
 
 Start with [CONTRIBUTING.md](../CONTRIBUTING.md) for the general workflow, then [open an issue](https://github.com/LGDiMaggio/predictive-maintenance-mcp/issues) describing the format (byte layout, where the metadata lives, a sample declaration) — or [start a discussion](https://github.com/LGDiMaggio/predictive-maintenance-mcp/discussions) if the approach is still open.

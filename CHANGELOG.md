@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first steps. The demo is a saved run on synthetic data with its three reports. It also
   shows a bearing check on three laboratory recordings, which `examples/lab_bearing`
   repeats once you have downloaded them.
+- **A small adapter example for DAQ units with a settings file.**
+  `examples/adapters/daq_ini` reads the acquisition settings of a headerless float32
+  capture from an INI file and writes its companion JSON, with the standard library
+  only. `examples/adapters/README.md` lists the adapter examples (#57).
 - **More in the engineer's guide:** what to export from a data collector, how to
   measure again and see what changed, and how to ask when an indicator could
   reach a limit.
