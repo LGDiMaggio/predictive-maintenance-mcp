@@ -90,11 +90,6 @@ AUDIT_MODULE = "tools.audit"
 #: stays visible. Remove an entry when the document is corrected; the stale
 #: entry test will insist on it.
 ALLOWLIST: dict[tuple[str, str, str], str] = {
-    (SMITHERY, "env-unread", "DATA_DIR"): (
-        "The Smithery launch sets DATA_DIR for the dataDir option; no code "
-        "reads it, so the option has no effect (the data root comes from "
-        "PDM_PROJECT_DIR)."
-    ),
     (DOTENV_EXAMPLE, "env-unread", "DATA_DIR"): (
         "Not read by any code; the data root comes from PDM_PROJECT_DIR."
     ),

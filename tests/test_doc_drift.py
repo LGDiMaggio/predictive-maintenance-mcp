@@ -115,7 +115,6 @@ ALLOWED_INSTRUCTION_IDENTIFIERS: frozenset[str] = frozenset()
 #: Recorded instead of fixed, so new drift stays blocked while old drift
 #: stays visible; each entry is an issue candidate. Remove an entry when the
 #: content is corrected: the stale-entry test insists on it.
-_SEVERITY_IMPORT = f"{PACKAGE}.diagnostics:assess_vibration_severity"
 _ISO_SEVERITY_IMPORT = f"{PACKAGE}.diagnostics.iso20816:assess_vibration_severity"
 
 _NEXT_PLUGIN = "Plugin text: it changes with the next plugin version."
@@ -139,24 +138,6 @@ ALLOWLIST: dict[tuple[str, str, str], str] = {
     ),
     ("docs/architecture.md", "import", _ISO_SEVERITY_IMPORT): (
         "The code example imports a function the iso20816 module no longer " "defines."
-    ),
-    (
-        "notebooks/01_getting_started.ipynb",
-        "retired-name",
-        "assess_vibration_severity",
-    ): ("The severity cell imports and calls a function that no longer exists."),
-    ("notebooks/01_getting_started.ipynb", "import", _SEVERITY_IMPORT): (
-        "The severity cell fails at import: the diagnostics package no longer "
-        "exports this function."
-    ),
-    (
-        "notebooks/03_condition_monitoring.ipynb",
-        "retired-name",
-        "assess_vibration_severity",
-    ): ("The severity cell imports and calls a function that no longer exists."),
-    ("notebooks/03_condition_monitoring.ipynb", "import", _SEVERITY_IMPORT): (
-        "The severity cell fails at import: the diagnostics package no longer "
-        "exports this function."
     ),
     ("benchmarks/bench_phase1.py", "retired-name", "assess_vibration_severity"): (
         "The benchmark imports and times a function that no longer exists."

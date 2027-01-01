@@ -6,15 +6,15 @@ startCommand:
   configSchema:
     type: object
     properties:
-      dataDir:
+      projectDir:
         type: string
-        description: "Path to the data/signals directory (optional, auto-detected)"
+        description: "Full path of an existing folder for the server (optional). Recordings go in its data/signals folder, and reports are saved in its reports folder."
     required: []
   commandFunction: |-
     (config) => ({
       command: "predictive-maintenance-mcp",
       args: [],
-      env: config.dataDir ? { DATA_DIR: config.dataDir } : {}
+      env: config.projectDir ? { PDM_PROJECT_DIR: config.projectDir } : {}
     })
 
 name: predictive-maintenance-mcp
