@@ -86,7 +86,7 @@ predictive-maintenance-mcp/
 │   └── skills/                          ← One SKILL.md per guided diagnostic workflow
 │       ├── bearing-diagnosis/           ← Bearing fault detection
 │       ├── quick-screening/             ← Fast health screening
-│       └── report-generation/           ← Professional report orchestration
+│       └── report-generation/           ← Report orchestration
 ├── models/                              ← Trained ML models (joblib)
 ├── reports/                             ← Generated HTML reports
 └── tests/                               ← Comprehensive test suite

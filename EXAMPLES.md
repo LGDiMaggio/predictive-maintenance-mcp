@@ -7,7 +7,7 @@ This guide provides step-by-step examples of complete diagnostic workflows using
 ## Table of Contents
 
 - [Example 1: Simple FFT Analysis](#example-1-simple-fft-analysis)
-- [Example 2: Bearing Fault Detection](#example-2-bearing-fault-detection)
+- [Example 2: Bearing Frequency Check](#example-2-bearing-frequency-check)
 - [Example 3: ISO 20816-3 Compliance Check](#example-3-iso-20816-3-compliance-check)
 - [Example 4: Complete Bearing Diagnosis](#example-4-complete-bearing-diagnosis)
 - [Example 5: Working with Different Segment Durations](#example-5-working-with-different-segment-durations)
@@ -81,7 +81,7 @@ The tool will analyze the signal and return dominant frequencies:
 - **50 Hz, 75 Hz**: Harmonics of shaft frequency (2×, 3×)
 - **Clean spectrum**: No bearing fault frequencies detected
 
-**Step 4: Generate professional HTML report**
+**Step 4: Generate the HTML report**
 
 ```
 Generate FFT report for real_train/baseline_1.csv
@@ -100,18 +100,18 @@ This creates:
 ✅ Identified shaft rotation frequency (25 Hz) and harmonics  
 ✅ No unusual frequencies detected  
 ✅ Starting point for later comparison: one spectrum does not show whether the bearing is healthy  
-✅ Professional HTML report generated in `reports/` directory  
+✅ HTML report generated in `reports/` directory  
 ✅ LLM understood signal was analyzed using 1.0s random segment (default)
 
 ---
 
-## Example 2: Bearing Fault Detection
+## Example 2: Bearing Frequency Check
 
 ### Objective
-Detect and localize bearing faults using envelope analysis.
+Check which bearing frequencies stand out in the envelope spectrum.
 
 ### Scenario
-You are investigating potential bearing faults in an operating machine. The vibration signal shows symptoms that may indicate outer race damage. You need to confirm the fault type and localize it using envelope analysis.
+You suspect a bearing problem on an operating machine. The envelope spectrum shows which bearing frequencies stand out. It does not establish a fault or its type.
 
 **Critical Note**: To perform accurate diagnosis, you MUST provide:
 - Shaft speed (Hz or RPM)
@@ -176,13 +176,13 @@ Compare detected peaks with these bearing frequencies:
 - FTF: 14.8375 Hz
 ```
 
-| Detected Peak | Theoretical | Match | Fault Type |
+| Detected Peak | Theoretical | Match | Line |
 |--------------|-------------|-------|------------|
-| 81.125 Hz | 81.125 Hz (BPFO) | ✅ | Outer race fault |
+| 81.125 Hz | 81.125 Hz (BPFO) | ✅ | Outer-race frequency |
 | 162.25 Hz | 162.25 Hz (2×BPFO) | ✅ | Harmonic |
 | 243.375 Hz | 243.375 Hz (3×BPFO) | ✅ | Harmonic |
 
-**Step 4: Generate professional envelope report**
+**Step 4: Generate the envelope report**
 
 ```
 Generate envelope report for real_train/OuterRaceFault_1.csv with bearing frequencies:
@@ -218,7 +218,7 @@ This creates:
 ✅ Lines at the outer-race frequency and its multiples found  
 ✅ What they show, and what they do not, stated  
 ✅ Next step named: a comparison or other independent evidence  
-✅ Professional HTML report in `reports/` directory  
+✅ HTML report in `reports/` directory  
 ✅ LLM confirmed analysis used 1.0s random segment from 6.0s signal
 
 ---
@@ -341,7 +341,7 @@ Recommendation:
 ✅ ISO 20816-3 compliance documented  
 ✅ Measurement in Zone B (acceptable)  
 ✅ Reference established for future monitoring  
-✅ Professional HTML report generated in `reports/` directory  
+✅ HTML report generated in `reports/` directory  
 ✅ LLM communicated that ISO uses full signal RMS (not segments)
 
 ---
@@ -442,7 +442,7 @@ For Zone C it is, with urgency `high`:
 | Fault type | Which types the evidence is consistent with | Which one it is, or that there is a fault |
 | Recommendation | The next step | A replacement or a deadline |
 
-### Professional Reports Generated
+### Reports Generated
 
 The workflow automatically creates HTML reports in `reports/` directory:
 - **FFT Report** (`fft_spectrum_real_train_InnerRaceFault_vload_1.html`)
@@ -460,7 +460,7 @@ The workflow automatically creates HTML reports in `reports/` directory:
 ✅ Bearing frequencies tested, with what the result shows and what it does not  
 ✅ Next step named: a comparison or other independent evidence  
 ✅ Recommendation passed on as the server wrote it  
-✅ Professional HTML reports for documentation  
+✅ HTML reports for documentation  
 ✅ LLM communicated analysis strategy (1.0s segments for FFT/Envelope, full signal for ISO)
 
 ---
@@ -1616,7 +1616,7 @@ Only Group 1 and Group 2 exist in the standard:
 
 ### Tip 6: No PNG Files Generated
 Reports are HTML-only:
-- Professional interactive Plotly charts
+- Interactive Plotly charts
 - Saved to `reports/` directory
 - LLM should NOT claim PNG files are created
 - For static images: user must open HTML and export manually

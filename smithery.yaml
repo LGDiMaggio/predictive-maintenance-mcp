@@ -19,10 +19,10 @@ startCommand:
 
 name: predictive-maintenance-mcp
 description: >
-  AI-Powered Predictive Maintenance & Fault Diagnosis MCP Server.
-  Industrial machinery condition monitoring, vibration analysis (FFT, envelope),
-  bearing diagnostics, ISO 20816-3 compliance, and ML-based anomaly detection
-  through Model Context Protocol.
+  Open-source MCP server for the engineering analysis of machine data.
+  It rates vibration severity, shows what changed on a machine and which
+  frequencies stand out, flags recordings unlike your healthy ones, estimates
+  when an indicator could reach your limit, and searches your machine manuals.
 
 keywords:
   - predictive-maintenance

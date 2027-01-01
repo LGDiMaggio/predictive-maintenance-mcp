@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   descriptions, its README and `/pm-diagnose` now say "bearing frequency checks" and
   "bearing check" instead of "bearing fault diagnosis", and the README marks the workflow
   as experimental. Text only: the workflow does not change (plugin 1.5.21).
+- **New texts** for the package summary and keywords, the Smithery and Zenodo descriptions, the
+  sample data page and Example 2, now called "Bearing Frequency Check". The footer of the HTML
+  reports names the server only. No tool and no result changes.
 
 ### Fixed
 - **The report no longer points away from a bearing that was not checked.** When

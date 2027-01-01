@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "predictive-maintenance-mcp"
 version = "0.14.0"
-description = "AI agent for predictive maintenance & condition monitoring: Open-source MCP server and Claude Code plugin for vibration analysis, bearing frequency checks, ISO 20816 severity assessment, ML anomaly detection, and remaining useful life estimation via natural language"
+description = "Open-source MCP server for the engineering analysis of machine data: vibration severity, change against a reference, spectra, anomaly detection, time to a limit and manual search. The calculations run on your computer."
 readme = "README.md"
 authors = [
     { name = "Luigi Di Maggio", email = "luigi.dimaggio@polito.it" }
@@ -13,9 +13,6 @@ authors = [
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = [
-    "predictive-maintenance-ai-agent",
-    "condition-monitoring-ai-agent",
-    "machine-maintenance-copilot",
     "predictive-maintenance",
     "condition-monitoring",
     "vibration-analysis",
