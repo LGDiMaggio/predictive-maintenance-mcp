@@ -1,6 +1,6 @@
 # Predictive Maintenance Plugin for Claude Code
 
-Industrial-grade predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. The analysis workflows say which measurements a result rests on and what those measurements cannot show.
+Predictive maintenance skills, agents, and workflows for Claude Code. Works with the [predictive-maintenance-mcp](https://github.com/LGDiMaggio/predictive-maintenance-mcp) server. The analysis workflows say which measurements a result rests on and what those measurements cannot show.
 
 ## Prerequisites
 

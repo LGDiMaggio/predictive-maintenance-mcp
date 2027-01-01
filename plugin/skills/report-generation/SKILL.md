@@ -12,7 +12,7 @@ description: >
 
 # Report Generation
 
-Orchestrate predictive-maintenance-mcp tools to produce professional diagnostic
+Orchestrate predictive-maintenance-mcp tools to produce diagnostic
 reports. Supports the server-written diagnostic report, time-domain plots,
 FFT spectrum, envelope analysis, ISO 20816-3 evaluation, feature comparison,
 PCA visualization, and DOCX documents.
@@ -72,7 +72,7 @@ name.
 | Diagnostic report (HTML, PDF) | `generate_diagnostic_report()` | Full, comprehensive or PDF report; the server writes every sentence |
 | Time-domain plot | `plot_signal()` | Waveform inspection |
 | FFT Spectrum | `generate_fft_report()` | Frequency content inspection |
-| Envelope Analysis | `generate_envelope_report()` | Bearing fault frequency detection |
+| Envelope Analysis | `generate_envelope_report()` | Bearing frequency check |
 | ISO 20816-3 | `generate_iso_report()` | Vibration severity classification |
 | Feature Comparison | `generate_feature_comparison_report()` | Multi-signal comparison |
 | PCA Visualization | `generate_pca_visualization_report()` | Anomaly-model cluster overview |
@@ -242,6 +242,6 @@ shows the values for the engineer to judge.
 - Signal unit declaration is CRITICAL for ISO reports (no unit = refusal)
 - Reports are self-contained HTML with embedded Plotly charts
 - DOCX reports include embedded images and can be shared externally
-- Reports document the evidence for an engineer's decision — they do not
-  replace engineering judgment
+- Reports document the evidence: do not claim more than the tool results
+  support, and do not order maintenance work or set a deadline yourself
 - All processing is local — reports contain only processed results, not raw data

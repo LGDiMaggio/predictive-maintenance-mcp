@@ -149,6 +149,5 @@ the ISO 20816-3 zone and its action, are relayed as usual.
 - The bearing catalog is deliberately small and verified — every entry has a
   `source` field. Uncommon bearings need user-provided geometry; the tools
   will say so rather than guess
-- Documentation findings inform the engineer's decision — verify critical
-  specs against the physical nameplate when possible
+- Verify critical specs against the physical nameplate when possible
 - All documents are processed locally — no data leaves the machine

@@ -29,8 +29,8 @@ confuse them:
    where one indicator's values are heading over the next hours or days. A
    projection, NOT a prognosis.
 
-RUL estimates are planning input for the maintenance engineer — never a
-guarantee, never a substitute for engineering judgment.
+RUL estimates are planning input for the maintenance engineer, never a
+guarantee. Do not turn an estimate into a maintenance order or a deadline.
 
 ## Check the tools first
 
@@ -280,6 +280,6 @@ Call `forecast_asset_indicator(observed_at=["2026-10-20T00:00:00Z", "2026-10-20T
 - `fit_r_squared` measures curve fit, not probability of being right
 - A single recording can NEVER produce an RUL — if the user asks, explain why
   and offer Workflow A screening plus a measurement-collection plan
-- This skill supports expert maintenance scheduling decisions; it does not
-  replace engineering judgment
+- For maintenance planning, report the estimate with its limits; do not set a
+  replacement date yourself
 - All processing happens locally — raw signal data never leaves the machine

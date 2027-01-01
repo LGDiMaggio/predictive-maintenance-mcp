@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **New texts** for the package summary and keywords, the Smithery and Zenodo descriptions, the
   sample data page and Example 2, now called "Bearing Frequency Check". The footer of the HTML
   reports names the server only. No tool and no result changes.
+- **The plugin states its limits as direct instructions.** Its workflows tell Claude not to
+  claim more than the tool results support, and not to order maintenance work or set a deadline
+  itself. The bearing skill introduces itself as a bearing check, and `CITATION.cff` has the same
+  description as `.zenodo.json`. The workflow steps and the server stay the same (plugin 1.5.22).
 
 ### Fixed
 - **The three tutorial notebooks run again.** They still used functions, parameters and results

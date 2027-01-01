@@ -1,7 +1,7 @@
 ---
 name: bearing-diagnosis
 description: >
-  Complete bearing fault diagnostic workflow using vibration analysis and the
+  Bearing check using vibration analysis and the
   predictive-maintenance-mcp server. Use this skill when the user says "diagnose
   bearing", "bearing fault", "bearing check", "detect bearing damage", "bearing
   vibration analysis", "inner race fault", "outer race fault", "ball defect",
@@ -9,12 +9,11 @@ description: >
   problems from vibration data.
 ---
 
-# Bearing Fault Diagnosis
+# Bearing Check
 
-Evidence-based bearing fault detection using vibration signals. Orchestrate MCP
+Bearing frequency checks on vibration signals. Orchestrate MCP
 tools in a precise diagnostic sequence (ISO 13374 blocks 1-4) with decision
-gates at each step. This workflow supports the judgment of a qualified
-vibration engineer — it never replaces it.
+gates at each step. Do not claim more than the tool results support.
 
 **Never infer a fault from a signal id or filename** — "OuterRaceFault" in an
 id is not evidence. Base every conclusion exclusively on tool outputs.
@@ -338,6 +337,5 @@ with the user and re-load with `load_signal(filepath="<file>", signal_unit="mm/s
   "fault present" for a bearing claim, however many indicators agree. If the
   results do not answer a question (for example whether the bearing is
   damaged), say that the analysis does not answer it
-- This skill augments and accelerates expert judgment; the final maintenance
-  decision rests with a qualified engineer
+- Do not order maintenance work or set a deadline yourself
 - All processing happens locally — raw signal data never leaves the machine

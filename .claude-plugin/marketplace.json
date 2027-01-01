@@ -7,8 +7,8 @@
     {
       "name": "predictive-maintenance",
       "source": "./plugin",
-      "description": "Complete predictive maintenance toolkit for vibration analysis, bearing frequency checks, gear spectrum inspection (experimental), anomaly detection, and ISO standards compliance.",
-      "version": "1.5.21"
+      "description": "Predictive maintenance toolkit for vibration analysis, bearing frequency checks, gear spectrum inspection (experimental), anomaly detection, and ISO standards compliance.",
+      "version": "1.5.22"
     }
   ]
 }
