@@ -1,6 +1,6 @@
 # CWRU Diagnostic Benchmark — Methodology
 
-This document describes how the benchmark in [`benchmarks/cwru/`](../benchmarks/cwru/)
+This document describes how the benchmark in [`benchmarks/cwru/`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/tree/main/benchmarks/cwru)
 measures what the bearing check of this server's **deterministic signal-processing
 pipeline** reports on the Case Western Reserve University (CWRU) Bearing Data
 Center dataset, and how to reproduce every published number.
@@ -37,7 +37,7 @@ a library function) is under test.
   **redistributes no CWRU data** and makes no claim about licensing: files are
   downloaded on demand from the official site, cached locally (gitignored), and
   verified against vendored SHA-256 + byte-size pins
-  ([`benchmarks/cwru/checksums.json`](../benchmarks/cwru/checksums.json),
+  ([`benchmarks/cwru/checksums.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/checksums.json),
   produced once by a maintainer `freeze` step and required thereafter —
   verification fails closed on any missing pin or mismatch).
 - **12 kHz DE group (v1)**: the 12 kHz drive-end (DE) fault group — 60 records
@@ -81,10 +81,10 @@ a library function) is under test.
 Fault labels are never visible to the system under test:
 
 - The vendored metadata is split into two files:
-  [`records_ops.json`](../benchmarks/cwru/records_ops.json) (operational fields
+  [`records_ops.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/records_ops.json) (operational fields
   only — opaque id, download URL, `.mat` variable key, sampling rate, nominal
   rpm, load, cache filename) parsed by the downloader/importer/runner, and
-  [`labels.json`](../benchmarks/cwru/labels.json) (fault type, size, position,
+  [`labels.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/labels.json) (fault type, size, position,
   diagnosability grade, known anomalies) parsed **only** by the scorer.
 - Signals enter the ordinary signal repository under opaque ids
   (`cwru_001`…`cwru_116`) with a minimal companion (`sampling_rate`,
@@ -208,7 +208,7 @@ in a visible *ungraded* stratum.
 ## Measured results
 
 Produced by `python -m benchmarks.cwru all` on all 116 records; artifact:
-[`benchmarks/cwru/results/results.json`](../benchmarks/cwru/results/results.json)
+[`benchmarks/cwru/results/results.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/results/results.json)
 (single source of truth — every number below is bound to a key in that file
 and drift-guarded by CI).
 

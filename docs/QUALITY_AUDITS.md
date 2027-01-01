@@ -318,7 +318,7 @@ A check that could not run to completion (an upstream source that could not be r
 
 ## Compatibility policy
 
-The source of truth is [`tools/audit/compat_inventory.toml`](../tools/audit/compat_inventory.toml).
+The source of truth is [`tools/audit/compat_inventory.toml`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/tools/audit/compat_inventory.toml).
 It records, for the MCP SDK, the MCP protocol revisions and specification, client transports, packaging and publishing tools, the scientific Python stack and the supported Python versions, which upstream version a maintainer last reviewed, when, and the policy note for whoever reviews the next change.
 Declared version ranges are never copied into it: the checker reads them from `pyproject.toml` at run time.
 Every runtime dependency must have an inventory entry, and the tests check both directions.

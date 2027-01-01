@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and names the folder that holds `data/signals` and `reports`. The old option, `dataDir`, had
   no effect.
 - The spectrum report of the pump example names the lines at one and two times the shaft speed.
+- Links on the guide pages of the website that led to files outside the site now lead to those
+  files on GitHub, and the guide pages have the site's icon.
 - **The report no longer points away from a bearing that was not checked.** When
   `generate_diagnostic_report` gets no bearing and the vibration is in zone C or D, or a
   named anomaly model flags the signal, the verdict now says that the bearing was not
