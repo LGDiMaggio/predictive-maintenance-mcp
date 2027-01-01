@@ -1,25 +1,23 @@
-# 🔊 Real Bearing Vibration Dataset
+# Real Bearing Vibration Dataset
 
-This directory contains **production-quality bearing vibration data** from real machinery tests - ready for immediate analysis, ML training, and fault detection demonstrations.
+This directory contains real bearing vibration recordings: healthy baselines, and recordings with inner and outer race faults.
 
-## ✨ What's Included
+## What's Included
 
-- **20 high-quality vibration signals** with varying sampling rates and durations
+- **20 vibration signals** with varying sampling rates and durations
 - **3 fault types**: Healthy baselines, inner race faults, outer race faults
 - **Train/test split**: Pre-organized for ML workflow
   - **Training set**: 2 healthy, 5 inner race faults, 7 outer race faults
   - **Test set**: 1 healthy, 2 inner race faults, 3 outer race faults
 - **Complete metadata**: Each signal has JSON file with sampling rate, duration, bearing frequencies, load conditions
-- **Professional analysis ready**: Works with all MCP diagnostic tools
 
-Perfect for:
-- 🎓 Learning predictive maintenance techniques
-- 🔬 Testing diagnostic algorithms
-- 🤖 Training ML anomaly detection models
-- 📊 Generating professional analysis reports
-- 🚀 Demonstrating MCP server capabilities
+Use them to:
+- Learn how the analysis tools work
+- Test a diagnostic algorithm
+- Train an anomaly model on the healthy recordings
+- Generate example reports
 
-## 📁 Directory Structure
+## Directory Structure
 
 - **`signals/`** - Signal files ready for analysis (CSV, MAT, WAV, NPY, Parquet — exposed via MCP resources)
   - `real_train/` - Training dataset (2 healthy + 12 faulty signals)
@@ -32,12 +30,12 @@ Perfect for:
 
 > **Note**: These sample folders are included when cloning the Git repository. Source ZIP and tarball archives generated from this revision, including those used for future GitHub Releases and Zenodo deposits, exclude the sample files. The Python distributions also exclude them.
 
-## 📊 Dataset Information
+## Dataset Information
 
 **Data owner**: Eric Bechhoefer. **Original source**: [data-acoustics.com bearing data set 2](http://data-acoustics.com/measurements/bearing-faults/bearing-2/), redistributed in [MathWorks RollingElementBearingFaultDiagnosis-Data](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data)  
 **License**: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Attribution-NonCommercial-ShareAlike 4.0 International). Scope, attribution and changes: [LICENSE](LICENSE)
 
-### ⚠️ License Summary
+### License Summary
 
 This data is licensed under **CC BY-NC-SA 4.0**, which means:
 
@@ -52,7 +50,7 @@ This data is licensed under **CC BY-NC-SA 4.0**, which means:
 
 📄 **Full License**: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-### 📝 Citation
+### Citation
 
 When using this data, please cite:
 
@@ -63,7 +61,7 @@ Redistributed by The MathWorks, Inc.: https://github.com/mathworks/RollingElemen
 License: CC BY-NC-SA 4.0
 ```
 
-## 📁 Available Signals
+## Available Signals
 
 ### Training Set (`real_train/`) - 14 signals
 
@@ -115,7 +113,7 @@ License: CC BY-NC-SA 4.0
 
 > **Note**: Sampling rates and durations vary between signals. All parameters are stored in corresponding `*_metadata.json` files and automatically detected by the MCP server.
 
-## 🔧 Signal Specifications
+## Signal Specifications
 
 - **Format**: CSV (single column, no header)
 - **Units**: Acceleration (g)
@@ -135,36 +133,30 @@ License: CC BY-NC-SA 4.0
 | **BPFO** | 81.13 Hz | Ball Pass Frequency Outer Race |
 | **BPFI** | 118.88 Hz | Ball Pass Frequency Inner Race |
 
-## 📊 Analysis Workflow
+## Analysis Workflow
 
-The MCP server provides comprehensive diagnostic tools that automatically detect signal parameters from metadata files. All analysis tools generate **interactive HTML reports** with Plotly visualizations.
+The server reads the sampling rate and the unit of each signal from its metadata file. The report tools write interactive HTML reports.
 
 ### Available Report Types
 
 | Report Type | Tool | Description | Output Location |
 |-------------|------|-------------|-----------------|
 | **FFT Analysis** | `generate_fft_report()` | Frequency spectrum analysis with peak detection | `reports/fft_*.html` |
-| **Envelope Spectrum** | `generate_envelope_report()` | Bearing fault detection with modulation analysis | `reports/envelope_*.html` |
+| **Envelope Spectrum** | `generate_envelope_report()` | Envelope spectrum, and the bearing line test when the bearing frequencies are given | `reports/envelope_*.html` |
 | **ISO 20816-3** | `generate_iso_report()` | Vibration severity assessment and zone classification | `reports/iso_*.html` |
 
 ### Typical Workflow
 
 ```
-1. List available signals → list_signals()
-2. Generate analysis report → generate_fft_report(signal_file)
-3. Review interactive HTML → Open in browser (zoom, pan, hover)
-4. Train ML model → train_anomaly_model() with healthy baselines
-5. Detect anomalies → predict_anomalies() on new signals
+1. List the available signals → list_signals()
+2. Load one → load_signal(filepath), which returns a signal_id
+3. Generate a report → generate_fft_report(signal_id)
+4. Open the HTML file in a browser (zoom, pan, hover)
+5. Train a model → train_anomaly_model() with healthy baselines
+6. Compare new signals with it → predict_anomalies()
 ```
 
-### Key Features
-
-- ✅ **Automatic parameter detection** - Sampling rates, durations, and frequencies read from metadata
-- ✅ **Interactive visualizations** - Plotly charts with zoom, pan, hover capabilities
-- ✅ **Professional reports** - HTML format suitable for documentation and sharing
-- ✅ **ML-ready** - Pre-split train/test sets for anomaly detection workflows
-
-## 📚 Metadata Files
+## Metadata Files
 
 Each `.csv` signal has a corresponding `*_metadata.json` file containing:
 
@@ -185,7 +177,7 @@ Each `.csv` signal has a corresponding `*_metadata.json` file containing:
 
 **Usage**: These files provide all necessary parameters for analysis (no need to manually enter frequencies!).
 
-## ⚠️ Usage Notes
+## Usage Notes
 
 ### For Academic/Research Use ✅
 - ✅ Free to use for learning, research, education
@@ -203,7 +195,7 @@ Each `.csv` signal has a corresponding `*_metadata.json` file containing:
 3. **MCP Server Code**: MIT licensed, use freely in commercial projects
 4. **Sample Data**: For demonstration and educational purposes only
 
-## 🎓 Citation
+## Citation
 
 If you use this data in research or publications, please cite:
 
@@ -214,7 +206,7 @@ Redistributed by The MathWorks, Inc.: https://github.com/mathworks/RollingElemen
 License: CC BY-NC-SA 4.0
 ```
 
-## 📖 Additional Resources
+## Additional Resources
 
 - [MathWorks Repository](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data) - Dataset source
 - [MathWorks Predictive Maintenance Toolbox](https://www.mathworks.com/help/predmaint/) - MATLAB examples

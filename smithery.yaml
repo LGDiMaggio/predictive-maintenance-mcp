@@ -6,23 +6,23 @@ startCommand:
   configSchema:
     type: object
     properties:
-      dataDir:
+      projectDir:
         type: string
-        description: "Path to the data/signals directory (optional, auto-detected)"
+        description: "Full path of an existing folder for the server (optional). Recordings go in its data/signals folder, and reports are saved in its reports folder."
     required: []
   commandFunction: |-
     (config) => ({
       command: "predictive-maintenance-mcp",
       args: [],
-      env: config.dataDir ? { DATA_DIR: config.dataDir } : {}
+      env: config.projectDir ? { PDM_PROJECT_DIR: config.projectDir } : {}
     })
 
 name: predictive-maintenance-mcp
 description: >
-  AI-Powered Predictive Maintenance & Fault Diagnosis MCP Server.
-  Industrial machinery condition monitoring, vibration analysis (FFT, envelope),
-  bearing diagnostics, ISO 20816-3 compliance, and ML-based anomaly detection
-  through Model Context Protocol.
+  Open-source MCP server for the engineering analysis of machine data.
+  It rates vibration severity, shows what changed on a machine and which
+  frequencies stand out, flags recordings unlike your healthy ones, estimates
+  when an indicator could reach your limit, and searches your machine manuals.
 
 keywords:
   - predictive-maintenance

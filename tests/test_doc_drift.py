@@ -26,6 +26,9 @@ synthetic fixtures:
 * :func:`instruction_violations`: every call-shaped or backticked snake_case
   identifier in the server ``instructions`` is a registered tool or prompt.
 
+A fourth, :func:`wording_violations`, keeps out words that rate the project
+instead of describing it. It also reads the package metadata and the listings.
+
 Two narrower checks cover the signal import: :func:`import_block_violations`
 reads every snake_case word of the instructions' "Signal import policy" block
 (whose prose names tools bare), and :func:`import_guide_violations` keeps the
@@ -112,17 +115,17 @@ ALLOWED_INSTRUCTION_IDENTIFIERS: frozenset[str] = frozenset()
 #: Recorded instead of fixed, so new drift stays blocked while old drift
 #: stays visible; each entry is an issue candidate. Remove an entry when the
 #: content is corrected: the stale-entry test insists on it.
-_SEVERITY_IMPORT = f"{PACKAGE}.diagnostics:assess_vibration_severity"
 _ISO_SEVERITY_IMPORT = f"{PACKAGE}.diagnostics.iso20816:assess_vibration_severity"
 
+_NEXT_PLUGIN = "Plugin text: it changes with the next plugin version."
+
 ALLOWLIST: dict[tuple[str, str, str], str] = {
-    (
-        ".github/ISSUE_TEMPLATE/domain_validation.md",
-        "retired-name",
-        "evaluate_iso_20816",
-    ): (
-        "The example tool list names the pre-v0.9 severity tool, which "
-        "assess_severity replaced."
+    ("plugin/README.md", "wording", "industrial-grade"): _NEXT_PLUGIN,
+    ("plugin/.claude-plugin/plugin.json", "wording", "industrial-grade"): (
+        _NEXT_PLUGIN
+    ),
+    ("plugin/skills/report-generation/SKILL.md", "wording", "professional"): (
+        _NEXT_PLUGIN
     ),
     ("EXAMPLES.md", "retired-name", "manual://read/{filename}"): (
         "The manual walkthrough shows the manual resource dropped in v0.9, as "
@@ -135,24 +138,6 @@ ALLOWLIST: dict[tuple[str, str, str], str] = {
     ),
     ("docs/architecture.md", "import", _ISO_SEVERITY_IMPORT): (
         "The code example imports a function the iso20816 module no longer " "defines."
-    ),
-    (
-        "notebooks/01_getting_started.ipynb",
-        "retired-name",
-        "assess_vibration_severity",
-    ): ("The severity cell imports and calls a function that no longer exists."),
-    ("notebooks/01_getting_started.ipynb", "import", _SEVERITY_IMPORT): (
-        "The severity cell fails at import: the diagnostics package no longer "
-        "exports this function."
-    ),
-    (
-        "notebooks/03_condition_monitoring.ipynb",
-        "retired-name",
-        "assess_vibration_severity",
-    ): ("The severity cell imports and calls a function that no longer exists."),
-    ("notebooks/03_condition_monitoring.ipynb", "import", _SEVERITY_IMPORT): (
-        "The severity cell fails at import: the diagnostics package no longer "
-        "exports this function."
     ),
     ("benchmarks/bench_phase1.py", "retired-name", "assess_vibration_severity"): (
         "The benchmark imports and times a function that no longer exists."
@@ -199,6 +184,45 @@ def public_files() -> list[str]:
             if path.is_file() and is_public(relative):
                 found.add(relative)
     return sorted(found)
+
+
+# ---------------------------------------------------------------------------
+# Wording: describe the project, do not rate it
+# ---------------------------------------------------------------------------
+
+#: Read for this rule only, besides the public files of the scan.
+WORDING_FILES = (
+    "pyproject.toml",
+    "smithery.yaml",
+    "server.json",
+    ".zenodo.json",
+    ".claude-plugin/marketplace.json",
+    "plugin/.claude-plugin/plugin.json",
+    "data/README.md",
+    "docs/index.rst",
+)
+#: A dated record keeps the words of its time.
+WORDING_EXEMPT = ("CHANGELOG.md",)
+WORDING_RE = re.compile(
+    r"production-quality|industrial-grade|AI-powered|AI agent for predictive"
+    r"|maintenance-copilot"
+    r"|professional(?=\s+(?:\w+\s+){0,2}(?:analysis|charts?|diagnostics?|reports?)\b)",
+    re.IGNORECASE,
+)
+
+
+def wording_violations(text: str, source: str) -> list[Violation]:
+    """One violation per rating word, in text order."""
+    return [
+        Violation(
+            source,
+            "wording",
+            match.group().lower(),
+            text.count("\n", 0, match.start()) + 1,
+            f"rates the project with '{match.group()}'; say what it does",
+        )
+        for match in WORDING_RE.finditer(text)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -519,6 +543,10 @@ def scan(server, registered, retired) -> Scan:
             violations += import_violations(
                 found, relative, resolve_project_import, snippet.where, defined
             )
+    for relative in (*files, *WORDING_FILES):
+        if relative not in WORDING_EXEMPT:
+            text = (REPO_ROOT / relative).read_text(encoding="utf-8")
+            violations += wording_violations(text, relative)
     instructions = server.mcp.instructions or ""
     violations += retired_name_violations(instructions, INSTRUCTIONS, retired)
     violations += instruction_violations(
@@ -1088,3 +1116,37 @@ class TestImportGuardMutations:
         ):
             assert old in text, old
             assert import_guide_violations(text.replace(old, new)), old
+
+
+class TestWordingViolations:
+    """The words this rule keeps out, and the ordinary uses it leaves alone."""
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "**production-quality bearing vibration data**",
+            "Industrial-grade predictive maintenance",
+            "AI-Powered Predictive Maintenance",
+            "Generate professional HTML report",
+            "Professional interactive Plotly charts",
+            "Professional machinery diagnostics and vibration analysis",
+            "AI agent for predictive maintenance",
+            '"machine-maintenance-copilot"',
+        ],
+    )
+    def test_a_rating_word_is_reported(self, text):
+        found = wording_violations("first line\n" + text, "fixture.md")
+        assert [(v.rule, v.line) for v in found] == [("wording", 2)]
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Results match my professional judgment",
+            "inappropriate in a professional setting",
+            "maintenance professionals",
+            "Microsoft Copilot Studio",
+            "I build AI agents",
+        ],
+    )
+    def test_an_ordinary_use_passes(self, text):
+        assert wording_violations(text, "fixture.md") == []

@@ -45,8 +45,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   descriptions, its README and `/pm-diagnose` now say "bearing frequency checks" and
   "bearing check" instead of "bearing fault diagnosis", and the README marks the workflow
   as experimental. Text only: the workflow does not change (plugin 1.5.21).
+- **New texts** for the package summary and keywords, the Smithery and Zenodo descriptions, the
+  sample data page and Example 2, now called "Bearing Frequency Check". The footer of the HTML
+  reports names the server only. No tool and no result changes.
 
 ### Fixed
+- **The three tutorial notebooks run again.** They still used functions, parameters and results
+  that later versions changed or removed. A test now runs every cell.
+- **The Smithery option for the server's folder works.** The option is now called `projectDir`
+  and names the folder that holds `data/signals` and `reports`. The old option, `dataDir`, had
+  no effect.
+- The spectrum report of the pump example names the lines at one and two times the shaft speed.
 - **The report no longer points away from a bearing that was not checked.** When
   `generate_diagnostic_report` gets no bearing and the vibration is in zone C or D, or a
   named anomaly model flags the signal, the verdict now says that the bearing was not

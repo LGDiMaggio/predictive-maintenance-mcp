@@ -9,7 +9,7 @@ assignees: ''
 ## What I Validated
 <!-- Which tool/analysis did you test? -->
 
-- **Tool**: (e.g., `analyze_envelope`, `evaluate_iso_20816`, `diagnose_bearing`)
+- **Tool**: (e.g., `analyze_envelope`, `assess_severity`, `diagnose_bearing`)
 - **Signal**: (e.g., `real_train/OuterRaceFault_1.csv` or your own data)
 
 ## My Assessment

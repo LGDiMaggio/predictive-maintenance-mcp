@@ -1,7 +1,7 @@
 predictive-maintenance-mcp
 ==========================
 
-Industrial-grade predictive maintenance and fault diagnosis via Model Context Protocol.
+Open-source MCP server for the engineering analysis of machine data.
 
 .. toctree::
    :maxdepth: 2

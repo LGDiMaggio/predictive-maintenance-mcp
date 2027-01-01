@@ -136,7 +136,11 @@ async def run(project: Path) -> list[dict]:
             model_name="demo_reference",
         )
         await call(
-            "spectrum_report", "generate_fft_report", signal_id="m3", max_freq=500.0
+            "spectrum_report",
+            "generate_fft_report",
+            signal_id="m3",
+            max_freq=500.0,
+            rpm=RPM,
         )
         await call("severity_report", "generate_iso_report", signal_id="m3")
         await call(
