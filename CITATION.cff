@@ -12,12 +12,11 @@ authors:
 repository-code: "https://github.com/LGDiMaggio/predictive-maintenance-mcp"
 url: "https://github.com/LGDiMaggio/predictive-maintenance-mcp"
 abstract: >
-  A Proof of Concept Model Context Protocol server demonstrating how Large
-  Language Models like Claude can be empowered with industrial machinery
-  diagnostics capabilities. Features vibration data, FFT spectrum analysis, envelope analysis for bearing faults,
-  ISO 20816-3 compliance checks, ML anomaly detection with semi-supervised
-  learning, and interactive HTML reports. Demonstrates the feasibility of
-  natural language interfaces for complex industrial diagnostics workflows.
+  Open-source MCP server for the engineering analysis of machine data. It rates
+  vibration severity, shows what changed on a machine and which frequencies
+  stand out, flags recordings unlike the healthy ones, estimates when an
+  indicator could reach a limit, and searches machine manuals. The calculations
+  run on the user's computer.
 keywords:
   - signal-processing
   - iiot

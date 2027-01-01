@@ -14,8 +14,8 @@ Experimental. This workflow helps inspect a spectrum around the gear mesh
 frequency. The server has no gear fault test, so it cannot confirm or rule out
 a gear fault.
 
-It looks at gear mesh frequency (GMF) harmonics, sidebands and modulation, and
-supports expert judgment. It never replaces it.
+It looks at gear mesh frequency (GMF) harmonics, sidebands and modulation.
+Report what the spectrum shows, without a fault verdict.
 
 ## Check the tools first
 
@@ -188,6 +188,6 @@ and optionally `generate_diagnostic_report_docx(signal_id="<id>", sections={"sum
 - Multi-stage gearboxes: analyze each stage separately
 - Gear and bearing faults can coexist; if bearing frequencies also appear,
   recommend the bearing-diagnosis skill as well
-- Never write that a gear fault is present, confirmed, absent or ruled out; the
-  final call rests with a qualified engineer
+- Never write that a gear fault is present, confirmed, absent or ruled out
+- Do not order maintenance work or set a deadline yourself
 - All processing is local — no data leaves the machine

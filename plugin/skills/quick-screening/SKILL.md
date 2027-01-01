@@ -13,7 +13,7 @@ description: >
 
 Fast vibration screening for rotating machinery. Produces a screening
 card in under 30 seconds with clear next-step recommendations. Screening
-informs the engineer's decision — it is never a diagnosis by itself.
+is never a diagnosis by itself.
 
 ## Check the tools first
 
@@ -176,5 +176,6 @@ Next steps:
   confirmed fault, and a line at
   1x or 2x attributes no unbalance, misalignment or looseness; they may be
   named as possible explanations next to the others (Step 3)
-- The screening supports the engineer's judgment; it does not replace it
+- Relay the zone action as returned; do not order maintenance work or set a
+  deadline yourself
 - All processing happens locally — raw data never leaves the machine

@@ -117,16 +117,7 @@ ALLOWED_INSTRUCTION_IDENTIFIERS: frozenset[str] = frozenset()
 #: content is corrected: the stale-entry test insists on it.
 _ISO_SEVERITY_IMPORT = f"{PACKAGE}.diagnostics.iso20816:assess_vibration_severity"
 
-_NEXT_PLUGIN = "Plugin text: it changes with the next plugin version."
-
 ALLOWLIST: dict[tuple[str, str, str], str] = {
-    ("plugin/README.md", "wording", "industrial-grade"): _NEXT_PLUGIN,
-    ("plugin/.claude-plugin/plugin.json", "wording", "industrial-grade"): (
-        _NEXT_PLUGIN
-    ),
-    ("plugin/skills/report-generation/SKILL.md", "wording", "professional"): (
-        _NEXT_PLUGIN
-    ),
     ("EXAMPLES.md", "retired-name", "manual://read/{filename}"): (
         "The manual walkthrough shows the manual resource dropped in v0.9, as "
         "a response field and as the full-text access path; "

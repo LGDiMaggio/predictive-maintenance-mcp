@@ -17,8 +17,8 @@ orders of one to six channels of one machine at one operating condition. For
 unbalance, misalignment and looseness it reports whether the pattern the server
 uses for each family is observed, what conflicts with it, which measurements
 are missing and what else could explain it. It attributes no fault: the
-patterns are not validated as fault detectors. The result supports the
-engineer's judgment; it never replaces it.
+patterns are not validated as fault detectors. Do not attribute a fault
+yourself, order maintenance work or set a deadline.
 
 **Prerequisite**: a predictive-maintenance-mcp server that registers
 `assess_shaft_fault_evidence` (available from server version 0.14.0).
