@@ -1093,6 +1093,1067 @@
         }
       }
     },
+    "12k_fe": {
+      "headline": {
+        "classification": {
+          "correct": 13,
+          "rate": 0.5,
+          "total": 26
+        },
+        "confusion": {
+          "ball": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 1
+          },
+          "inner_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 12
+          },
+          "normal": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 0
+          },
+          "outer_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 13
+          }
+        },
+        "end_to_end": {
+          "correct": 13,
+          "rate": 0.5,
+          "total": 26
+        },
+        "frequency_detection": {
+          "hits": 26,
+          "rate": 1.0,
+          "total": 26
+        },
+        "indicated_precision": {
+          "correct": 1,
+          "rate": 1.0,
+          "total": 1
+        },
+        "label_supported": {
+          "count": 22,
+          "rate": 0.846153846,
+          "total": 26
+        },
+        "n_faulted": 26,
+        "n_normal": 0,
+        "n_records": 26,
+        "named_fault": {
+          "correct": 0,
+          "none": 26,
+          "total": 26,
+          "wrong": 0
+        },
+        "normals": {
+          "bearing_alert": 0,
+          "inconclusive": 0,
+          "indicated": 0,
+          "named_fault": 0,
+          "no_indication": 0,
+          "several_types": 0,
+          "supported_counts": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0
+          },
+          "total": 0
+        },
+        "outcomes": {
+          "inconclusive": 4,
+          "indicated_correct": 1,
+          "indicated_wrong": 0,
+          "no_indication": 0,
+          "several_types_with_label": 21,
+          "several_types_without_label": 0,
+          "total": 26
+        },
+        "sensitivity": {
+          "alerts": 22,
+          "rate": 0.846153846,
+          "total": 26
+        },
+        "strata_included": [
+          "Y1",
+          "Y2"
+        ],
+        "strongest_candidate": {
+          "correct": 22,
+          "rate": 0.846153846,
+          "total": 26
+        },
+        "wrong_type_support": {
+          "rate": 0.807692308,
+          "records": 21,
+          "total": 26
+        }
+      },
+      "known_anomalies_flagged": {
+        "classification": {
+          "correct": 0,
+          "rate": 0.0,
+          "total": 1
+        },
+        "confusion": {
+          "ball": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 1
+          },
+          "inner_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 0
+          },
+          "normal": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 0
+          },
+          "outer_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 0
+          }
+        },
+        "end_to_end": {
+          "correct": 0,
+          "rate": 0.0,
+          "total": 1
+        },
+        "frequency_detection": {
+          "hits": 1,
+          "rate": 1.0,
+          "total": 1
+        },
+        "indicated_precision": {
+          "correct": 0,
+          "rate": null,
+          "total": 0
+        },
+        "label_supported": {
+          "count": 0,
+          "rate": 0.0,
+          "total": 1
+        },
+        "n_faulted": 1,
+        "n_normal": 0,
+        "n_records": 1,
+        "named_fault": {
+          "correct": 0,
+          "none": 1,
+          "total": 1,
+          "wrong": 0
+        },
+        "normals": {
+          "bearing_alert": 0,
+          "inconclusive": 0,
+          "indicated": 0,
+          "named_fault": 0,
+          "no_indication": 0,
+          "several_types": 0,
+          "supported_counts": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0
+          },
+          "total": 0
+        },
+        "outcomes": {
+          "inconclusive": 1,
+          "indicated_correct": 0,
+          "indicated_wrong": 0,
+          "no_indication": 0,
+          "several_types_with_label": 0,
+          "several_types_without_label": 0,
+          "total": 1
+        },
+        "record_ids": [
+          "cwru_123"
+        ],
+        "sensitivity": {
+          "alerts": 0,
+          "rate": 0.0,
+          "total": 1
+        },
+        "strongest_candidate": {
+          "correct": 0,
+          "rate": 0.0,
+          "total": 1
+        },
+        "wrong_type_support": {
+          "rate": 0.0,
+          "records": 0,
+          "total": 1
+        }
+      },
+      "overall": {
+        "classification": {
+          "correct": 13,
+          "rate": 0.288888889,
+          "total": 45
+        },
+        "confusion": {
+          "ball": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 12
+          },
+          "inner_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 12
+          },
+          "normal": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 0
+          },
+          "outer_race": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0,
+            "none": 21
+          }
+        },
+        "end_to_end": {
+          "correct": 13,
+          "rate": 0.288888889,
+          "total": 45
+        },
+        "frequency_detection": {
+          "hits": 38,
+          "rate": 0.844444444,
+          "total": 45
+        },
+        "indicated_precision": {
+          "correct": 1,
+          "rate": 0.2,
+          "total": 5
+        },
+        "label_supported": {
+          "count": 29,
+          "rate": 0.644444444,
+          "total": 45
+        },
+        "n_faulted": 45,
+        "n_normal": 0,
+        "n_records": 45,
+        "named_fault": {
+          "correct": 0,
+          "none": 45,
+          "total": 45,
+          "wrong": 0
+        },
+        "normals": {
+          "bearing_alert": 0,
+          "inconclusive": 0,
+          "indicated": 0,
+          "named_fault": 0,
+          "no_indication": 0,
+          "several_types": 0,
+          "supported_counts": {
+            "BPFI": 0,
+            "BPFO": 0,
+            "BSF": 0,
+            "FTF": 0
+          },
+          "total": 0
+        },
+        "outcomes": {
+          "inconclusive": 5,
+          "indicated_correct": 1,
+          "indicated_wrong": 4,
+          "no_indication": 4,
+          "several_types_with_label": 28,
+          "several_types_without_label": 3,
+          "total": 45
+        },
+        "sensitivity": {
+          "alerts": 36,
+          "rate": 0.8,
+          "total": 45
+        },
+        "strongest_candidate": {
+          "correct": 22,
+          "rate": 0.488888889,
+          "total": 45
+        },
+        "wrong_type_support": {
+          "rate": 0.777777778,
+          "records": 35,
+          "total": 45
+        }
+      },
+      "strata": {
+        "N1": {
+          "classification": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 4
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 4
+            }
+          },
+          "end_to_end": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "frequency_detection": {
+            "hits": 3,
+            "rate": 0.375,
+            "total": 8
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 3
+          },
+          "label_supported": {
+            "count": 2,
+            "rate": 0.25,
+            "total": 8
+          },
+          "n_faulted": 8,
+          "n_normal": 0,
+          "n_records": 8,
+          "named_fault": {
+            "correct": 0,
+            "none": 8,
+            "total": 8,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 0,
+            "indicated_correct": 0,
+            "indicated_wrong": 3,
+            "no_indication": 3,
+            "several_types_with_label": 2,
+            "several_types_without_label": 0,
+            "total": 8
+          },
+          "sensitivity": {
+            "alerts": 5,
+            "rate": 0.625,
+            "total": 8
+          },
+          "strongest_candidate": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "wrong_type_support": {
+            "rate": 0.625,
+            "records": 5,
+            "total": 8
+          }
+        },
+        "N2": {
+          "classification": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            }
+          },
+          "end_to_end": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "frequency_detection": {
+            "hits": 0,
+            "rate": null,
+            "total": 0
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "label_supported": {
+            "count": 0,
+            "rate": null,
+            "total": 0
+          },
+          "n_faulted": 0,
+          "n_normal": 0,
+          "n_records": 0,
+          "named_fault": {
+            "correct": 0,
+            "none": 0,
+            "total": 0,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 0,
+            "indicated_correct": 0,
+            "indicated_wrong": 0,
+            "no_indication": 0,
+            "several_types_with_label": 0,
+            "several_types_without_label": 0,
+            "total": 0
+          },
+          "sensitivity": {
+            "alerts": 0,
+            "rate": null,
+            "total": 0
+          },
+          "strongest_candidate": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "wrong_type_support": {
+            "rate": null,
+            "records": 0,
+            "total": 0
+          }
+        },
+        "P1": {
+          "classification": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 3
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 3
+            }
+          },
+          "end_to_end": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 3
+          },
+          "frequency_detection": {
+            "hits": 3,
+            "rate": 1.0,
+            "total": 3
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "label_supported": {
+            "count": 3,
+            "rate": 1.0,
+            "total": 3
+          },
+          "n_faulted": 3,
+          "n_normal": 0,
+          "n_records": 3,
+          "named_fault": {
+            "correct": 0,
+            "none": 3,
+            "total": 3,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 0,
+            "indicated_correct": 0,
+            "indicated_wrong": 0,
+            "no_indication": 0,
+            "several_types_with_label": 3,
+            "several_types_without_label": 0,
+            "total": 3
+          },
+          "sensitivity": {
+            "alerts": 3,
+            "rate": 1.0,
+            "total": 3
+          },
+          "strongest_candidate": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 3
+          },
+          "wrong_type_support": {
+            "rate": 1.0,
+            "records": 3,
+            "total": 3
+          }
+        },
+        "P2": {
+          "classification": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 7
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 1
+            }
+          },
+          "end_to_end": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "frequency_detection": {
+            "hits": 6,
+            "rate": 0.75,
+            "total": 8
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 1
+          },
+          "label_supported": {
+            "count": 2,
+            "rate": 0.25,
+            "total": 8
+          },
+          "n_faulted": 8,
+          "n_normal": 0,
+          "n_records": 8,
+          "named_fault": {
+            "correct": 0,
+            "none": 8,
+            "total": 8,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 1,
+            "indicated_correct": 0,
+            "indicated_wrong": 1,
+            "no_indication": 1,
+            "several_types_with_label": 2,
+            "several_types_without_label": 3,
+            "total": 8
+          },
+          "sensitivity": {
+            "alerts": 6,
+            "rate": 0.75,
+            "total": 8
+          },
+          "strongest_candidate": {
+            "correct": 0,
+            "rate": 0.0,
+            "total": 8
+          },
+          "wrong_type_support": {
+            "rate": 0.75,
+            "records": 6,
+            "total": 8
+          }
+        },
+        "Y1": {
+          "classification": {
+            "correct": 6,
+            "rate": 0.545454545,
+            "total": 11
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 8
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 3
+            }
+          },
+          "end_to_end": {
+            "correct": 6,
+            "rate": 0.545454545,
+            "total": 11
+          },
+          "frequency_detection": {
+            "hits": 11,
+            "rate": 1.0,
+            "total": 11
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "label_supported": {
+            "count": 8,
+            "rate": 0.727272727,
+            "total": 11
+          },
+          "n_faulted": 11,
+          "n_normal": 0,
+          "n_records": 11,
+          "named_fault": {
+            "correct": 0,
+            "none": 11,
+            "total": 11,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 3,
+            "indicated_correct": 0,
+            "indicated_wrong": 0,
+            "no_indication": 0,
+            "several_types_with_label": 8,
+            "several_types_without_label": 0,
+            "total": 11
+          },
+          "sensitivity": {
+            "alerts": 8,
+            "rate": 0.727272727,
+            "total": 11
+          },
+          "strongest_candidate": {
+            "correct": 8,
+            "rate": 0.727272727,
+            "total": 11
+          },
+          "wrong_type_support": {
+            "rate": 0.727272727,
+            "records": 8,
+            "total": 11
+          }
+        },
+        "Y2": {
+          "classification": {
+            "correct": 7,
+            "rate": 0.466666667,
+            "total": 15
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 1
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 4
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 10
+            }
+          },
+          "end_to_end": {
+            "correct": 7,
+            "rate": 0.466666667,
+            "total": 15
+          },
+          "frequency_detection": {
+            "hits": 15,
+            "rate": 1.0,
+            "total": 15
+          },
+          "indicated_precision": {
+            "correct": 1,
+            "rate": 1.0,
+            "total": 1
+          },
+          "label_supported": {
+            "count": 14,
+            "rate": 0.933333333,
+            "total": 15
+          },
+          "n_faulted": 15,
+          "n_normal": 0,
+          "n_records": 15,
+          "named_fault": {
+            "correct": 0,
+            "none": 15,
+            "total": 15,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 1,
+            "indicated_correct": 1,
+            "indicated_wrong": 0,
+            "no_indication": 0,
+            "several_types_with_label": 13,
+            "several_types_without_label": 0,
+            "total": 15
+          },
+          "sensitivity": {
+            "alerts": 14,
+            "rate": 0.933333333,
+            "total": 15
+          },
+          "strongest_candidate": {
+            "correct": 14,
+            "rate": 0.933333333,
+            "total": 15
+          },
+          "wrong_type_support": {
+            "rate": 0.866666667,
+            "records": 13,
+            "total": 15
+          }
+        },
+        "ungraded": {
+          "classification": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "confusion": {
+            "ball": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "inner_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "normal": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            },
+            "outer_race": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0,
+              "none": 0
+            }
+          },
+          "end_to_end": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "frequency_detection": {
+            "hits": 0,
+            "rate": null,
+            "total": 0
+          },
+          "indicated_precision": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "label_supported": {
+            "count": 0,
+            "rate": null,
+            "total": 0
+          },
+          "n_faulted": 0,
+          "n_normal": 0,
+          "n_records": 0,
+          "named_fault": {
+            "correct": 0,
+            "none": 0,
+            "total": 0,
+            "wrong": 0
+          },
+          "normals": {
+            "bearing_alert": 0,
+            "inconclusive": 0,
+            "indicated": 0,
+            "named_fault": 0,
+            "no_indication": 0,
+            "several_types": 0,
+            "supported_counts": {
+              "BPFI": 0,
+              "BPFO": 0,
+              "BSF": 0,
+              "FTF": 0
+            },
+            "total": 0
+          },
+          "outcomes": {
+            "inconclusive": 0,
+            "indicated_correct": 0,
+            "indicated_wrong": 0,
+            "no_indication": 0,
+            "several_types_with_label": 0,
+            "several_types_without_label": 0,
+            "total": 0
+          },
+          "sensitivity": {
+            "alerts": 0,
+            "rate": null,
+            "total": 0
+          },
+          "strongest_candidate": {
+            "correct": 0,
+            "rate": null,
+            "total": 0
+          },
+          "wrong_type_support": {
+            "rate": null,
+            "records": 0,
+            "total": 0
+          }
+        }
+      }
+    },
     "48k_de": {
       "headline": {
         "classification": {
@@ -2387,22 +3448,22 @@
     }
   },
   "measurement_provenance": {
-    "date": "2026-12-28T17:20:53+00:00",
-    "git_describe": "v0.13.0-501-gd464ba6",
-    "numpy_version": "2.5.5",
-    "pipeline_version": "0.14.0.dev0",
-    "platform": "macOS-26.5.1-arm64-arm-64bit",
-    "python_version": "3.12.16",
+    "date": "2027-01-02T14:47:38+00:00",
+    "git_describe": "1db437d",
+    "numpy_version": "2.6.0",
+    "pipeline_version": "0.14.0",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python_version": "3.13.5",
     "scipy_version": "1.18.1"
   },
   "metadata": {
-    "dataset_subset": "CWRU 12 kHz & 48 kHz drive-end fault groups + normal baselines (v2)",
-    "date": "2026-12-28T17:20:53+00:00",
-    "git_describe": "v0.13.0-501-gd464ba6",
-    "numpy_version": "2.5.5",
-    "pipeline_version": "0.14.0.dev0",
-    "platform": "macOS-26.5.1-arm64-arm-64bit",
-    "python_version": "3.12.16",
+    "dataset_subset": "CWRU 12 kHz & 48 kHz drive-end, 12 kHz fan-end fault groups + normal baselines (v3)",
+    "date": "2027-01-02T14:47:37+00:00",
+    "git_describe": "1db437d",
+    "numpy_version": "2.6.0",
+    "pipeline_version": "0.14.0",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python_version": "3.13.5",
     "scipy_version": "1.18.1"
   },
   "records": {
@@ -6109,6 +7170,1389 @@
       "outcome_class": "several_types_with_label",
       "ranked_first": "BPFO",
       "stratum": "ungraded",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_117": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_118": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "no_indication",
+      "outcome_class": "no_indication",
+      "ranked_first": null,
+      "stratum": "N1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_119": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_120": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "P1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_121": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "indicated",
+      "outcome_class": "indicated_wrong",
+      "ranked_first": "BPFI",
+      "stratum": "N1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_122": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_123": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": true,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "inconclusive",
+      "outcome_class": "inconclusive",
+      "ranked_first": null,
+      "stratum": "P2",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_124": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_125": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BSF",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "P1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_126": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "indicated",
+      "outcome_class": "indicated_wrong",
+      "ranked_first": "BPFI",
+      "stratum": "N1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_127": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_128": {
+      "bearing_alert": true,
+      "candidates": [
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "indicated",
+      "outcome_class": "indicated_correct",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BSF",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": false
+    },
+    "cwru_129": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_130": {
+      "bearing_alert": true,
+      "candidates": [
+        "BSF",
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "P1",
+      "strongest_candidate": "BSF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_131": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "N1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_132": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_133": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "no_indication",
+      "outcome_class": "no_indication",
+      "ranked_first": null,
+      "stratum": "N1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_134": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_135": {
+      "bearing_alert": true,
+      "candidates": [
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": false,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_without_label",
+      "ranked_first": "BSF",
+      "stratum": "P2",
+      "strongest_candidate": "BSF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_136": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "N1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_137": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_138": {
+      "bearing_alert": true,
+      "candidates": [
+        "FTF",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": true,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "FTF",
+      "stratum": "P2",
+      "strongest_candidate": "FTF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_139": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_140": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFO",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_141": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO",
+        "FTF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_142": {
+      "bearing_alert": true,
+      "candidates": [
+        "FTF",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": true,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "FTF",
+      "stratum": "P2",
+      "strongest_candidate": "FTF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_143": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_144": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_145": {
+      "bearing_alert": true,
+      "candidates": [
+        "FTF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_without_label",
+      "ranked_first": "FTF",
+      "stratum": "P2",
+      "strongest_candidate": "FTF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_146": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFO",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_147": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFI",
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFI",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_148": {
+      "bearing_alert": true,
+      "candidates": [
+        "FTF",
+        "BPFO",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": true
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_without_label",
+      "ranked_first": "FTF",
+      "stratum": "P2",
+      "strongest_candidate": "FTF",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_149": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_150": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "inconclusive",
+      "outcome_class": "inconclusive",
+      "ranked_first": null,
+      "stratum": "Y2",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_151": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "no_indication",
+      "outcome_class": "no_indication",
+      "ranked_first": null,
+      "stratum": "N1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_152": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BSF",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_153": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "inconclusive",
+      "outcome_class": "inconclusive",
+      "ranked_first": null,
+      "stratum": "Y1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_154": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "no_indication",
+      "outcome_class": "no_indication",
+      "ranked_first": null,
+      "stratum": "P2",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_155": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFO",
+      "stratum": "Y2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_156": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "inconclusive",
+      "outcome_class": "inconclusive",
+      "ranked_first": null,
+      "stratum": "Y1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_157": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": false,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "indicated",
+      "outcome_class": "indicated_wrong",
+      "ranked_first": "BPFO",
+      "stratum": "N1",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_158": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BPFI",
+        "BSF"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFI",
+      "stratum": "Y1",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": true,
+      "wrong_type_supported": true
+    },
+    "cwru_159": {
+      "bearing_alert": false,
+      "candidates": [],
+      "claim_level": "withheld",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BPFI",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": false,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "inner_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "inconclusive",
+      "outcome_class": "inconclusive",
+      "ranked_first": null,
+      "stratum": "Y1",
+      "strongest_candidate": null,
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": false
+    },
+    "cwru_160": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": false,
+      "end_to_end_correct": false,
+      "expected_fault": "BSF",
+      "fault_hits": {
+        "BPFI": false,
+        "BPFO": true,
+        "BSF": false,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": false,
+      "label_type": "ball",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "indicated",
+      "outcome_class": "indicated_wrong",
+      "ranked_first": "BPFO",
+      "stratum": "P2",
+      "strongest_candidate": "BPFO",
+      "strongest_candidate_correct": false,
+      "wrong_type_supported": true
+    },
+    "cwru_161": {
+      "bearing_alert": true,
+      "candidates": [
+        "BPFO",
+        "BSF",
+        "BPFI"
+      ],
+      "claim_level": "qualified",
+      "classification_correct": true,
+      "end_to_end_correct": true,
+      "expected_fault": "BPFO",
+      "fault_hits": {
+        "BPFI": true,
+        "BPFO": true,
+        "BSF": true,
+        "FTF": false
+      },
+      "frequency_detection_hit": true,
+      "group": "12k_fe",
+      "known_anomalies": false,
+      "label_supported": true,
+      "label_type": "outer_race",
+      "named_correct": null,
+      "named_fault": null,
+      "outcome": "several_types",
+      "outcome_class": "several_types_with_label",
+      "ranked_first": "BPFO",
+      "stratum": "Y2",
       "strongest_candidate": "BPFO",
       "strongest_candidate_correct": true,
       "wrong_type_supported": true

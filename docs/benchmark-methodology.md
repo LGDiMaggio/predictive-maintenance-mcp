@@ -50,7 +50,7 @@ a library function) is under test.
   published on the official CWRU 48 kHz DE page — 52 fault records covering
   inner-race, ball, and outer-race faults (0.007″, 0.014″ with centred-only
   OR, and 0.021″; no 0.028″ records are published at 48 kHz, and file 216 does
-  not exist). Total across both groups: 116 records (`cwru_001`…`cwru_116`).
+  not exist). Total across the two DE groups: 116 records (`cwru_001`…`cwru_116`).
   The 48 kHz DE group is scored and reported strictly as its own group
   (`groups.48k_de` in `results.json`) and is never folded into the 12 kHz
   headline numbers.
@@ -100,7 +100,7 @@ Fault labels are never visible to the system under test:
   [`labels.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/labels.json) (fault type, size, position,
   diagnosability grade, known anomalies) parsed **only** by the scorer.
 - Signals enter the ordinary signal repository under opaque ids
-  (`cwru_001`…`cwru_116`) with a minimal companion (`sampling_rate`,
+  (`cwru_001`…`cwru_161`) with a minimal companion (`sampling_rate`,
   `signal_unit`) — CWRU's own label-encoding filenames never reach the
   pipeline.
 - The pipeline receives exactly: the waveform, sampling rate, nominal rpm,
@@ -224,16 +224,19 @@ in a visible *ungraded* stratum.
   `groups.48k_de` report — never guessed and never folded into the 12 kHz
   headline.
 
+- **12 kHz FE group grades**: Table B4, best across methods for the FE channel only.
+  The group has its own grade strata and headline; these never enter the original DE headline.
+
 ## Measured results
 
-Produced by `python -m benchmarks.cwru all` on all 116 records; artifact:
+Produced by `python -m benchmarks.cwru all` with `--check-determinism` on all 161 records; artifact:
 [`benchmarks/cwru/results/results.json`](https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/benchmarks/cwru/results/results.json)
 (single source of truth — every number below is bound to a key in that file
 and drift-guarded by CI).
 
 <!-- cwru-benchmark:start -->
 
-**Headline (Y1+Y2 strata, <!-- slot: headline.n_records -->44<!-- /slot --> records):**
+**12 kHz DE headline (Y1+Y2 strata, <!-- slot: headline.n_records -->44<!-- /slot --> records):**
 line tested for the labelled fault above the noise floor <!-- slot: headline.frequency_detection.hits -->44<!-- /slot -->/<!-- slot: headline.frequency_detection.total -->44<!-- /slot -->,
 labelled fault supported <!-- slot: headline.label_supported.count -->44<!-- /slot -->/<!-- slot: headline.label_supported.total -->44<!-- /slot -->,
 another fault type supported as well <!-- slot: headline.wrong_type_support.records -->44<!-- /slot -->/<!-- slot: headline.wrong_type_support.total -->44<!-- /slot -->,
@@ -299,6 +302,25 @@ no single fault type named on <!-- slot: groups.48k_de.overall.named_fault.none 
 The healthy baselines were also recorded at 48 kHz. They are counted only in the
 12 kHz group above, so this group has no healthy recordings of its own.
 
+
+**12 kHz fan-end group (separate group; <!-- slot: groups.12k_fe.overall.n_records -->45<!-- /slot --> fault records):**
+
+| FE grade (Table B4) | Records | Line above floor | Label supported | Another type supported | Label first candidate |
+|---|---:|---:|---:|---:|---:|
+| Y1+Y2 | <!-- slot: groups.12k_fe.headline.n_records -->26<!-- /slot --> | <!-- slot: groups.12k_fe.headline.frequency_detection.hits -->26<!-- /slot -->/<!-- slot: groups.12k_fe.headline.frequency_detection.total -->26<!-- /slot --> | <!-- slot: groups.12k_fe.headline.label_supported.count -->22<!-- /slot -->/<!-- slot: groups.12k_fe.headline.label_supported.total -->26<!-- /slot --> | <!-- slot: groups.12k_fe.headline.wrong_type_support.records -->21<!-- /slot -->/<!-- slot: groups.12k_fe.headline.wrong_type_support.total -->26<!-- /slot --> | <!-- slot: groups.12k_fe.headline.strongest_candidate.correct -->22<!-- /slot -->/<!-- slot: groups.12k_fe.headline.strongest_candidate.total -->26<!-- /slot --> |
+| Y1 | <!-- slot: groups.12k_fe.strata.Y1.n_records -->11<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y1.frequency_detection.hits -->11<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y1.frequency_detection.total -->11<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y1.label_supported.count -->8<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y1.label_supported.total -->11<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y1.wrong_type_support.records -->8<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y1.wrong_type_support.total -->11<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y1.strongest_candidate.correct -->8<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y1.strongest_candidate.total -->11<!-- /slot --> |
+| Y2 | <!-- slot: groups.12k_fe.strata.Y2.n_records -->15<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y2.frequency_detection.hits -->15<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y2.frequency_detection.total -->15<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y2.label_supported.count -->14<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y2.label_supported.total -->15<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y2.wrong_type_support.records -->13<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y2.wrong_type_support.total -->15<!-- /slot --> | <!-- slot: groups.12k_fe.strata.Y2.strongest_candidate.correct -->14<!-- /slot -->/<!-- slot: groups.12k_fe.strata.Y2.strongest_candidate.total -->15<!-- /slot --> |
+| P1 | <!-- slot: groups.12k_fe.strata.P1.n_records -->3<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P1.frequency_detection.hits -->3<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P1.frequency_detection.total -->3<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P1.label_supported.count -->3<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P1.label_supported.total -->3<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P1.wrong_type_support.records -->3<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P1.wrong_type_support.total -->3<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P1.strongest_candidate.correct -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P1.strongest_candidate.total -->3<!-- /slot --> |
+| P2 | <!-- slot: groups.12k_fe.strata.P2.n_records -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P2.frequency_detection.hits -->6<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P2.frequency_detection.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P2.label_supported.count -->2<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P2.label_supported.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P2.wrong_type_support.records -->6<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P2.wrong_type_support.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.P2.strongest_candidate.correct -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.P2.strongest_candidate.total -->8<!-- /slot --> |
+| N1 | <!-- slot: groups.12k_fe.strata.N1.n_records -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N1.frequency_detection.hits -->3<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N1.frequency_detection.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N1.label_supported.count -->2<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N1.label_supported.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N1.wrong_type_support.records -->5<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N1.wrong_type_support.total -->8<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N1.strongest_candidate.correct -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N1.strongest_candidate.total -->8<!-- /slot --> |
+| N2 | <!-- slot: groups.12k_fe.strata.N2.n_records -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N2.frequency_detection.hits -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N2.frequency_detection.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N2.label_supported.count -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N2.label_supported.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N2.wrong_type_support.records -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N2.wrong_type_support.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.N2.strongest_candidate.correct -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.N2.strongest_candidate.total -->0<!-- /slot --> |
+| Ungraded | <!-- slot: groups.12k_fe.strata.ungraded.n_records -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.ungraded.frequency_detection.hits -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.ungraded.frequency_detection.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.ungraded.label_supported.count -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.ungraded.label_supported.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.ungraded.wrong_type_support.records -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.ungraded.wrong_type_support.total -->0<!-- /slot --> | <!-- slot: groups.12k_fe.strata.ungraded.strongest_candidate.correct -->0<!-- /slot -->/<!-- slot: groups.12k_fe.strata.ungraded.strongest_candidate.total -->0<!-- /slot --> |
+| All FE faults | <!-- slot: groups.12k_fe.overall.n_records -->45<!-- /slot --> | <!-- slot: groups.12k_fe.overall.frequency_detection.hits -->38<!-- /slot -->/<!-- slot: groups.12k_fe.overall.frequency_detection.total -->45<!-- /slot --> | <!-- slot: groups.12k_fe.overall.label_supported.count -->29<!-- /slot -->/<!-- slot: groups.12k_fe.overall.label_supported.total -->45<!-- /slot --> | <!-- slot: groups.12k_fe.overall.wrong_type_support.records -->35<!-- /slot -->/<!-- slot: groups.12k_fe.overall.wrong_type_support.total -->45<!-- /slot --> | <!-- slot: groups.12k_fe.overall.strongest_candidate.correct -->22<!-- /slot -->/<!-- slot: groups.12k_fe.overall.strongest_candidate.total -->45<!-- /slot --> |
+
+Outcome counts across all FE faults: <!-- slot: groups.12k_fe.overall.outcomes.indicated_correct -->1<!-- /slot --> indicated with the labelled fault, <!-- slot: groups.12k_fe.overall.outcomes.indicated_wrong -->4<!-- /slot --> indicated with another fault, <!-- slot: groups.12k_fe.overall.outcomes.several_types_with_label -->28<!-- /slot --> several types with the label, <!-- slot: groups.12k_fe.overall.outcomes.several_types_without_label -->3<!-- /slot --> several types without the label, <!-- slot: groups.12k_fe.overall.outcomes.inconclusive -->5<!-- /slot --> inconclusive, <!-- slot: groups.12k_fe.overall.outcomes.no_indication -->4<!-- /slot --> no indication. <!-- slot: groups.12k_fe.known_anomalies_flagged.n_records -->1<!-- /slot --> record is flagged for a known anomaly. The empty grade strata contain no observations; a zero denominator is not an estimated rate.
+
+The FE results expose a distinction between frequency detection and fault-type support even for the clearly diagnosable subset. The fan-end group has no healthy baseline of its own, so these counts cannot support an estimate of FE specificity. The engine was unchanged; the geometry was selected from the acquisition channel without using fault labels.
+
 <!-- cwru-benchmark:end -->
 
 Counts are always published with their denominators. The normal baselines are
@@ -363,14 +385,14 @@ reported here as a measurement, not as a basis for naming a fault.
 python -m benchmarks.cwru all
 ```
 
-  (downloads ~186 MB from the CWRU site on first run, verifies pins, imports,
+  (downloads ~657 MiB from the CWRU site on first run, verifies pins, imports,
   runs the pipeline, scores, and rewrites the results artifact).
 
 - **Imported signals persist locally.** `python -m benchmarks.cwru import`
   (and the `run`/`all` dispatches that invoke it) writes the converted signals
   to `data/signals/cwru/` — gitignored, never committed. These files remain on
   disk after the process exits, so in later sessions on the same machine they
-  appear as `cwru_001`…`cwru_116` entries in the MCP server's `list_signals`
+  appear as `cwru_001`…`cwru_161` entries in the MCP server's `list_signals`
   disk scope. There is no built-in cleanup step: delete the
   `data/signals/cwru/` directory to remove them.
 
