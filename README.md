@@ -189,7 +189,7 @@ The last command starts the server, runs it on the seeded synthetic signal and c
 A blind, reproducible benchmark of the bearing check on the public
 [CWRU Bearing Data Center](https://engineering.case.edu/bearingdatacenter)
 dataset (12 kHz drive-end group: 60 fault records + 4 normal baselines;
-48 kHz drive-end group: 52 fault records, reported separately).
+48 kHz drive-end group: 52 fault records; 12 kHz fan-end group: 45 fault records, each reported separately).
 Fault labels never reach the system under test — signals enter under opaque
 ids, a separate scorer is the only label reader, and blindness, checksum
 integrity, and determinism are enforced by CI-run guard tests, not prose.

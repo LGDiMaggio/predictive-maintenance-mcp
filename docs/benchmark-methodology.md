@@ -54,6 +54,19 @@ a library function) is under test.
   The 48 kHz DE group is scored and reported strictly as its own group
   (`groups.48k_de` in `results.json`) and is never folded into the 12 kHz
   headline numbers.
+- **12 kHz FE group (v3 extension)**: every linked record on the official
+  [fan-end table](https://engineering.case.edu/bearingdatacenter/12k-fan-end-bearing-fault-data)
+  (retrieved January 2, 2027), covering 0.007″, 0.014″ and 0.021″ seeded faults
+  with the table's missing conditions left absent. Read only the declared FE
+  variable, pinned from each official MAT file; do not substitute the DE or BA
+  channel. The documented FE geometry is SKF 6203-2RS JEM; the catalog agrees
+  with CWRU's published 3.0530 BPFO, 4.9469 BPFI and 0.3817 FTF shaft-speed
+  factors (see [bearing information](https://engineering.case.edu/bearingdatacenter/bearing-information)).
+  The published rolling-element factor 3.9874 represents twice BSF, consistent
+  with Smith & Randall's Table 2. This group is scored as `groups.12k_fe`, not
+  pooled with either DE group. Its labels use the best FE-channel grade across
+  the methods in Smith & Randall (2015), Appendix Table B4, transcribed before
+  running the diagnostic pipeline. No reference grades were inferred from model output.
 - **Known data-quality issues**: per Smith & Randall's Table 3, the documented
   anomalies inside the 12 kHz DE group are clipped sections in the DE channel
   of files 236 and 237. Inside the 48 kHz DE group, 14 records are
@@ -91,7 +104,7 @@ Fault labels are never visible to the system under test:
   `signal_unit`) — CWRU's own label-encoding filenames never reach the
   pipeline.
 - The pipeline receives exactly: the waveform, sampling rate, nominal rpm,
-  bearing designation (SKF 6205, drive end), and declared unit — the same
+  bearing designation (SKF 6205 for DE, SKF 6203 for FE, from the documented acquisition channel), and declared unit — the same
   operational context a technician would have.
 - Blindness is enforced by executable guards, not convention
   (`tests/test_cwru_benchmark_guards.py`): ops/label key disjointness at file
@@ -114,6 +127,12 @@ with fs; treat cross-group comparisons accordingly). Signal unit is taken as
 *g* per community convention; CWRU does not state units explicitly. This
 assumption does not affect the scored metrics, which rest on line frequencies
 and levels over the noise floor.
+
+The fan-end bearing is a particularly important stress test: its expected
+bearing frequencies lie close to shaft orders (Smith & Randall, §6.5).
+Preserve the existing detection and attribution policies unchanged; a strong
+shaft harmonic does not establish damage. Table 3 identifies electrical noise
+in fan-end record 283; this record is retained and flagged.
 
 **Statistical policy.** The line test is an ordered-statistic CFAR test on the
 envelope spectrum. Each complete check has a nominal family-wise false-alarm

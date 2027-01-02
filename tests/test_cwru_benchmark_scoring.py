@@ -1557,3 +1557,35 @@ class TestAcquisitionGroupIsolation:
         assert scored["records"]["cwru_061"]["group"] == scorer.GROUP_12K_DE
         assert scored["records"]["cwru_065"]["group"] == scorer.GROUP_48K_DE
         assert scored["records"]["cwru_066"]["group"] == scorer.GROUP_48K_DE
+
+    def test_fan_end_does_not_alter_either_drive_end_group(self):
+        de12 = _labeled("cwru_001", 105, "inner_race", grade="Y1")
+        de48 = self._labeled_48k("cwru_065", 109, "inner_race", grade="Y2")
+        fe = self._labeled_48k("cwru_117", 278, "inner_race", grade="Y1")
+        fe = fe.model_copy(
+            update={
+                "ops": fe.ops.model_copy(
+                    update={
+                        "channel": "FE",
+                        "fs_hz": 12000,
+                        "internal_mat_key": "X278_FE_time",
+                    }
+                )
+            }
+        )
+        original = {
+            "cwru_001": _outcome("cwru_001", {"BPFI": _supported("high")}),
+            "cwru_065": _outcome("cwru_065"),
+        }
+        baseline = _score((de12, de48), original)
+        full = _score((de12, de48, fe), {**original, "cwru_117": _outcome("cwru_117")})
+        for key in ("headline", "strata", "known_anomalies_flagged"):
+            assert full[key] == baseline[key]
+        for group in (scorer.GROUP_12K_DE, scorer.GROUP_48K_DE):
+            assert full["groups"][group] == baseline["groups"][group]
+        assert full["groups"][scorer.GROUP_12K_FE]["headline"]["n_records"] == 1
+        assert (
+            full["groups"][scorer.GROUP_12K_FE]["headline"]["label_supported"]["count"]
+            == 0
+        )
+        assert full["records"]["cwru_117"]["group"] == scorer.GROUP_12K_FE

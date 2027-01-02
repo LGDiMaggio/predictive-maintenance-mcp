@@ -21,6 +21,7 @@ Record enumeration source (official CWRU Bearing Data Center pages; the
 - https://engineering.case.edu/bearingdatacenter/12k-drive-end-bearing-fault-data
 - https://engineering.case.edu/bearingdatacenter/48k-drive-end-bearing-fault-data
 - https://engineering.case.edu/bearingdatacenter/normal-baseline-data
+- https://engineering.case.edu/bearingdatacenter/12k-fan-end-bearing-fault-data (checked 2027-01-02)
 
 The vendored tables cover:
 
@@ -30,10 +31,12 @@ The vendored tables cover:
 - the four normal baselines (files 97-100, recorded at 48 kHz), and
 - the full 48 kHz drive-end fault group (52 records; the official table
   lists 0.007", 0.014" with centered-only outer race, and 0.021", with
-  no 0.028" records and no file 216).
+  no 0.028" records and no file 216), and
+- the full 12 kHz fan-end fault group (45 records, only those actually
+  linked by the official table).
 
-The scorer reports the 12 kHz and 48 kHz drive-end groups separately and
-never folds 48 kHz drive-end records into the 12 kHz headline numbers.
+The scorer reports the two drive-end groups and the fan-end group
+separately and never folds either extension into the original headline.
 """
 
 from __future__ import annotations
