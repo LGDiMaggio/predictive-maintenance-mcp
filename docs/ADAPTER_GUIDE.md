@@ -48,7 +48,7 @@ Self-describing formats still benefit from a declared `sampling_rate` and `signa
 
 ## The Declaration Parameters
 
-Raw files load through the standard `load_signal` tool; the declaration is carried by additive keyword parameters. Two of them are **required** for a raw file — a load missing either is refused with one message naming everything missing and both remedies. The rest carry documented defaults.
+Raw files load through the standard `load_signal` tool; the declaration is carried by additive keyword parameters. Two of them are **required** for a raw file — a load missing either is refused with one message naming everything missing and both remedies. The rest carry documented defaults. The notebook `notebooks/04_raw_binary_signals.ipynb` shows the main ones on generated files.
 
 <!-- adapter-declaration:start -->
 

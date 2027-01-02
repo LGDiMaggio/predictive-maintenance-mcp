@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `examples/adapters/daq_ini` reads the acquisition settings of a headerless float32
   capture from an INI file and writes its companion JSON, with the standard library
   only. `examples/adapters/README.md` lists the adapter examples (#57).
+- **A tutorial notebook for raw binary files.** `notebooks/04_raw_binary_signals.ipynb`
+  declares and loads a headerless float32 file, shows what a wrong declaration does, uses
+  the companion file instead, and reads one channel of a three-channel int16 file (#54).
 - **More in the engineer's guide:** what to export from a data collector, how to
   measure again and see what changed, and how to ask when an indicator could
   reach a limit.
