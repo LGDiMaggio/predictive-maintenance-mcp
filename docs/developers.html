@@ -6,26 +6,28 @@
   <meta name="theme-color" content="#ffffff">
   <script>document.documentElement.className = "js";</script>
   <title>Developers: engineering tools for your agent | Predictive Maintenance MCP</title>
-  <meta name="description" content="Call vibration analysis from your own Python program or AI agent. Real calls and their structured answers, a first program, and rules for sound results.">
+  <meta name="description" content="Add vibration analysis to your Python program or AI agent. See the calls with their answers, and make a first call after one pip install.">
   <meta name="author" content="Luigi Gianpio Di Maggio">
   <link rel="canonical" href="https://lgdimaggio.github.io/predictive-maintenance-mcp/developers.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Predictive Maintenance MCP">
   <meta property="og:title" content="Developers: engineering tools for your agent | Predictive Maintenance MCP">
-  <meta property="og:description" content="Call vibration analysis from your own Python program or AI agent. Real calls and their structured answers, a first program, and rules for sound results.">
+  <meta property="og:description" content="Add vibration analysis to your Python program or AI agent. See the calls with their answers, and make a first call after one pip install.">
   <meta property="og:url" content="https://lgdimaggio.github.io/predictive-maintenance-mcp/developers.html">
   <meta property="og:image" content="https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/cover-social.png">
   <meta property="og:image:alt" content="Predictive Maintenance MCP, open-source server for the analysis of machine vibration">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/IBMPlexSans-Light-Latin1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/IBMPlexSans-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="skip" href="#main">Skip to the content</a>
-    <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+    <a class="brand" href="index.html"><img src="mark.svg" width="24" height="24" alt="">Predictive Maintenance MCP</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav class="links" id="menu" aria-label="Main">
       <a href="features.html">Features</a>
@@ -45,7 +47,7 @@
       <div class="codebox" style="margin-top:28px;max-width:34rem"><header>Python 3.11 or newer<button class="copy" type="button" data-copy="c-install">Copy</button></header><pre id="c-install" tabindex="0">pip install predictive-maintenance-mcp==0.14.0</pre></div>
     </div>
     <div>
-      <p class="lead">Give it a recording of a machine and get numbers, assumptions and the next check as structured data. The server runs on your computer. It needs no API key and no AI model.</p>
+      <p class="lead">Send a recording and get the severity, the change and the next check as JSON your agent can read. The server runs on your computer, without an API key or an AI model.</p>
     </div>
   </div>
 </section>
@@ -90,7 +92,7 @@
   <span class="k">"support_type"</span>: <span class="s">"rigid"</span>,
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>zone</dt><dd>Branch on this. The letter is a judgment about long-term operation, not a fault.</dd><dt>boundaries</dt><dd>The limits used, in mm/s. Draw your own scale from them.</dd><dt>frequency_range</dt><dd>The band that was evaluated. Show it with the value.</dd><dt>original_unit</dt><dd>The recording was in g. The server integrated it to velocity.</dd></dl></div>
+          <div class="reads"><dl><dt>zone</dt><dd>Branch on this. The letter rates long-term operation for the machine class.</dd><dt>boundaries</dt><dd>The limits used, in mm/s. Draw your own scale from them.</dd><dt>frequency_range</dt><dd>The band that was evaluated. Show it with the value.</dd><dt>original_unit</dt><dd>The recording was in g. The server integrated it to velocity.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-refusal_unit" aria-labelledby="t-refusal_unit">
           <h3>Leave out the unit</h3>
@@ -180,7 +182,7 @@
   },
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>parameter_sources</dt><dd>Where each value came from: your call (<code>explicit</code>), the measurement or the declared point. With <code>default</code> the server assumed 15 to 300 kW or a rigid support, so ask the user.</dd><dt>bearing_check</dt><dd>Not requested, because no bearing was declared.</dd><dt>evidence_strength</dt><dd>Counts findings. It is not a probability.</dd></dl></div>
+          <div class="reads"><dl><dt>parameter_sources</dt><dd>Where each value came from: your call (<code>explicit</code>), the measurement or the declared point. With <code>default</code> the server assumed 15 to 300 kW or a rigid support, so ask the user.</dd><dt>bearing_check</dt><dd>Not requested, because no bearing was declared. Pass <code>bearing_id</code> to include it.</dd><dt>evidence_strength</dt><dd>A count of findings. Show it as a word, without a percentage.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-time_estimate" aria-labelledby="t-time_estimate">
           <h3>Estimate the time to a limit</h3>
@@ -204,7 +206,7 @@
   <span class="k">"message"</span>: <span class="s">"Estimated time for the indicator to reach the threshold supplied in this call (failure_threshold = 4.5): 12.7964 weeks after the latest measurement, from 12 measurements spanning 11 weeks. This extrapolates the fitted linear trend; reaching the threshold is not a predicted component failure. Treat it as planning input, not a guarantee. Caution: the estimate extends 1.2x beyond the observation horizon, so its reliability is low."</span>,
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>rul</dt><dd>Time after the last reading until the indicator reaches your limit. Not a predicted failure.</dd><dt>extrapolation_ratio</dt><dd>Above 1, the estimate reaches further than the readings do.</dd><dt>message</dt><dd>Show this caution together with the number.</dd></dl></div>
+          <div class="reads"><dl><dt>rul</dt><dd>Time after the last reading until the indicator reaches your limit. Label it that way, so that nobody reads it as a failure date.</dd><dt>extrapolation_ratio</dt><dd>Above 1, the estimate reaches further than the readings do.</dd><dt>message</dt><dd>Show this caution together with the number.</dd></dl></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-forecast" aria-labelledby="t-forecast">
           <h3>Project an indicator</h3>
@@ -237,7 +239,7 @@
   <span class="k">"interpretation"</span>: <span class="s">"A projection of the indicator's future values from its own history. It is not a fault detection, a failure probability or a remaining-useful-life estimate, and it says nothing about the condition of the machine."</span>,
   <span class="k">"..."</span>: <span class="s">"..."</span>
 }</pre></div>
-          <div class="reads"><dl><dt>p10, p50, p90</dt><dd>A low, middle and high value for each step. Do not compare them with an alarm or a zone.</dd><dt>warnings</dt><dd>Read them first. This example ends on a fixed date, so the server warns that the history is old.</dd><dt>interpretation</dt><dd>What the projection is not. Show it with the numbers.</dd></dl><p class="note" style="margin-top:18px">Experimental. How often real readings stay inside the band has not been validated.</p></div>
+          <div class="reads"><dl><dt>p10, p50, p90</dt><dd>A low, middle and high value for each step. Keep alarms and zones for measured values.</dd><dt>warnings</dt><dd>Read them first. This example ends on a fixed date, so the server warns that the history is old.</dd><dt>interpretation</dt><dd>How to read the projection. Show it with the numbers.</dd></dl><p class="note" style="margin-top:18px">Experimental. Hold back your last few readings first, and count how many fall inside the band.</p></div>
         </div>
         <div class="callpanel" role="tabpanel" id="p-catalog" aria-labelledby="t-catalog">
           <h3>Look up a bearing</h3>
@@ -262,7 +264,7 @@
         </div>
       </div>
     </div>
-    <p class="note" style="margin-top:14px">Shortened answers, with numbers rounded to four decimals. Synthetic data, not a real machine. Saved copy of a server run, <span data-v="date">31 December 2026</span>, version <span data-v="version">0.14.0</span>.</p>
+    <p class="note" style="margin-top:14px">Copied from version <span data-v="version">0.14.0</span>, shortened and rounded to four decimals. The signals are simulated, so you can <a href="demo/index.html#run">run the pump case yourself</a> and compare.</p>
   </div>
 </section>
 
@@ -270,10 +272,10 @@
   <div class="wrap split code">
     <div>
       <h2 id="fc-h">Make a first call</h2>
-      <p>This program starts the server, creates a synthetic recording and rates it. Its files stay in a folder named <code>machine-data</code>.</p>
+      <p>Copy one file and run it. It starts the server, creates a test recording and rates it. Its files stay in a folder named <code>machine-data</code>.</p>
       <h3 style="margin-top:32px;font-size:1.1875rem">Then use your own machine</h3>
       <p style="margin-top:8px;color:var(--ink-2)">Load a file with one column of samples and no header. State its sampling rate in Hz and its unit: g, m/s2, mm/s or m/s. Then pass <code>rpm</code>, <code>machine_group</code> and <code>support_type</code>, because they change the result. If you leave them out, the server uses group 2, a rigid support and the default evaluation band, 10 to 1000 Hz.</p>
-      <p style="margin-top:12px;color:var(--ink-2)">Before version 1.0 a tool can still change, so pin the version and read the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
+      <p style="margin-top:12px;color:var(--ink-2)">Pin the version you test with, because a tool can still change before 1.0. The changes are listed in the <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
     </div>
     <div>
       <div class="codebox"><header>first_call.py<button class="copy" type="button" data-copy="c-first">Copy</button></header><pre id="c-first" tabindex="0">import asyncio
@@ -339,7 +341,7 @@ answer = await client.call_tool(
       <li><b>From a sensor or a collector</b><p>Write a small adapter that states the unit, the sampling rate and the speed, or start from the MQTT capture example. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/ADAPTER_GUIDE.md" target="_blank" rel="noopener">Adapter guide</a></p></li>
       <li><b>For several people</b><p>Serve it over HTTPS. By default, a server reached from another machine does not read signal files. <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Deployment guide</a></p></li>
     </ul>
-    <p class="note" style="margin-top:20px">More detail in one document: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md" target="_blank" rel="noopener">Use it in your agent</a>. To add a tool of your own: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md" target="_blank" rel="noopener">developer quickstart</a>. Setup is documented for Claude Desktop and Claude Code. Other clients and local models have not been verified.</p>
+    <p class="note" style="margin-top:20px">More detail in one document: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/USE_IN_YOUR_AGENT.md" target="_blank" rel="noopener">Use it in your agent</a>. To add a tool of your own: <a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/QUICKSTART_DEVELOPER.md" target="_blank" rel="noopener">developer quickstart</a>. Setup is documented for Claude Desktop and Claude Code, and <a href="get-started.html#questions">other assistants</a> can connect too.</p>
     </div>
   </div>
 </section>
@@ -351,7 +353,7 @@ answer = await client.call_tool(
     <div>
       <p><a href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/examples/own_agent/follow_a_point.py" target="_blank" rel="noopener"><code>follow_a_point.py</code></a> is a complete small program. For each new recording it rates the severity, compares it with earlier measurements of the same point and prints one JSON object.</p>
       <p style="margin-top:12px;color:var(--ink-2)">Run it from a scheduler, or let your agent call it. What it could not answer is listed with the reason.</p>
-      <p class="note" style="margin-top:20px">The history is kept in a file on your computer. It is experimental and has been tested on synthetic, steady-speed sequences only.</p>
+      <p class="note" style="margin-top:20px">The history is a file on your computer. This part is experimental. Measure at the same steady speed each time, because that is how it was tested.</p>
     </div>
     <div class="codebox"><header>One new recording of the pump motor<a href="demo/index.html" style="padding-right:12px">Open the demo</a></header><pre id="c-follow" tabindex="0">{
   "recording": "demo/m3.csv",
@@ -385,12 +387,12 @@ answer = await client.call_tool(
       <div class="tablewrap"><table class="toolrows">
         <thead><tr><th scope="col">Task</th><th scope="col">Tools</th><th scope="col">State</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Start with</th><td><code>load_signal</code> <code>assess_severity</code> <code>analyze_fft</code> <code>diagnose_vibration</code> <code class="exp">declare_measurement_point</code> <code class="exp">assess_asset_change</code></td><td>Tested. The last two are experimental</td></tr>
-          <tr><th scope="row">Unusual recordings</th><td><code>train_anomaly_model</code> <code>predict_anomalies</code></td><td>Tested</td></tr>
-          <tr><th scope="row">Time to a limit, forecast</th><td><code>estimate_rul</code> <code class="exp">forecast_asset_indicator</code></td><td>Tested. The forecast is experimental</td></tr>
-          <tr><th scope="row">Machine manuals</th><td><code>search_documentation</code> <code>extract_manual_specs</code></td><td>Tested</td></tr>
+          <tr><th scope="row">Start with</th><td><code>load_signal</code> <code>assess_severity</code> <code>analyze_fft</code> <code>diagnose_vibration</code> <code class="exp">declare_measurement_point</code> <code class="exp">assess_asset_change</code></td><td>Available. The last two are experimental</td></tr>
+          <tr><th scope="row">Unusual recordings</th><td><code>train_anomaly_model</code> <code>predict_anomalies</code></td><td>Available</td></tr>
+          <tr><th scope="row">Time to a limit, forecast</th><td><code>estimate_rul</code> <code class="exp">forecast_asset_indicator</code></td><td>Available. The forecast is experimental</td></tr>
+          <tr><th scope="row">Machine manuals</th><td><code>search_documentation</code> <code>extract_manual_specs</code></td><td>Available</td></tr>
           <tr><th scope="row">Exports with headers or several channels</th><td><code class="exp">inspect_signal_file</code> <code class="exp">validate_signal_import</code> <code class="exp">import_signal_file</code></td><td>Experimental</td></tr>
-          <tr><th scope="row">Reports</th><td><code>generate_diagnostic_report</code></td><td>Tested</td></tr>
+          <tr><th scope="row">Reports</th><td><code>generate_diagnostic_report</code></td><td>Available</td></tr>
         </tbody>
       </table>
       <a class="go" style="margin-top:10px" href="https://github.com/LGDiMaggio/predictive-maintenance-mcp/blob/main/docs/TOOL_CATALOG.md" target="_blank" rel="noopener">Every tool, with its state</a></div>
@@ -440,13 +442,13 @@ async def run_tool(client, name, arguments):
   <div class="wrap">
     <h2 id="so-h"><button type="button">Keep the answers sound</button></h2>
     <div class="fold-body split">
-    <p>Follow these five rules when your agent reports a result or acts on it.</p>
+    <p>Give your agent these five rules before it reports a result or acts on one.</p>
     <ul class="rows one">
-      <li><b>Show the server's own sentences</b><p>They state the limits together with the result.</p></li>
-      <li><b>A bearing line is not damage</b><p>Healthy bearings can show the same lines. Do not turn a match into a fault or a repair order.</p></li>
+      <li><b>Show the server's own sentences</b><p>They say under which conditions the result holds.</p></li>
+      <li><b>Treat a bearing line as a lead</b><p>Healthy bearings can show the same lines. Ask for a comparison or an inspection before you write a repair order.</p></li>
       <li><b>Let a person declare the healthy reference</b><p>Ask before calling <code>declare_healthy_baseline</code>.</p></li>
-      <li><b>Keep measured and projected values apart</b><p>Never pass a projection to <code>estimate_rul</code> or <code>assess_severity</code>.</p></li>
-      <li><b>Do not stop a machine or open a work order automatically</b><p>No part has been validated on machines in operation.</p></li>
+      <li><b>Keep measured and projected values apart</b><p>Send only measured values to <code>estimate_rul</code> and <code>assess_severity</code>.</p></li>
+      <li><b>Ask for a confirmation before a shutdown or a work order</b><p>Show the result first. The machine's duty and repairs count too, and the server does not know them.</p></li>
     </ul>
     </div>
   </div>
@@ -457,8 +459,8 @@ async def run_tool(client, name, arguments):
 <footer class="foot">
   <div class="wrap">
     <div>
-      <a class="brand" href="index.html"><img src="mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
-      <p>Open-source engineering analysis of machine data.</p>
+      <a class="brand" href="index.html"><img src="mark.svg" width="24" height="24" alt="">Predictive Maintenance MCP</a>
+      <p>Free, open-source vibration analysis for maintenance teams and AI agents.</p>
     </div>
     <nav aria-label="Footer">
       <a href="features.html">Features</a>

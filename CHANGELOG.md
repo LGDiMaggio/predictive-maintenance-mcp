@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reach a limit.
 
 ### Changed
+- **The website has a new look and new texts.** All five pages use the IBM Plex typeface,
+  and the site serves the font files itself. One answer under *Get started*, "How has it been
+  tested?", says what has and has not been tested.
 - **The installation texts name version 0.14.0 from PyPI.** `INSTALL.md` and the plugin
   README say that this version has every tool the plugin's workflows need. Their notice on
   bearing fault types from a single record covers 0.13.0 and 0.13.1. The plugin README's
