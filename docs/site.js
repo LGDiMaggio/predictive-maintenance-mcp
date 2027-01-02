@@ -455,10 +455,10 @@
       out("zone").setAttribute("data-z", a.zone);
       out("zoneText").textContent = a.zone_description;
       all(".zones > div", bench).forEach(function (row) { row.classList.toggle("on", row.firstElementChild.textContent === a.zone); });
-      out("change").textContent = i === NOW ? D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% higher, not confirmed yet" : "Part of the reference";
+      out("change").textContent = i === NOW ? D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% higher, one reading so far" : "Part of the reference";
       /* the zone never speaks for the change: when they disagree, the page says so */
-      out("say").textContent = i !== NOW ? "A person declared this measurement as healthy, with two others. The server did not decide that."
-        : "AB".indexOf(a.zone) < 0 ? "Both answers call for a closer look at this machine."
+      out("say").textContent = i !== NOW ? "One of the three readings declared healthy. Together they set the normal range for this motor."
+        : "AB".indexOf(a.zone) < 0 ? "Both answers call for a closer look at this motor."
         : "The two answers differ. This class allows the level, but the vibration is still " + D.change.deltas.iso_velocity.delta_pct.toFixed(0) + NB + "% above this machine's own reference. Find out why before you rely on the zone.";
       out("call").innerHTML = "<b>assess_severity</b>(signal_id=\"m" + i + "\", rpm=1480.0, machine_group=" + group + ", support_type=\"" + support + "\")";
       scale(scaleHost, i, group + "-" + support);

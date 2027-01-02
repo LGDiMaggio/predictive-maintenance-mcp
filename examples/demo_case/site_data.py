@@ -56,7 +56,7 @@ STARTER = {
 # A saved report can be opened on its own, so it carries the label too and stays out of search results.
 LABEL = (
     '<p style="margin:0;padding:12px 16px;background:#172a46;color:#fff;text-align:center;'
-    'font:500 16px/1.4 sans-serif">Synthetic data, not a real machine. Saved copy from the '
+    'font:500 16px/1.4 sans-serif">Written by the server for the simulated '
     '<a style="color:#fff" href="../index.html">pump demo</a>.</p>'
 )
 NOT_INDEXED = '<meta name="robots" content="noindex">\n'

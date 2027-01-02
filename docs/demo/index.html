@@ -6,26 +6,28 @@
   <meta name="theme-color" content="#ffffff">
   <script>document.documentElement.className = "js";</script>
   <title>Demo: a pump motor measured four times | Predictive Maintenance MCP</title>
-  <meta name="description" content="Explore a finished vibration analysis without installing anything: four measurements of a pump motor, the severity zone, the change and what to check next. Synthetic data.">
+  <meta name="description" content="Explore a finished vibration analysis in your browser: four readings of a simulated pump motor, the severity zone, the change and the next checks.">
   <meta name="author" content="Luigi Gianpio Di Maggio">
   <link rel="canonical" href="https://lgdimaggio.github.io/predictive-maintenance-mcp/demo/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Predictive Maintenance MCP">
   <meta property="og:title" content="Demo: a pump motor measured four times | Predictive Maintenance MCP">
-  <meta property="og:description" content="Explore a finished vibration analysis without installing anything: four measurements of a pump motor, the severity zone, the change and what to check next. Synthetic data.">
+  <meta property="og:description" content="Explore a finished vibration analysis in your browser: four readings of a simulated pump motor, the severity zone, the change and the next checks.">
   <meta property="og:url" content="https://lgdimaggio.github.io/predictive-maintenance-mcp/demo/">
   <meta property="og:image" content="https://raw.githubusercontent.com/LGDiMaggio/predictive-maintenance-mcp/main/assets/cover-social.png">
   <meta property="og:image:alt" content="Predictive Maintenance MCP, open-source server for the analysis of machine vibration">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../mark.svg" type="image/svg+xml">
-  <link rel="preload" href="../fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/IBMPlexSans-Light-Latin1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/IBMPlexSans-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../fonts.css">
   <link rel="stylesheet" href="../site.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="skip" href="#main">Skip to the content</a>
-    <a class="brand" href="../index.html"><img src="../mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
+    <a class="brand" href="../index.html"><img src="../mark.svg" width="24" height="24" alt="">Predictive Maintenance MCP</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav class="links" id="menu" aria-label="Main">
       <a href="../features.html">Features</a>
@@ -42,8 +44,8 @@
   <div class="wrap">
     <h1 id="demo-h">Has this pump motor changed, and does it need attention?</h1>
     <div>
-      <p class="lead">The motor was measured four times at the same point. Choose a measurement and compare what the server returned.</p>
-      <p class="note" style="margin-top:12px">Synthetic data, not a real machine. Saved copy of a server run, <span data-v="date">31 December 2026</span>, version <span data-v="version">0.14.0</span>.</p>
+      <p class="lead">It was measured three times in spring and once in November. Pick a reading to see its level, its zone and its spectrum.</p>
+      <p class="note" style="margin-top:12px">A simulated pump motor you can <a href="#run">run yourself in four commands</a>. The answers are the server's own, version <span data-v="version">0.14.0</span>.</p>
     </div>
   </div>
 </section>
@@ -58,11 +60,11 @@
     <div class="todo">
       <h2>Next check</h2>
       <q class="line" data-v="verify">Repeat the measurement in the same operating conditions.</q>
-      <p>There is only one new measurement. Repeating it shows whether the increase stays.</p>
+      <p>A single high reading can have a passing cause. A repeat shows whether the increase stays.</p>
     </div>
     <div class="open">
-      <h2>Still unknown</h2>
-      <p>The cause, whether it will last, and how the machine was running that day. This result cannot set a date for a shutdown or for maintenance.</p>
+      <h2>Still open</h2>
+      <p>The cause, whether the increase lasts, and how the machine was running that day. Work through <a href="#next">the next checks</a> before you plan a shutdown.</p>
     </div>
   </div>
 </section>
@@ -94,10 +96,10 @@
         <div class="reading" aria-live="polite">
           <p class="num"><span data-out="velocity" data-v="now">3.38</span><small>mm/s RMS</small></p>
           <dl class="both">
-            <div><dt>Against this machine's own reference</dt><dd data-out="change">114 % higher, not confirmed yet</dd></div>
+            <div><dt>Against this machine's own reference</dt><dd data-out="change">114 % higher, one reading so far</dd></div>
             <div><dt>Against the limits for the machine class</dt><dd><span class="z" data-z="C" data-out="zone" data-v="zone" aria-hidden="true">C</span><q data-out="zoneText" data-v="zoneText">Unsatisfactory for long-term operation.</q></dd></div>
           </dl>
-          <p class="say" data-out="say">Both answers call for a closer look at this machine.</p>
+          <p class="say" data-out="say">Both answers call for a closer look at this motor.</p>
         </div>
         <div>
           <div class="plot-head"><h3>The zone depends on the machine class</h3></div>
@@ -129,7 +131,7 @@
       </div>
       <p class="callline" data-out="call"><b>assess_severity</b>(signal_id="m3", rpm=1480.0, machine_group=2, support_type="rigid")</p>
     </div>
-    <p class="note" style="margin-top:14px">The example states a medium machine on a rigid foundation. The boundaries are those of ISO 10816-3:2009; ISO 20816-3:2022 merges zones A and B. <a href="../features.html#vibration-severity">Limits of this rating</a></p>
+    <p class="note" style="margin-top:14px">The example is a 15 to 300 kW machine on a rigid foundation. Change both to match yours. The boundaries are those of ISO 10816-3:2009; ISO 20816-3:2022 merges zones A and B. <a href="../features.html#vibration-severity">How to get a good rating</a></p>
     <noscript><p class="note">The charts and the choice of a measurement need JavaScript. The numbers are in the table below.</p></noscript>
   </div>
 </section>
@@ -137,9 +139,9 @@
 <section class="sec paper" aria-labelledby="differ-h">
   <div class="wrap split even differ">
     <div>
-      <h2 id="differ-h">The zone and the change answer different questions</h2>
-      <p>The zone compares the vibration with limits for a class of machines. The change compares it with this machine's own past. The two results can differ.</p>
-      <p>A large machine on a flexible foundation may run at <span data-v="now">3.38</span>&nbsp;mm/s for years. For this one, which ran at <span data-v="ref">1.58</span>, that level is far above its own reference. If a repeat confirms it, look for the cause. The reverse also holds: a machine can sit in a poor zone and not have changed at all.</p>
+      <h2 id="differ-h">A good zone can hide a big change</h2>
+      <p>The zone compares the vibration with limits for a class of machines. The change compares it with this machine's own past. Rated as a larger machine on a flexible foundation, the same November reading moves to zone <span data-v="zone-1-flexible">A</span>, and the increase is still <span data-v="pct">114 %</span>.</p>
+      <p>A large machine on a flexible foundation may run at <span data-v="now">3.38</span>&nbsp;mm/s for years. This one ran at <span data-v="ref">1.58</span> in spring, so if a repeat confirms the new level, look for the cause. The reverse happens too. A machine can sit in a poor zone and not have changed at all.</p>
       <p class="note">ISO 20816-3:2022 treats a change of more than a quarter of the B/C limit as significant, whatever the zone, if both measurements were taken at the same position and in about the same operating conditions. For 15 to 300 kW on a rigid foundation that is <span data-v="changeLimit">0.70</span>&nbsp;mm/s. Here the increase is <span data-v="changeAbs">1.80</span>.</p>
     </div>
     <div class="tablewrap"><table class="cmp">
@@ -161,11 +163,11 @@
     <div class="fold-body">
     <div class="split even">
       <div>
-        <p>A person declared the three spring measurements as the healthy reference. The server compared November with them, indicator by indicator.</p>
-        <p style="margin-top:12px">The strongest line is at the shaft speed, <span data-v="onexPct">116 %</span> higher than before. <q><span data-v="onexText">Its dominance does not identify a fault, and it is not counted as a finding.</span></q></p>
+        <p>The three spring readings were declared healthy. The server compared November with them, indicator by indicator.</p>
+        <p style="margin-top:12px">The strongest line is at shaft speed, <span data-v="onexPct">116 %</span> higher than before. Unbalance, misalignment, looseness and a resonance can all raise it, and a healthy machine shows it too. <a href="#next">The next checks</a> narrow it down.</p>
         <div id="screening" class="screening">
           <p class="big"><span data-v="outside">199</span> <small>of</small> <span data-v="segments">199</span> <small>segments stand out</small></p>
-          <p>A model learned the range of the three reference recordings. All segments of the November recording lie outside it. That means “unlike those recordings”. It does not say why.</p>
+          <p>A model learned what the three spring recordings look like. Every segment of November falls outside that range, so the whole recording is unusual for this motor.</p>
         </div>
       </div>
       <div data-plot="trend" data-height="330" role="img" aria-label="Velocity at each measurement: three near 1.6 millimeters per second in spring, one at 3.38 in November, in zone C."></div>
@@ -182,21 +184,21 @@
         <tr><th scope="row">Kurtosis, excess</th><td data-v="kurtRef">−0.51</td><td data-v="kurtNow">−1.04</td><td></td><td>Not judged</td></tr>
       </tbody>
     </table></div>
-    <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, <code>analyze_fft</code> and <code>analyze_statistics</code>. The range is the reference mean plus or minus 25 %. The comparison is experimental and has been tested on synthetic, steady-speed sequences only.</p>
+    <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, <code>analyze_fft</code> and <code>analyze_statistics</code>. The range is the reference mean plus or minus 25 %.</p>
     </details>
-    <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, which is experimental and tested on synthetic, steady-speed sequences only, and <code>predict_anomalies</code>. That tool labels such a recording “Faulty”. This page does not, because the model cannot establish a fault.</p>
+    <p class="note" style="margin-top:14px">From <code>assess_asset_change</code>, which is experimental, and <code>predict_anomalies</code>. In its raw answer that tool labels such a recording “Faulty”. Read the label as “unusual for this model”.</p>
     </div>
   </div>
 </section>
 
 <section class="sec paper" id="lab" data-fold aria-labelledby="lab-h">
   <div class="wrap">
-    <h2 id="lab-h"><button type="button">A bearing line is not proof of damage.</button></h2>
+    <h2 id="lab-h"><button type="button">What a healthy recording of the same bearing adds</button></h2>
     <div class="fold-body split even">
       <div>
-        <p>This is a separate example with three public laboratory recordings of one bearing. The dataset labels them healthy, developing fault and faulty. The server looked for the lines the bearing can produce.</p>
-        <p style="margin-top:12px"><b>The result is inconclusive.</b> The healthy bearing shows the same three lines as the faulty one, so their presence alone cannot tell them apart. In the server's words: <q data-v="labText">These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too.</q></p>
-        <p style="margin-top:12px">Compared with the healthy recording, the outer race line is about 13 dB stronger in the other two, while the inner race and cage lines are not. One bearing is not enough to set a limit for the level. The server points to a comparison with an earlier, healthy measurement of the same point.</p>
+        <p>A second example uses three public laboratory recordings of one real bearing, labeled healthy, developing fault and faulty. The server looked for the lines this bearing can produce.</p>
+        <p style="margin-top:12px"><b>One recording is inconclusive.</b> The healthy bearing shows the same three lines as the faulty one. In the server's words: <q data-v="labText">These lines show that a frequency is present. They do not show a fault: a bearing or machine in good condition can have them too.</q></p>
+        <p style="margin-top:12px">Next to the healthy recording, a difference appears. The outer race line is about 13 dB stronger in the other two, while the inner race and cage lines are not. That difference belongs to this bearing only. For yours, compare with a healthy recording of the same point.</p>
       </div>
       <div>
         <div class="tablewrap"><table class="cmp lab">
@@ -220,25 +222,25 @@
     <div id="next" data-fold>
       <h2><button type="button">What to check next</button></h2>
       <div class="fold-body">
-      <p>The server's suggestions, in its own words. The report gives the first one high priority.</p>
+      <p>The server wrote these suggestions. The report gives the first one high priority.</p>
       <ol class="checks">
         <li><q data-v="inspect">An inspection of the machine should be planned to find the source of the vibration. This reading sets no deadline.</q></li>
         <li><q data-v="verify">Repeat the measurement in the same operating conditions.</q></li>
         <li><span>Several causes fit a strong line at shaft speed. <q data-v="narrow">Narrowing these down needs more than this check, such as a finer analysis of the line's frequency, a baseline from the same machine at the same condition, phase, a second radial or an axial channel, or several speeds.</q></span></li>
         <li><q data-v="cause">Establishing a cause needs a physical check of the machine.</q></li>
       </ol>
-      <p class="note" style="margin-top:18px">This example stops at the change. With regular readings you can also <a href="../features.html#forecasting">project an indicator</a> or <a href="../features.html#prognostics">estimate the time to a limit</a>.</p>
+      <p class="note" style="margin-top:18px">With regular readings you can also <a href="../features.html#forecasting">project an indicator</a> or <a href="../features.html#prognostics">estimate the time to a limit</a>.</p>
       </div>
     </div>
     <div id="limits" data-fold>
-      <h2><button type="button">What this cannot tell you</button></h2>
+      <h2><button type="button">Before you try it on your machine</button></h2>
       <div class="fold-body">
-      <p>This result leaves four points open.</p>
+      <p>Four things make the answer fit your own machine.</p>
       <ul class="rows one">
-        <li><p><b>How a real machine behaves.</b> The four signals were generated from a fixed seed to show the workflow.</p></li>
-        <li><p><b>The cause.</b> A strong line at shaft speed fits unbalance, misalignment, looseness, a resonance or the machine's normal response.</p></li>
-        <li><p><b>The zone for your machine.</b> Check that the power and the support match before you act on it.</p></li>
-        <li><p><b>Anything about the bearing.</b> The example declares no bearing, so none was checked.</p></li>
+        <li><p><b>Your own recordings.</b> These four signals were generated from a fixed seed, so that anyone who runs the case gets the same numbers.</p></li>
+        <li><p><b>A look at the machine.</b> A strong line at shaft speed fits unbalance, misalignment, looseness, a resonance or the machine's normal response.</p></li>
+        <li><p><b>The right machine class.</b> State the power and the support of your machine, because they set the zone.</p></li>
+        <li><p><b>The bearing.</b> This example declares none, so none was checked. Give the designation and the server looks for its frequencies too.</p></li>
       </ul>
       </div>
     </div>
@@ -247,9 +249,9 @@
 
 <section class="sec paper" id="reports" aria-labelledby="rep-h">
   <div class="wrap">
-    <h2 id="rep-h">The reports it wrote</h2>
+    <h2 id="rep-h">The reports your team would receive</h2>
     <div class="under">
-    <p>Open them as your team would receive them. Only the line about synthetic data at the top was added.</p>
+    <p>The server wrote all three. Only the line at the top, which names the demo, was added.</p>
     <div class="reports">
       <a href="reports/diagnostic-report.html" target="_blank" rel="noopener"><span class="frame"><img src="assets/report-diagnostic.webp" width="960" height="720" alt="" loading="lazy"></span><b>Diagnostic report</b><p>Severity, comparison with the reference, limits and recommended actions.</p></a>
       <a href="reports/spectrum-report.html" target="_blank" rel="noopener"><span class="frame"><img src="assets/report-spectrum.webp" width="960" height="720" alt="" loading="lazy"></span><b>Spectrum report</b><p>Interactive spectrum to 500 Hz with the detected lines.</p></a>
@@ -266,7 +268,7 @@
     <div class="under">
     <div class="split">
       <div>
-        <p>These commands generate the four signals again, run the server and write the three reports on your computer. You need Git and uv, but no AI assistant.</p>
+        <p>Four commands rebuild the whole case on your computer, from the signals to the three reports. You need Git and uv.</p>
         <div class="actions"><a class="btn" href="../get-started.html">Use your own recordings</a><a class="btn line" href="../developers.html#follow">Do it from a program</a></div>
       </div>
       <div class="codebox"><header>Terminal<button class="copy" type="button" data-copy="run-cmd">Copy</button></header><pre id="run-cmd" tabindex="0">git clone https://github.com/LGDiMaggio/predictive-maintenance-mcp.git
@@ -285,8 +287,8 @@ uv run python examples/demo_case/build_demo.py --out pump-example</pre></div>
 <footer class="foot">
   <div class="wrap">
     <div>
-      <a class="brand" href="../index.html"><img src="../mark.svg" width="30" height="30" alt="">Predictive Maintenance MCP</a>
-      <p>Open-source engineering analysis of machine data.</p>
+      <a class="brand" href="../index.html"><img src="../mark.svg" width="24" height="24" alt="">Predictive Maintenance MCP</a>
+      <p>Free, open-source vibration analysis for maintenance teams and AI agents.</p>
     </div>
     <nav aria-label="Footer">
       <a href="../features.html">Features</a>

@@ -2,8 +2,8 @@
 
 ``examples/demo_case/site_data.py`` saves server results into the pages under ``docs``. The first group of tests builds
 the example again, saves it into a copy of the pages and compares. The others read the pages: every displayed call is
-one that was made, every link leads somewhere, the developer page shows the code of the developer guide, and saved
-results are labeled as synthetic.
+one that was made, every link leads somewhere, the developer page shows the code of the developer guide, and the pages
+say that the signals are simulated.
 """
 
 import asyncio
@@ -172,25 +172,30 @@ def test_the_laboratory_result_names_its_data_its_license_and_its_version():
 
 
 def test_the_list_of_features_says_the_state_each_feature_gives():
+    """Only what is experimental or planned carries a label, and the list and the feature agree on it."""
     page = TEXT["features.html"]
-    listed = dict(
-        re.findall(r'<a href="#([\w-]+)"><span>[^<]+</span><small[^>]*>([^<]+)<', page)
+    listed = re.findall(
+        r'<a href="#([\w-]+)"><span>[^<]+</span>(?:<small[^>]*>([^<]+)</small>)?</a>',
+        page,
     )
     articles = re.findall(
-        r'<article class="feat" id="([\w-]+)".*?<p class="states">(.*?)</p>', page, re.S
+        r'<article class="feat" id="([\w-]+)"(.*?)</article>', page, re.S
     )
-    assert len(articles) == len(listed) + 1 == 16  # what is planned has no state
-    for name, states in articles:
-        stated = re.findall(r'<span class="state( exp| plan)?">', states)
-        if stated != [" plan"]:
-            kind = (
-                {" exp"}.issuperset(stated)
-                and "Experimental"
-                or " exp" in stated
-                and "Partly experimental"
-                or "Tested"
-            )
-            assert listed[name] == kind, name
+    assert [name for name, _ in listed] == [name for name, _ in articles]
+    assert len(articles) == 16
+    labels = dict(listed)
+    for name, article in articles:
+        states = re.search(r'<p class="states">(.*?)</p>', article)
+        stated = re.findall(r"<span[^>]*>([^<]+)<", states[1]) if states else []
+        if stated in ([], ["Planned"]):
+            assert labels[name] == "", name
+        elif stated == ["Experimental"]:
+            assert labels[name] == "Experimental", name
+        else:  # one part of it, such as "Word experimental"
+            assert all(s.endswith(" experimental") for s in stated), name
+            assert labels[name] == "Partly experimental", name
+    experimental = {n for n, label in labels.items() if label == "Experimental"}
+    assert experimental == {"bearing-shaft-gear", "asset-history", "forecasting"}
 
 
 def test_every_displayed_call_was_made():
@@ -255,8 +260,26 @@ def test_a_page_loads_nothing_from_another_site(name):
     )
     assert loaded and sheets
     assert [u for u in [*loaded, *sheets] if "//" in u] == []
-    style = (DOCS / "site.css").read_text(encoding="utf-8")
-    assert "//" not in "".join(re.findall(r"url\([^)]*\)", style))
+    styles = re.findall(r'rel="stylesheet" href="([^"]+)"', TEXT[name])
+    assert len(styles) == 2
+    for sheet in styles:
+        path = (DOCS / name).parent / sheet
+        for used in re.findall(
+            r"""url\(["']?([^"')]+)""", path.read_text(encoding="utf-8")
+        ):
+            assert "//" not in used, used
+            assert (path.parent / used).is_file(), used
+
+
+def test_the_fonts_keep_their_license():
+    """The OFL asks for its text next to the font files."""
+    fonts = DOCS / "fonts"
+    used = re.findall(
+        r'url\("fonts/([^"]+)"\)', (DOCS / "fonts.css").read_text("utf-8")
+    )
+    assert sorted(used) == sorted(p.name for p in fonts.glob("*.woff2"))
+    license_text = (fonts / "IBM-Plex-OFL.txt").read_text(encoding="utf-8")
+    assert "IBM Corp." in license_text and "SIL OPEN FONT LICENSE" in license_text
 
 
 def _guide(language: str) -> list[str]:
@@ -360,15 +383,41 @@ def test_the_questions_for_search_engines_are_the_visible_ones():
     assert stated == [(unescape(q), unescape(a)) for q, a in visible]
 
 
-def test_pages_with_saved_results_say_that_the_data_is_synthetic():
+def test_pages_with_saved_results_say_that_the_signals_are_simulated():
+    """In one paragraph with a link to the commands that build the example again."""
     for name in NAMES[:3] + ["demo/index.html"]:
-        assert "Synthetic data, not a real machine" in TEXT[name], name
-        assert "Saved cop" in TEXT[name], name
+        said = [
+            p
+            for p in re.findall(r"<p\b[^>]*>(.*?)</p>", TEXT[name], re.S)
+            if "simulated" in p and re.search(r'href="[^"]*#run"', p)
+        ]
+        assert said, name
+    # the fan and the rising level on the front page are other series than the pump
+    assert "two more simulated examples" in TEXT["index.html"]
     reports = sorted((DOCS / "demo" / "reports").glob("*.html"))
     assert len(reports) == 3
     for report in reports:  # each one can be opened without the page that explains it
         start = report.read_text(encoding="utf-8").split("<body>")[1][:600]
-        assert "Synthetic data, not a real machine" in start, report.name
+        assert "for the simulated <a" in start, report.name
+
+
+def test_the_questions_say_what_has_not_been_shown():
+    """The one place for it, so the answer keeps its facts and the features lead to it."""
+    answer = re.search(
+        r"<summary>How has it been tested\?</summary><p>(.*?)</p>",
+        TEXT["get-started.html"],
+    ).group(1)
+    for fact in (
+        "did not pass the acceptance tests",
+        "Nothing has been validated on machines in operation yet",
+        "how well the anomaly model finds faults",
+        "how often real readings stay inside a forecast band",
+    ):
+        assert fact in answer, fact
+    page = TEXT["features.html"]
+    bearing = re.search(r'id="bearing-shaft-gear".*?</article>', page, re.S).group()
+    link = 'href="get-started.html#questions"'
+    assert link in bearing and link in page.split("<article", 1)[0]
 
 
 def test_the_pages_name_one_version():
