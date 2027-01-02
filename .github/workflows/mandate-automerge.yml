@@ -1,0 +1,65 @@
+name: mandate-automerge
+
+# Turns on native auto-merge for a routine pull request after mandate-gate passes; the rulesets
+# and required checks still decide whether the merge happens. Inert unless the owner sets the
+# repository variable MANDATE_ACTIVE to "true"; changing the variable later does not cancel an
+# auto-merge already turned on, and turning that auto-merge off alone does not stop the pull request
+# while its passed gate check stands (remove the label, which re-runs the gate, or close it).
+# Acts only with the App's own token, re-checks the pull request at the head the gate checked,
+# and never checks out or runs the pull request's code.
+
+on:
+  workflow_run:
+    workflows: [mandate-gate]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  enable:
+    name: mandate-automerge
+    if: >-
+      vars.MANDATE_ACTIVE == 'true'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mint the App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MANDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MANDATE_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out the gate script from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Re-check the pull request at the gate's head
+        id: check
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          MANDATE_ACTIVE: ${{ vars.MANDATE_ACTIVE }}
+          MANDATE_APP_LOGIN: ${{ vars.MANDATE_APP_LOGIN }}
+        run: python3 .github/scripts/mandate_gate.py automerge
+
+      - name: Enable native auto-merge
+        if: steps.check.outputs.enable == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.check.outputs.number }}
+          HEAD_SHA: ${{ steps.check.outputs.head }}
+        run: gh pr merge "$PR_NUMBER" --auto --merge --match-head-commit "$HEAD_SHA"

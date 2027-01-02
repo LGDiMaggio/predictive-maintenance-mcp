@@ -1,0 +1,50 @@
+name: mandate-gate
+
+# Decides whether a pull request may take the routine merge path (a required check on main).
+# It fails closed: it passes only a routine pull request (the routine label, opened by the agent
+# identity named in the repository variable MANDATE_APP_LOGIN, the routine path switched on with
+# the repository variable MANDATE_ACTIVE set to "true", and every rule of the decision script).
+# The owner merges every other pull request through the ruleset's pull request bypass.
+# Changing a variable does not re-run this check, and a passed check stands until the next run: to
+# stop open routine pull requests, also remove their label (which re-runs this check) or close them.
+# The decision script runs from the commit this workflow runs from, the tip of the base branch: the
+# pull request's own code is never checked out or run, and the pull request's text reaches the
+# script only as data read through the API.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: mandate-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mandate-gate:
+    name: mandate-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the gate script from the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/data/real_bearings/
+            !/data/signals/real_train/
+            !/data/signals/real_test/
+          sparse-checkout-cone-mode: false
+
+      - name: Decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANDATE_ACTIVE: ${{ vars.MANDATE_ACTIVE }}
+          MANDATE_APP_LOGIN: ${{ vars.MANDATE_APP_LOGIN }}
+        run: python3 .github/scripts/mandate_gate.py gate
