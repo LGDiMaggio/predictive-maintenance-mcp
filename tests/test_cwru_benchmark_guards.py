@@ -248,6 +248,11 @@ def _assert_call_blind(args: tuple, kwargs: dict, record: OpsRecord) -> None:
             f"{OPAQUE_ID_PATTERN.pattern!r} -- only opaque sequential ids "
             f"may reach the system under test (AE3)."
         )
+    expected_bearing = {"DE": "6205", "FE": "6203"}[record.channel]
+    if kwargs["bearing_id"] != expected_bearing:
+        raise ValueError(
+            f"Incorrect bearing geometry for {record.channel}: expected {expected_bearing}"
+        )
     fragments = (record.cache_filename, str(record.file_id))
     for name, value in kwargs.items():
         rendered = str(value)
@@ -269,7 +274,7 @@ def _good_capture(record: OpsRecord) -> tuple[tuple, dict]:
             "fs": float(record.fs_hz),
             "rpm": float(record.nominal_rpm),
             "signal_id": record.opaque_id,
-            "bearing_id": runner.BEARING_ID,
+            "bearing_id": {"DE": "6205", "FE": "6203"}[record.channel],
             "machine_group": runner.MACHINE_GROUP,
             "support_type": runner.SUPPORT_TYPE,
             "signal_unit": SIGNAL_UNIT,
@@ -306,6 +311,39 @@ class TestSutCallBoundary:
             )
         for outcome in outcomes.values():
             assert outcome["status"] == runner.OUTCOME_STATUS_OK
+
+    def test_fan_end_real_import_selects_6203_and_stays_blind(
+        self, tmp_path, repo, monkeypatch
+    ):
+        record = _record("cwru_117", 278, "X278_FE_time").model_copy(
+            update={"channel": "FE"}
+        )
+        signal = 0.1 * np.random.default_rng(42).standard_normal(FS)
+        mat_path = tmp_path / record.cache_filename
+        savemat(
+            str(mat_path),
+            {"X278_FE_time": signal.reshape(-1, 1), "X278_DE_time": np.zeros((FS, 1))},
+        )
+        import_record(record, mat_path=mat_path, signals_dir=tmp_path / "signals")
+        captures = []
+        real = runner.diagnose_vibration
+
+        def capturing(*args, **kwargs):
+            captures.append((args, kwargs))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(runner, "diagnose_vibration", capturing)
+        result = runner.run_records([record], repository=repo)[record.opaque_id]
+        assert result["status"] == runner.OUTCOME_STATUS_OK
+        assert result["context"]["bearing_id"] == "6203"
+        assert result["context"]["channel"] == "FE"
+        assert len(captures) == 1
+        args, kwargs = captures[0]
+        _assert_call_blind(args, kwargs, record)
+        np.testing.assert_array_equal(args[0], signal)
+        kwargs["bearing_id"] = "6205"
+        with pytest.raises(ValueError, match="Incorrect bearing geometry"):
+            _assert_call_blind(args, kwargs, record)
 
     def test_checker_green_on_a_well_formed_capture(self):
         """Green control: the mutation reds below are the guard tripping,

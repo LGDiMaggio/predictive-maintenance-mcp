@@ -842,5 +842,322 @@
     "known_anomalies": [],
     "or_position": "opposite_12",
     "sr2015_grade": null
+  },
+  "cwru_117": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_118": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "N1"
+  },
+  "cwru_119": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_120": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "P1"
+  },
+  "cwru_121": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "opposite_12",
+    "sr2015_grade": "N1"
+  },
+  "cwru_122": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y2"
+  },
+  "cwru_123": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "ball",
+    "known_anomalies": [
+      "Smith & Randall (2015), Table 3: intermittent electrical noise in DE, FE and BA channels"
+    ],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_124": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_125": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "P1"
+  },
+  "cwru_126": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "opposite_12",
+    "sr2015_grade": "N1"
+  },
+  "cwru_127": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y2"
+  },
+  "cwru_128": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y2"
+  },
+  "cwru_129": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_130": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "P1"
+  },
+  "cwru_131": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "opposite_12",
+    "sr2015_grade": "N1"
+  },
+  "cwru_132": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y2"
+  },
+  "cwru_133": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "N1"
+  },
+  "cwru_134": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_135": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "P2"
+  },
+  "cwru_136": {
+    "fault_diameter_in": 0.007,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "opposite_12",
+    "sr2015_grade": "N1"
+  },
+  "cwru_137": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_138": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_139": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_140": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_141": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_142": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_143": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_144": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_145": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_146": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y1"
+  },
+  "cwru_147": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_148": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_149": {
+    "fault_diameter_in": 0.014,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y1"
+  },
+  "cwru_150": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y2"
+  },
+  "cwru_151": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "N1"
+  },
+  "cwru_152": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "centered_6",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_153": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_154": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_155": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y2"
+  },
+  "cwru_156": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_157": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "N1"
+  },
+  "cwru_158": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y1"
+  },
+  "cwru_159": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "inner_race",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "Y1"
+  },
+  "cwru_160": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "ball",
+    "known_anomalies": [],
+    "or_position": null,
+    "sr2015_grade": "P2"
+  },
+  "cwru_161": {
+    "fault_diameter_in": 0.021,
+    "fault_type": "outer_race",
+    "known_anomalies": [],
+    "or_position": "orthogonal_3",
+    "sr2015_grade": "Y2"
   }
 }

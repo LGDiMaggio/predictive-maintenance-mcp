@@ -112,6 +112,8 @@ from benchmarks.cwru.records import OpsRecord
 
 __all__ = [
     "BEARING_ID",
+    "FAN_END_BEARING_ID",
+    "bearing_id_for_channel",
     "DEFAULT_OUTCOMES_PATH",
     "EXCLUDED_ANOMALY_MARKER",
     "EXPECTED_PACKAGE_INIT",
@@ -150,9 +152,23 @@ EXPECTED_PACKAGE_INIT: Path = REPO_ROOT / "src" / "__init__.py"
 DEFAULT_OUTCOMES_PATH: Path = _PACKAGE_DIR / "results" / "outcomes.json"
 
 #: Drive-end bearing of the CWRU rig (SKF 6205-2RS JEM), present in the
-#: repo's bearing catalog with CWRU-published factors. The v1 subset
-#: reads the DE channel only, so one bearing id covers every record.
+#: repo's bearing catalog with CWRU-published factors. It is used for the
+#: drive-end acquisition groups and normal baselines.
 BEARING_ID: str = "6205"
+
+#: Fan-end bearing of the CWRU rig (SKF 6203-2RS JEM). The selection is
+#: based on the declared measurement channel, not the fault label.
+FAN_END_BEARING_ID: str = "6203"
+
+
+def bearing_id_for_channel(channel: str) -> str:
+    """Return the documented bearing geometry for a CWRU acquisition channel."""
+    if channel == "DE":
+        return BEARING_ID
+    if channel == "FE":
+        return FAN_END_BEARING_ID
+    raise ValueError(f"Unsupported CWRU acquisition channel {channel!r}")
+
 
 #: ISO 20816-3 context passed to the pipeline: group 2 (medium
 #: machines) on rigid support is the closest category for the CWRU
@@ -409,12 +425,13 @@ def _run_one(record: OpsRecord, repository: SignalRepository) -> dict[str, Any]:
             ),
         }
 
+    bearing_id = bearing_id_for_channel(record.channel)
     result = diagnose_vibration(
         signal,
         fs=float(record.fs_hz),
         rpm=float(record.nominal_rpm),
         signal_id=record.opaque_id,
-        bearing_id=BEARING_ID,
+        bearing_id=bearing_id,
         machine_group=MACHINE_GROUP,
         support_type=SUPPORT_TYPE,
         signal_unit=SIGNAL_UNIT,
@@ -429,7 +446,7 @@ def _run_one(record: OpsRecord, repository: SignalRepository) -> dict[str, Any]:
                 f"diagnose_vibration produced no bearing analysis for "
                 f"record '{record.opaque_id}' (bearing_faults is null; "
                 f"the pipeline degrades a failed bearing stage to null) "
-                f"— check that bearing '{BEARING_ID}' is in the catalog "
+                f"— check that bearing '{bearing_id}' is in the catalog "
                 f"and the signal is analyzable, then re-run."
             ),
         }
@@ -438,7 +455,7 @@ def _run_one(record: OpsRecord, repository: SignalRepository) -> dict[str, Any]:
         "signal_id": record.opaque_id,
         "status": OUTCOME_STATUS_OK,
         "context": {
-            "bearing_id": BEARING_ID,
+            "bearing_id": bearing_id,
             "channel": record.channel,
             "fs_hz": record.fs_hz,
             "load_hp": record.load_hp,

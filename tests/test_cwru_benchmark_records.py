@@ -67,8 +67,8 @@ class TestTablesLoadAndValidate:
     def test_both_tables_load_and_align(self):
         ops = ops_view()
         labeled = label_view()
-        assert len(ops) == 116
-        assert len(labeled) == 116
+        assert len(ops) == 161
+        assert len(labeled) == 161
         # label_view preserves ops-table order
         assert [rec.ops.opaque_id for rec in labeled] == [rec.opaque_id for rec in ops]
 
@@ -99,7 +99,8 @@ class TestTablesLoadAndValidate:
         v1_group = [
             rec
             for rec in labeled
-            if rec.label.fault_type == "normal" or rec.ops.fs_hz == 12000
+            if rec.label.fault_type == "normal"
+            or (rec.ops.fs_hz == 12000 and rec.ops.channel == "DE")
         ]
         by_type = Counter(rec.label.fault_type for rec in v1_group)
         assert by_type == {
@@ -153,6 +154,50 @@ class TestTablesLoadAndValidate:
         # File 174 carries internal key X173_DE_time in the official .mat
         rec_174 = next(rec for rec in faults_48k if rec.ops.file_id == 174)
         assert rec_174.ops.internal_mat_key == "X173_DE_time"
+
+    def test_fan_end_group_matches_official_table(self):
+        records = [rec for rec in label_view() if rec.ops.channel == "FE"]
+        assert len(records) == 45
+        assert all(rec.ops.fs_hz == 12000 for rec in records)
+        assert Counter(rec.label.fault_type for rec in records) == {
+            "inner_race": 12,
+            "ball": 12,
+            "outer_race": 21,
+        }
+        assert Counter(rec.label.fault_diameter_in for rec in records) == {
+            0.007: 20,
+            0.014: 13,
+            0.021: 12,
+        }
+        assert Counter(
+            rec.label.or_position
+            for rec in records
+            if rec.label.fault_type == "outer_race"
+        ) == {"centered_6": 6, "orthogonal_3": 11, "opposite_12": 4}
+        assert len({rec.ops.file_id for rec in records}) == 45
+        assert {rec.ops.file_id for rec in records} == {
+            *range(270, 303),
+            *range(305, 308),
+            309,
+            310,
+            311,
+            312,
+            313,
+            315,
+            316,
+            317,
+            318,
+        }
+        # Transcribed FE channel best-of-method grades, Smith & Randall Table B4.
+        assert Counter(rec.label.sr2015_grade for rec in records) == {
+            "Y1": 11,
+            "Y2": 15,
+            "P1": 3,
+            "P2": 8,
+            "N1": 8,
+        }
+        rec_283 = next(rec for rec in records if rec.ops.file_id == 283)
+        assert any("electrical noise" in flag for flag in rec_283.label.known_anomalies)
 
     def test_sampling_rates_and_nominal_rpm(self):
         """12 kHz DE faults, 48 kHz DE faults, and 48 kHz normal baselines."""
@@ -305,7 +350,7 @@ class TestMutationGuard:
         the same variant loads — so the red above is the guard, not the
         harness."""
         clean = _write_ops_variant(tmp_path, lambda entries: None)
-        assert len(ops_view(clean)) == 116
+        assert len(ops_view(clean)) == 161
 
 
 class TestOpsTableUniqueness:

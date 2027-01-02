@@ -92,6 +92,7 @@ __all__ = [
     "FAULT_KEYS",
     "GROUP_12K_DE",
     "GROUP_48K_DE",
+    "GROUP_12K_FE",
     "HEADLINE_STRATA",
     "HIT_STATE",
     "LABEL_TO_CHECK_KEY",
@@ -116,7 +117,7 @@ DEFAULT_RESULTS_PATH: Path = _PACKAGE_DIR / "results" / "results.json"
 #: Human-readable name of the measured dataset subset, recorded in the
 #: results metadata.
 DATASET_SUBSET: str = (
-    "CWRU 12 kHz & 48 kHz drive-end fault groups + normal baselines (v2)"
+    "CWRU 12 kHz & 48 kHz drive-end, 12 kHz fan-end fault groups + normal baselines (v3)"
 )
 
 #: Canonical group name for the primary 12 kHz drive-end group (plus the
@@ -126,6 +127,9 @@ GROUP_12K_DE: str = "12k_de"
 
 #: Canonical group name for the 48 kHz drive-end fault group.
 GROUP_48K_DE: str = "48k_de"
+
+#: Canonical group name for the 12 kHz fan-end fault group.
+GROUP_12K_FE: str = "12k_fe"
 
 #: The four fault-check keys of every outcome, in the fixed order used
 #: as the ranking's final deterministic tie-break.
@@ -391,6 +395,8 @@ def record_group(labeled: LabeledRecord) -> str:
         return GROUP_12K_DE
     if labeled.ops.channel == "DE" and labeled.ops.fs_hz == 48000:
         return GROUP_48K_DE
+    if labeled.ops.channel == "FE" and labeled.ops.fs_hz == 12000:
+        return GROUP_12K_FE
     fs_label = (
         f"{labeled.ops.fs_hz // 1000}k"
         if labeled.ops.fs_hz % 1000 == 0

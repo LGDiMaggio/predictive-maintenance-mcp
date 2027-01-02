@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **CWRU fan-end benchmark:** extends the blind benchmark to the official fan-end fault group with the documented SKF 6203 geometry and reference-study grades. Reports remain separate from both drive-end acquisition groups (#48).
 - **CWRU benchmark: the 48 kHz drive-end group.** The benchmark now also covers the 52
   drive-end fault recordings that CWRU published at 48 kHz. They are scored and reported
   as a separate group (`groups.48k_de`), and the 12 kHz headline does not change. The
